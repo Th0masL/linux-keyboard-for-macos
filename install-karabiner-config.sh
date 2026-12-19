@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
 # install-karabiner-config.sh [profile-name]
+# install-karabiner-config.sh --{install,check,uninstall}-shell-bindings [bash|zsh|both]
 # install-karabiner-config.sh --uninstall [profile-name]
 # install-karabiner-config.sh --uninstall-keybindings
 # install-karabiner-config.sh --uninstall-editor-keybindings
@@ -39,6 +40,14 @@ if [[ ! -x "$CLI" ]]; then
   CLI="/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"
 fi
 DEFAULT_PROFILE="Linux"
+SHELL_MANAGER="$HERE/scripts/manage-shell-bindings"
+case "${1:-}" in
+  --install-shell-bindings|--check-shell-bindings|--uninstall-shell-bindings)
+    action="${1#--}"
+    shift
+    exec "$SHELL_MANAGER" "${action%-shell-bindings}" "$@"
+    ;;
+esac
 
 if [[ "${1:-}" == "--uninstall-keybindings" ]]; then
   exec "$APPKIT_BINDINGS" uninstall
@@ -74,11 +83,12 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   UNINSTALL_RC=0
   "$APPKIT_BINDINGS" uninstall || UNINSTALL_RC=$?
   "$EDITOR_BINDINGS" uninstall || UNINSTALL_RC=$?
+  "$SHELL_MANAGER" uninstall || UNINSTALL_RC=$?
 
   cat <<'EOM'
 
 Manual cleanup reminders:
-  - If you added the four bindkey lines from config/zshrc-snippet.zsh to ~/.zshrc or
+  - If you added shell snippets manually to ~/.zshrc or
     ~/.bashrc, delete those lines manually.
   - Restore any macOS Keyboard Shortcuts you changed manually if you want the
     original macOS shortcuts back.

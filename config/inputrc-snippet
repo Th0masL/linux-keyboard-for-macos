@@ -1,0 +1,12 @@
+# Optional Readline bindings. Include from ~/.inputrc or use the Bash snippet.
+"\e[1;5A": history-search-backward
+"\e[1;5B": history-search-forward
+"\e[1;5C": forward-word
+"\e[1;5D": backward-word
+"\C-w": unix-word-rubout
+"\ed": kill-word
+"\e[3~": delete-char
+"\C-a": beginning-of-line
+"\C-e": end-of-line
+"\C-l": clear-screen
+"\C-r": reverse-search-history

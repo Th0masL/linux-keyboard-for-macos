@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Check the bytes a real terminal sends for the physical Linux shortcuts."""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import secrets
+import select
+import signal
+import sys
+import termios
+import tty
+
+# Check Ctrl+C first. If Command is reaching the terminal instead, shortcuts
+# such as Command+Q could quit the application.
+CASES = [
+    (f"Left Control + {letter}", bytes([ord(letter) - 64]))
+    for letter in "CABDEFGHIJKLMNOPQRSTUVWXYZ"
+] + [
+    ("Left Control + Shift + 6", b"\x1e"),
+    ("Left Control + Delete (backspace)", b"\x17"),
+    ("Globe/Fn + Delete", b"\x1b[3~"),
+    ("Left Control + Globe/Fn + Delete", b"\x1bd"),
+    ("Globe/Fn + Left", b"\x01"),
+    ("Globe/Fn + Right", b"\x05"),
+    ("Left Control + Up", b"\x1b[1;5A"),
+    ("Left Control + Down", b"\x1b[1;5B"),
+    ("Left Control + Right", b"\x1b[1;5C"),
+    ("Left Control + Left", b"\x1b[1;5D"),
+]
+
+
+def read_key(fd: int) -> bytes:
+    data = os.read(fd, 32)
+    if not data:
+        raise EOFError
+    # Escape can be either a single key or the start of a multi-byte sequence.
+    if data.startswith(b"\x1b"):
+        while len(data) < 32 and select.select([fd], [], [], 0.12)[0]:
+            more = os.read(fd, 32 - len(data))
+            if not more:
+                break
+            data += more
+    return data
+
+
+def run(fd: int, rows: list[str]) -> None:
+    def line(text: str) -> None:
+        print(text, end="\r\n", flush=True)
+
+    line("Terminal Check   /   Use the printed Mac key labels.")
+    line("Tap each shortcut once. Esc exits. Space skips after the first check.")
+    line("If Control+C does nothing, exit and check the active profile.")
+    for i, (prompt, expected) in enumerate(CASES, 1):
+        line(f"[{i:02}/{len(CASES)}]  {prompt}")
+        mismatch = None
+        while True:
+            actual = read_key(fd)
+            if actual == b"\x1b":
+                return
+            if actual == expected:
+                result = "PASS"
+                break
+            if i > 1 and actual == b" ":
+                result = "FAIL" if mismatch else "SKIP"
+                actual = mismatch or b""
+                break
+            mismatch = actual
+            line(f"  Expected {expected.hex(' ')}, received {actual.hex(' ')}. Retry or Esc.")
+            if i > 1:
+                line("  Press Space to record the mismatch.")
+        received = "-" if result == "SKIP" else actual.hex(" ")
+        rows.append(f"{result}\t{prompt}\t{expected.hex(' ')}\t{received}")
+        line(f"  {result}   {received}")
+
+
+def clipboard(fd: int, rows: list[str]) -> None:
+    token = "Keyboard" + secrets.token_hex(5)
+    print("Double-click the token below to select just that word.\r\n"
+          "Press Left Control + Shift + C, then Left Control + Shift + V.\r\n"
+          "Copy replaces the clipboard. Esc cancels. Pasted text is never logged.\r\n"
+          f"\r\n{token}\r", flush=True)
+    # A terminal paste can arrive in fragments. Drain the burst without
+    # echoing or retaining arbitrary clipboard contents in the report.
+    data = os.read(fd, 128)
+    while select.select([fd], [], [], 0.25)[0]:
+        chunk = os.read(fd, 128)
+        if not chunk:
+            break
+        if len(data) < 128:
+            data += chunk
+    if data == b"\x1b" or not data:
+        return
+    if data.startswith(b"\x1b[200~") and data.endswith(b"\x1b[201~"):
+        data = data[6:-6]
+    result = "PASS" if data == token.encode() else "FAIL"
+    rows.append(f"{result}\tCopy then paste\ttest token\t{'match' if result == 'PASS' else 'mismatch'}")
+    print(f"{result}   Terminal clipboard round trip\r", flush=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path, help="write per-shortcut results as TSV")
+    parser.add_argument("--clipboard", action="store_true", help="test copying and pasting a fresh token")
+    args = parser.parse_args()
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        parser.error("run this interactively in the terminal you want to test")
+
+    def stop(signum, frame):
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, stop)
+    fd = sys.stdin.fileno()
+    original = termios.tcgetattr(fd)
+    rows: list[str] = []
+    try:
+        tty.setraw(fd)
+        if args.clipboard:
+            clipboard(fd, rows)
+        else:
+            run(fd, rows)
+    finally:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, original)
+
+    passed = sum(row.startswith("PASS") for row in rows)
+    total = 1 if args.clipboard else len(CASES)
+    print(f"{passed}/{total} passed, {len(rows)} checked.")
+    if args.report:
+        header = "Result\tShortcut\tExpected\tReceived" if args.clipboard else (
+            "Result\tShortcut\tExpected hex\tReceived hex"
+        )
+        args.report.write_text("\n".join([header] + rows) + "\n", encoding="utf-8")
+        print(f"Report saved to {args.report}")
+    return int(passed != total)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

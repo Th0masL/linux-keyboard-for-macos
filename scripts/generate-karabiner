@@ -39,7 +39,13 @@ def condition(kind: str, bundle_ids: Iterable[str]) -> list[dict[str, Any]]:
     return [{"type": kind, "bundle_identifiers": list(bundle_ids)}]
 
 
+IF_FINDER = condition("frontmost_application_if", [r"^com\.apple\.finder$"])
 IF_TERM = condition("frontmost_application_if", TERMINALS)
+# Only synthesize punctuation on layouts where these physical keys produce
+# the xterm sequence. Delegate to the terminal on other layouts.
+US_KEYS = [{"input_source_id": r"^com\.apple\.keylayout\.(US|ABC|USInternational-PC)$"}]
+IF_US_TERM = IF_TERM + [{"type": "input_source_if", "input_sources": US_KEYS}]
+IF_OTHER_LAYOUT = IF_TERM + [{"type": "input_source_unless", "input_sources": US_KEYS}]
 IF_BROWSER = condition("frontmost_application_if", BROWSERS)
 IF_DOCUMENT_APPS = condition("frontmost_application_if", BROWSERS + SUBLIME)
 
@@ -87,6 +93,20 @@ def escape_man(from_key: str, from_mods: str, following_key: str,
     return result
 
 
+def terminal_arrow_man(arrow: str, suffix: str) -> dict[str, Any]:
+    # Never repeat just the final letter when a shortcut is held.
+    return {
+        "type": "basic",
+        "conditions": IF_US_TERM,
+        "from": {"key_code": arrow, "modifiers": {"mandatory": ["command"]}},
+        "to": [
+            {"key_code": "escape"}, {"key_code": "open_bracket"},
+            {"key_code": "1"}, {"key_code": "semicolon"}, {"key_code": "5"},
+            {"key_code": suffix, "modifiers": ["left_shift"], "repeat": False},
+        ],
+    }
+
+
 def forward_delete_man(from_key: str, from_mods: str,
                        conditions: list[dict[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {"type": "basic"}
@@ -97,7 +117,7 @@ def forward_delete_man(from_key: str, from_mods: str,
         "to": [
             {"key_code": "escape"}, {"key_code": "open_bracket"},
             {"key_code": "3"},
-            {"key_code": "grave_accent_and_tilde", "modifiers": ["left_shift"]},
+            {"key_code": "grave_accent_and_tilde", "modifiers": ["left_shift"], "repeat": False},
         ],
     })
     return result
@@ -157,19 +177,25 @@ def layout(except_utm: bool) -> dict[str, Any]:
 
     rule("terminal: [1]+Shift+6 sends ^^ (Pico selection)",
          man("6", "command+shift", "6", "left_control+left_shift", IF_TERM))
-    rule("terminal: [1]+Fn+Backspace deletes the next word",
-         escape_man("delete_or_backspace", "command+fn", "d", IF_TERM))
+    # A full-size keyboard or a VM may deliver Forward Delete directly.
+    rule("terminal: [1]+Delete or [1]+Fn+Backspace deletes the next word",
+         escape_man("delete_or_backspace", "command+fn", "d", IF_TERM),
+         escape_man("delete_forward", "command", "d", IF_TERM),
+         escape_man("delete_forward", "command+fn", "d", IF_TERM))
     rule("terminal: Fn+Backspace sends Forward Delete",
-         forward_delete_man("delete_or_backspace", "fn", IF_TERM))
+         forward_delete_man("delete_or_backspace", "fn", IF_US_TERM),
+         man("delete_or_backspace", "fn", "delete_forward", "", IF_OTHER_LAYOUT))
     rule("terminal: [1]+Backspace deletes the previous word",
          man("delete_or_backspace", "command", "w", "left_control", IF_TERM))
     rule("terminal: [1]+Shift+C copies",
          man("c", "command+shift", "c", "left_command", IF_TERM))
     rule("terminal: [1]+Shift+V pastes",
          man("v", "command+shift", "v", "left_command", IF_TERM))
-    rule("terminal: [1]+arrows for history search and word movement",
-         *(man(key, "command", key, "left_control", IF_TERM)
-           for key in ("up_arrow", "down_arrow", "left_arrow", "right_arrow")))
+    arrows = {"up_arrow": "a", "down_arrow": "b", "right_arrow": "c", "left_arrow": "d"}
+    rule("terminal: [1]+arrows send xterm history and word sequences on US layouts",
+         *(terminal_arrow_man(key, suffix) for key, suffix in arrows.items()))
+    rule("terminal: [1]+arrows use native Control+arrows on other layouts",
+         *(man(key, "command", key, "left_control", IF_OTHER_LAYOUT) for key in arrows))
     rule("terminal: Fn+Left/Right moves to the start/end of the command line",
          man("left_arrow", "fn", "a", "left_control", IF_TERM),
          man("right_arrow", "fn", "e", "left_control", IF_TERM))
@@ -186,6 +212,35 @@ def layout(except_utm: bool) -> dict[str, Any]:
     rule("terminal: [3]/[4]+1..9 jumps to a tab",
          *(man(str(n), "option", str(n), "left_command", IF_TERM) for n in range(1, 10)))
 
+    rule("finder: Alt+Left/Right goes back/forward and Alt+Up opens the parent",
+         man("left_arrow", "option", "open_bracket", "left_command", IF_FINDER),
+         man("right_arrow", "option", "close_bracket", "left_command", IF_FINDER),
+         man("up_arrow", "option", "up_arrow", "left_command", IF_FINDER))
+    rule("finder: Ctrl+H toggles hidden files",
+         man("h", "command", "period", "left_command+left_shift", IF_FINDER))
+
+    # AppKit and VS Code use their own bindings. Browsers and Sublime
+    # need explicit translations for both compact and full keyboards.
+    for source, key, vertical, fn in (
+        ("left_arrow", "left_arrow", "up_arrow", "fn"),
+        ("right_arrow", "right_arrow", "down_arrow", "fn"),
+        ("home", "left_arrow", "up_arrow", ""),
+        ("end", "right_arrow", "down_arrow", ""),
+    ):
+        def navigation(modifiers: str, target: str) -> dict[str, Any]:
+            inputs = "+".join(filter(None, (modifiers, fn)))
+            outputs = "left_command+left_shift" if "shift" in modifiers else "left_command"
+            return man(source, inputs, target, outputs, IF_DOCUMENT_APPS)
+
+        rule(f"editing: {'Fn+' if fn else ''}{source} line and document navigation",
+             navigation("", key), navigation("shift", key),
+             navigation("command", vertical), navigation("command+shift", vertical))
+    rule("terminal: dedicated Home/End moves to the start/end of the command line",
+         man("home", "", "a", "left_control", IF_TERM),
+         man("end", "", "e", "left_control", IF_TERM),
+         man("home", "shift", "home", "left_command", IF_TERM),
+         man("end", "shift", "end", "left_command", IF_TERM))
+
     rule("editing: [1]+arrows move by word",
          man("left_arrow", "command", "left_arrow", "left_option", unless_term_editor),
          man("right_arrow", "command", "right_arrow", "left_option", unless_term_editor))
@@ -197,11 +252,6 @@ def layout(except_utm: bool) -> dict[str, Any]:
     rule("editing: [1]+Backspace / [1]+Del delete a word",
          man("delete_or_backspace", "command", "delete_or_backspace", "left_option", unless_term_editor),
          man("delete_forward", "command", "delete_forward", "left_option", unless_term_editor))
-    rule("editing: [1]+Fn+Left/Right moves to the document start/end in browsers and Sublime",
-         man("left_arrow", "command+fn", "up_arrow", "left_command", IF_DOCUMENT_APPS),
-         man("right_arrow", "command+fn", "down_arrow", "left_command", IF_DOCUMENT_APPS),
-         man("left_arrow", "command+fn+shift", "up_arrow", "left_command+left_shift", IF_DOCUMENT_APPS),
-         man("right_arrow", "command+fn+shift", "down_arrow", "left_command+left_shift", IF_DOCUMENT_APPS))
     rule("editing: [1]+Tab / [1]+Shift+Tab cycles tabs",
          man("tab", "command", "tab", "left_control", unless_term),
          man("tab", "command+shift", "tab", "left_control+left_shift", unless_term))
@@ -214,12 +264,23 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("grave_accent_and_tilde", "option+shift", "grave_accent_and_tilde", "left_command+left_shift", global_scope))
     rule("window: [3]/[4]+F4 closes the current tab/window",
          man("f4", "option", "w", "left_command", global_scope))
+    # The stock Halves shortcuts also consume terminal Control+arrows.
+    # Bind Left and Right separately in macOS Keyboard Shortcuts > Windows.
+    rule("window: Super+arrows tile left/right, fill or restore",
+         man("left_arrow", "control", "left_arrow", "left_control+left_option+left_command", global_scope),
+         man("right_arrow", "control", "right_arrow", "left_control+left_option+left_command", global_scope),
+         man("up_arrow", "control", "f", "left_control+fn", global_scope),
+         man("down_arrow", "control", "r", "left_control+fn", global_scope))
+    rule("window: [2]/[5]+E opens the home folder in Finder",
+         shell_man("e", "control", '/usr/bin/open -a Finder "$HOME"', global_scope))
     rule("window: [2]/[5]+L locks the screen",
          man("l", "control", "q", "left_control+left_command", global_scope))
     rule("window: [1]+[3]/[4]+T opens the configured terminal",
          shell_man("t", "command+option", f"open -b {TERMINAL_BUNDLE_ID}", global_scope))
     rule("fkeys: Fn+F1 opens the Help menu",
          man("f1", "fn", "slash", "left_command+left_shift", unless_term_editor))
+    rule("finder: Fn+F2 renames the selected item",
+         man("f2", "fn", "return_or_enter", "", IF_FINDER))
     rule("fkeys: Fn+F3 finds next",
          man("f3", "fn", "g", "left_command", unless_term_editor))
     rule("fkeys: Fn+F5 reloads the page",

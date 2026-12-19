@@ -22,8 +22,8 @@ tests, and a reversible installer.
 | Safe installation | Preserves unrelated Karabiner profiles and editor bindings, creates backups, detects drift and supports uninstall. |
 | Dependency-free tooling | Uses executable standard-library Python scripts; no Homebrew packages or Python modules are required. |
 
-Tested with Finder, Notes, TextEdit, Chrome, Firefox, VS Code, VSCodium,
-Sublime Text, Terminal, iTerm2 and Pico/Nano.
+See the [compatibility roadmap](ROADMAP.md) for what has been tested with
+physical keys, what automated tests cover and which apps still need checks.
 
 ## Quick start
 
@@ -32,8 +32,8 @@ Install [Karabiner-Elements](https://karabiner-elements.pqrs.org), then:
 ```sh
 git clone https://github.com/Th0masL/linux-keyboard-for-macos.git
 cd linux-keyboard-for-macos
+./install-karabiner-config.sh --install-shell-bindings zsh  # optional, or use bash / both
 ./install-karabiner-config.sh
-cat config/zshrc-snippet.zsh >> ~/.zshrc
 ```
 
 Follow any manual macOS Settings instructions reported by the installer, open
@@ -123,8 +123,8 @@ Everything after the positional remapping is exception handling:
 | Karabiner `complex_modifications` | terminal control characters, windows and navigation |
 | macOS Keyboard Shortcuts | workspaces and Mission Control, moved to `[1]+[3]`+arrow |
 | AppKit `DefaultKeyBinding.dict` | Linux-style navigation, selection and word deletion in native editors |
-| `~/.zshrc` | 4 `bindkey` lines |
-| VS Code/VSCodium `keybindings.json` | 45 focus-aware bindings |
+| Bash / zsh startup files | optional history, navigation and editing bindings |
+| VS Code/VSCodium `keybindings.json` | 51 focus-aware bindings |
 
 **The remapping must live in Karabiner, not in the macOS Modifier Keys pane.**
 Set in both places it applies twice, and `[1]` ends up as Option. The Karabiner
@@ -210,8 +210,8 @@ to produce the PC Delete key (`⌦`), so `[1]+Fn+⌫` deletes the next word.
 
 ### Terminal
 
-Karabiner rules scoped to terminal apps, plus four `bindkey` lines in
-`~/.zshrc` for the arrows.
+Karabiner handles terminal keystrokes. The optional [shell bindings](#shell-bindings)
+interpret those keystrokes at the Bash or zsh prompt.
 
 | Action | Linux | macOS | Here |
 |---|---|---|---|
@@ -231,7 +231,7 @@ Karabiner rules scoped to terminal apps, plus four `bindkey` lines in
 | Pause / resume terminal output | `Ctrl+S` / `Ctrl+Q` | `Ctrl+S` / `Ctrl+Q` | `[1]+S` / `[1]+Q` |
 | Delete word back | `Ctrl+W` | `Ctrl+W` | `[1]+W` |
 | Delete word back | `Ctrl+Backspace` | `Option+Delete` (`⌫`) | `[1]+Backspace` (`[1]+⌫` on a Magic Keyboard) |
-| Delete word forward | `Ctrl+Delete` | `Meta+D` | `[1]+Fn+Backspace` (`[1]+Fn+⌫`) |
+| Delete word forward | `Ctrl+Delete` | `Meta+D` | `[1]+Delete` or `[1]+Fn+Backspace` (`[1]+Fn+⌫`) |
 | Delete one character forward | `Delete` | `Forward Delete` | `Fn+Backspace` (`Fn+⌫`) |
 | Reverse history search | `Ctrl+R` | `Ctrl+R` | `[1]+R` |
 | Previous / next history entry | `Ctrl+P` / `Ctrl+N` | `Ctrl+P` / `Ctrl+N` | `[1]+P` / `[1]+N` |
@@ -248,6 +248,36 @@ Karabiner rules scoped to terminal apps, plus four `bindkey` lines in
 | Next / previous tab | `Ctrl+PgUp` / `Ctrl+PgDn` | `Cmd+Shift+]` / `Cmd+Shift+[` | `[1]+Tab` / `[1]+Shift+Tab` |
 | Jump to tab N | `Alt+1`..`9` | `Cmd+1`..`9` | `[3]+1`..`9` or `[4]+1`..`9` |
 
+With U.S., ABC or U.S. International PC input, Karabiner sends the xterm
+Control+arrow sequences directly in Apple Terminal, iTerm2, Ghostty, WezTerm,
+Alacritty, Kitty and Hyper. Tap once per movement. Holding a key does not
+repeat the final letter. Other layouts use native Control+arrow events to
+avoid typing the wrong punctuation. The terminal determines the resulting
+bytes in that case. VS Code and VSCodium send the same sequences using
+their integrated terminal bindings.
+
+| Physical shortcut | Bytes in xterm notation | Prompt action |
+|---|---|---|
+| `[1]+Up/Down` | `ESC [ 1 ; 5 A` / `ESC [ 1 ; 5 B` | Previous / next history match for the prefix |
+| `[1]+Right/Left` | `ESC [ 1 ; 5 C` / `ESC [ 1 ; 5 D` | End of next word / start of previous word |
+| `[1]+Backspace` | `^W` | Delete back to whitespace |
+| `[1]+Delete` | `ESC d` | Delete through the next word |
+| `Delete` | `ESC [ 3 ~` | Delete one character forward |
+| `Home/End` | `^A` / `^E` | Start / end of line |
+| `[1]+L/R` | `^L` / `^R` | Clear display / search history |
+
+### Finder
+
+| Action | Linux | Printed Mac keys |
+|---|---|---|
+| Back / forward | `Alt+Left/Right` | Either Command + Left/Right |
+| Parent folder | `Alt+Up` | Either Command + Up |
+| Show or hide hidden files | `Ctrl+H` | Left Control + H |
+| Rename | `F2` | Globe + F2 |
+
+These shortcuts apply throughout Finder, including its text fields. Return
+still confirms a rename. Other apps keep their own Alt+arrow behavior.
+
 ### Windows and desktop
 
 Karabiner rules, except the last three, which are macOS Keyboard Shortcuts you
@@ -258,12 +288,22 @@ rebind by hand.
 | App switcher | `Alt+Tab` | `Cmd+Tab` | `[3]+Tab` or `[4]+Tab` |
 | Cycle windows of current app | `Alt+Backtick` | `Cmd+Backtick` | `[3]+Backtick` or `[4]+Backtick` |
 | Close current tab/window | `Alt+F4` | `Cmd+W` | `[3]+F4` or `[4]+F4` |
+| Open home folder in Finder | `Super+E` | `Cmd+Shift+H` in Finder | `[2]+E` or `[5]+E` |
+| Tile left / right | `Super+Left/Right` | Rebind Halves below | `[2]` or `[5]` + Left/Right |
+| Fill desktop | `Super+Up` | `Fn+Control+F` | `[2]` or `[5]` + Up |
+| Restore previous size | `Super+Down` | `Fn+Control+R` | `[2]` or `[5]` + Down |
 | Lock screen | `Super+L` | `Ctrl+Cmd+Q` | `[2]+L` or `[5]+L` |
 | Open configured terminal | `Ctrl+Alt+T` | *(no default)* | `[1]+[3]+T` or `[1]+[4]+T` |
 | Screenshot | `PrtSc` | `Cmd+Shift+3` | `[1]+Shift+3` |
 | Switch workspace | `Ctrl+Alt+←/→` | `Ctrl+←/→` | `[1]+[3]+←/→` or `[1]+[4]+←/→` |
 | Overview | `Super` | `Ctrl+↑` | `[1]+[3]+↑` or `[1]+[4]+↑` |
 | All windows of current app | *(varies)* | `Ctrl+↓` | `[1]+[3]+↓` or `[1]+[4]+↓` |
+
+On an Apple keyboard, either printed Option key plus E opens your home
+folder in Finder. Finder may reuse a window. This takes over the Control+E
+shortcut produced by those keys. At a terminal prompt, use `[1]+E` to move
+to the end of the line. In `Linux (except UTM)`, UTM receives the original
+keys instead.
 
 ### Function keys
 
@@ -273,6 +313,7 @@ still work on a plain press.
 | Action | Linux | macOS | Here |
 |---|---|---|---|
 | Help | `F1` | `Cmd+Shift+/` | `Fn+F1` |
+| Rename selected item in Finder | `F2` | `Return` | `Fn+F2` (Globe+F2) |
 | Find next | `F3` | `Cmd+G` | `Fn+F3` |
 | Reload page | `F5` | `Cmd+R` | `Fn+F5` |
 
@@ -304,7 +345,7 @@ To remove every installer-managed component at once:
 ```
 
 This removes both managed Karabiner profiles and the AppKit and VS Code/VSCodium
-bindings while preserving unrelated profiles and bindings. If installation
+bindings, plus any installer-managed shell blocks. Other profiles and bindings are preserved. If installation
 replaced an existing profile with the same name, that original profile and the
 previously active profile are restored. A changed managed profile or editor
 block is not deleted. The command also prints reminders to remove any lines
@@ -358,15 +399,44 @@ Use Karabiner-EventViewer's *Frontmost Application* tab to find another
 terminal's bundle identifier. Keep the same variable exported when
 running the installer, `./test` or `./generate-karabiner --check` in a new shell.
 
-Then, by hand:
+### Shell bindings
+
+The normal installer leaves shell startup files alone. Run these optional
+commands independently on macOS or on a remote Linux account with Python 3.9+
+and Bash. They do not require Karabiner. Use `zsh` or `bash` to target one
+shell. Omitting the install argument selects both.
 
 ```sh
-cat config/zshrc-snippet.zsh >> ~/.zshrc
+./install-karabiner-config.sh --install-shell-bindings both
+./install-karabiner-config.sh --check-shell-bindings
+# To remove just these bindings later
+./install-karabiner-config.sh --uninstall-shell-bindings
 ```
 
-The shell lines remain manual because shell startup files are executable code
-and may have framework-specific ordering. Editor bindings are installed
-automatically and safely by the installer.
+Open a new terminal after changing the bindings. The check compares the
+installed blocks with the repo without running your startup files. A later
+plugin or early return can still override or bypass the bindings.
+
+- zsh uses `$ZDOTDIR/.zshrc`, defaulting to `~/.zshrc`. Its word shortcuts
+  use scoped ZLE widgets so unrelated bindings keep their word boundaries.
+- Bash uses `~/.bashrc` and the first existing login file in Bash's search
+  order (`.bash_profile`, `.bash_login`, `.profile`). With no existing login
+  file it creates `.bash_profile`. Only interactive Bash sessions run the
+  bindings. Running the same bind commands twice is harmless if the login
+  file already sources `.bashrc`.
+- The manager backs up existing files beside the originals, records the
+  installed text in `~/.config/linux-keyboard-for-macos/shell-bindings.json`,
+  and refuses to replace or remove an edited block. Uninstall also removes
+  newly created startup files if they have no other content. Older manually
+  copied bindings remain in place.
+- For manual setup, source `config/zshrc-snippet.zsh` or
+  `config/bashrc-snippet.bash` after your shell framework. For Readline
+  applications generally, add `$include /absolute/path/to/config/inputrc-snippet`
+  to your existing `~/.inputrc` instead. The installer never edits that file.
+
+SSH sends the bytes to the remote shell. Install the matching snippet there
+if you want the same prompt behavior. Full-screen programs and multiplexers
+can interpret the keys independently.
 
 ## Manual macOS settings
 
@@ -376,16 +446,56 @@ The installer cannot set these. The verifier checks them.
 |---|---|
 | Keyboard Shortcuts > Modifier Keys | Restore Defaults on *every* keyboard in the dropdown |
 | Keyboard Shortcuts > Mission Control | rebind *Mission Control*, *Application windows*, *Move left/right a space* to `[1]+[3]`+arrow |
-| Keyboard Shortcuts > Windows | untick the `Halves` group |
+| Keyboard Shortcuts > Windows > Halves | Set Left and Right to Control+Option+Command+Left/Right. Disable Top and Bottom. |
+| Keyboard Shortcuts > Windows | Keep Fill and Return to Previous Size at their defaults. |
 | Keyboard Shortcuts > Input Sources | untick both rows |
 
-The `Halves` rows display as `⌃🌐←` and look like they need the Globe key. They
+Window tiling requires macOS 15 or newer. To record each new shortcut,
+hold the three modifiers left of Space and press the corresponding arrow.
+If you previously disabled the entire Halves group, enable just Left and
+Right and replace both shortcuts. For hosts without tiling, leave Halves off.
+Fill stays on the current desktop. Restore returns to the previous size
+instead of minimizing the window.
+
+The default `Halves` rows display as `⌃🌐←` and look like they need the Globe key. They
 do not. Every arrow key carries the function bit, so `Ctrl+↑` and `fn+Ctrl+↑`
 are indistinguishable to macOS. Left enabled, they silently swallow the
 `Control`+arrow events Karabiner sends to your terminal, breaking word movement
 and history search with no visible cause.
 
 ## Verification and tests
+
+### Guided terminal check
+
+With a Linux profile active, run this inside the terminal you want to test.
+
+```sh
+./scripts/check-terminal --report ~/terminal-check.tsv
+```
+
+Press the printed keys shown. The first Control+C must pass before continuing.
+Escape exits, and Space skips a shortcut or records a mismatch. The report
+contains the expected and received bytes for each completed check. Omit
+`--report` for screen output only. Use a fresh local terminal and avoid
+pasting text during the test.
+
+The 36 checks cover Control+A through Z, selection, deletion, line navigation
+and arrow sequences. The checker temporarily reads raw bytes, so it tests
+terminal output independently of shell bindings. Tab switching and the
+effect of those bytes in a particular program need separate checks.
+
+To test copying and pasting, run this separately in a fresh terminal.
+
+```sh
+./scripts/check-terminal --clipboard --report ~/clipboard-check.tsv
+```
+
+Double-click the generated word, press physical Left Control+Shift+C, then
+Left Control+Shift+V. This replaces the clipboard, including a shared VM
+clipboard. The checker compares the pasted word with the generated token
+and records only the outcome. Escape cancels the check.
+
+### Repository checks
 
 Run the dependency-free repository checks after changing code or mappings:
 
@@ -394,8 +504,40 @@ Run the dependency-free repository checks after changing code or mappings:
 ```
 
 This runs Python syntax checks, all unit tests, generated-configuration
-freshness, shell syntax checks, and ShellCheck when it is installed. The same
+freshness, shell syntax checks, and ShellCheck when it is installed. On
+macOS with Swift, it also exercises native editing in an offscreen AppKit
+text view and a local WebKit text area. These tests use an isolated home
+directory and leave your installed bindings alone. The same
 command runs automatically in GitHub Actions on pushes and pull requests.
+
+### Karabiner engine checks
+
+On a Mac with Xcode Command Line Tools, run the same additional check used
+by the macOS CI workflow.
+
+```sh
+./scripts/check-karabiner-engine
+```
+
+This downloads the [Karabiner-Elements 17.0.0 test runner](https://github.com/pqrs-org/Karabiner-Elements/tree/v17.0.0/tests/src/manipulator)
+source and its matching DriverKit headers, checks both archive digests and
+compiles in a temporary directory. No installation, admin privileges, running
+Karabiner service or keyboard permissions are required. The regular `./test`
+command stays independent of these downloads.
+
+The harness starts with physical Apple keys and a simulated foreground app
+and input source. It runs simple and complex rules in separate stages, then
+compares the output queue with independent expectations for each profile.
+It checks modifier state on key presses, ordered sequences and final key
+release. Shell actions are compared as strings and never executed. No key
+events are sent to the desktop.
+
+Use `tests/karabiner_engine.py` to add cases. The engine check stops at the
+virtual device queue. OS shortcut interception, host forwarding, real
+function-key hardware, terminal bytes and application commands still need
+the separate checks described in [ROADMAP.md](ROADMAP.md).
+
+### Installed configuration
 
 To inspect the currently installed macOS configuration:
 
@@ -403,7 +545,7 @@ To inspect the currently installed macOS configuration:
 ./verify-macos-setup.sh
 ```
 
-26 read-only checks across macOS shortcuts, Karabiner, AppKit, zsh, VS Code and
+Read-only checks across macOS shortcuts, Karabiner, AppKit, shell bindings, VS Code and
 VSCodium. Run it whenever something stops working. The usual cause is
 **Restore Defaults** in
 Keyboard Shortcuts, which resets every pane at once and is the only part of this
@@ -416,6 +558,10 @@ setup not stored in a file you control.
   terminal apps, `Fn+←/→` maps to
   `Ctrl+A/E` so it works at Bash and Zsh prompts without dotfile changes. That
   mapping is not a universal Home/End replacement inside Vim, less or tmux.
+* Alt+Tab uses the macOS app switcher. Alt+backtick switches windows
+  within the current app. A single switcher listing every window across
+  apps requires a separate utility such as [AltTab](https://github.com/lwouis/alt-tab-macos).
+  Configure it for the Command+Tab output of this profile if you use it.
 * Moving a window to another workspace has no macOS shortcut at all. It needs a
   tool such as yabai.
 * macOS shortcut settings are not version-controlled, and one "Restore Defaults"
@@ -430,14 +576,20 @@ setup not stored in a file you control.
 | `install-karabiner-config.sh` | list profiles, verify, and merge all managed configuration |
 | `config/karabiner.json` | generated Karabiner configuration |
 | `config/vscode-keybindings.json` | reference VS Code/VSCodium configuration |
-| `config/zshrc-snippet.zsh` | the four terminal `bindkey` lines |
+| `config/zshrc-snippet.zsh` | zsh prompt bindings |
+| `config/bashrc-snippet.bash` | interactive Bash bindings |
+| `config/inputrc-snippet` | optional Readline bindings |
+| `scripts/manage-shell-bindings` | install, verify and remove shell blocks |
+| `scripts/check-terminal` | guided terminal byte checks |
+| `scripts/check-karabiner-engine` | build and run the upstream macOS engine tests |
+| `tests/karabiner_engine.py` | physical shortcut fixtures and output comparisons |
 | `scripts/generate-karabiner` | dependency-free Python source of truth |
 | `scripts/manage-karabiner-profile` | safely install/remove and restore the owned Karabiner profiles |
 | `scripts/manage-appkit-keybindings` | safely install/remove native editing bindings |
 | `scripts/manage-editor-keybindings` | safely install/remove VS Code/VSCodium bindings |
 | `tests/` | generator and reversible-manager regression tests |
 | `test` | dependency-free repository test runner used locally and in CI |
-| `verify-macos-setup.sh` | 26 read-only checks |
+| `verify-macos-setup.sh` | read-only macOS checks |
 
 `config/karabiner.json` is generated. Edit the tables in
 `scripts/generate-karabiner` and re-run the root command rather than

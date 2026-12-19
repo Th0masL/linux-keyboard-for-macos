@@ -1,0 +1,18 @@
+# Shell-only bindings. The guard also works in a shared login profile.
+if [ -n "${BASH_VERSION:-}" ]; then
+  case $- in
+    *i*)
+      bind '"\e[1;5A": history-search-backward'
+      bind '"\e[1;5B": history-search-forward'
+      bind '"\e[1;5C": forward-word'
+      bind '"\e[1;5D": backward-word'
+      bind '"\C-w": unix-word-rubout'
+      bind '"\ed": kill-word'
+      bind '"\e[3~": delete-char'
+      bind '"\C-a": beginning-of-line'
+      bind '"\C-e": end-of-line'
+      bind '"\C-l": clear-screen'
+      bind '"\C-r": reverse-search-history'
+      ;;
+  esac
+fi

@@ -1,0 +1,74 @@
+"""Drive the terminal checker through a pseudo-terminal, including raw control bytes."""
+
+import os
+from pathlib import Path
+import pty
+import re
+import select
+import subprocess
+import sys
+import tempfile
+import termios
+import unittest
+
+
+CHECK = Path(__file__).resolve().parents[1] / "scripts/check-terminal"
+
+
+class TerminalCheckTests(unittest.TestCase):
+    def exercise(self, inputs, expected_status, *args):
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "results.tsv"
+            master, slave = pty.openpty()
+            self.addCleanup(os.close, master)
+            self.addCleanup(os.close, slave)
+            original = termios.tcgetattr(slave)
+            with subprocess.Popen([sys.executable, CHECK, *args, "--report", report],
+                                  stdin=slave, stdout=slave, stderr=slave) as child:
+                try:
+                    pending = b""
+                    for marker, data in inputs:
+                        while marker not in pending or (callable(data) and b"\r\n" not in pending.split(marker, 1)[1]):
+                            self.assertTrue(select.select([master], [], [], 4)[0], pending)
+                            pending += os.read(master, 4096)
+                        if callable(data):
+                            data = data(pending)
+                        pending = pending.split(marker, 1)[1]
+                        os.write(master, data)
+                    while b"Report saved" not in pending:
+                        self.assertTrue(select.select([master], [], [], 4)[0], pending)
+                        pending += os.read(master, 4096)
+                    self.assertEqual(child.wait(timeout=5), expected_status)
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+            self.assertEqual(termios.tcgetattr(slave), original)
+            return report.read_text(encoding="utf-8").splitlines()[1:]
+
+    def test_clipboard(self):
+        def paste(output):
+            token = re.search(rb"Keyboard[0-9a-f]{10}", output).group()
+            return b"\x1b[200~" + token + b"\x1b[201~"
+        rows = self.exercise([(b"\r\n\r\nKeyboard", paste)], 0, "--clipboard")
+        self.assertEqual(rows, ["PASS\tCopy then paste\ttest token\tmatch"])
+
+    def test_clipboard_mismatch_never_logs_contents(self):
+        rows = self.exercise([(b"\r\n\r\nKeyboard", b"private text")], 1, "--clipboard")
+        self.assertEqual(rows, ["FAIL\tCopy then paste\ttest token\tmismatch"])
+
+    def test_all_bytes(self):
+        values = [bytes([x]) for x in [3, 1, 2, *range(4, 27), 30, 23]]
+        values.extend([b"\x1b[3~", b"\x1bd", b"\x01", b"\x05"])
+        values.extend([b"\x1b[1;5" + bytes([i]) for i in range(65, 69)])
+        inputs = [(f"[{i:02}/36]".encode(), data) for i, data in enumerate(values, 1)]
+        rows = self.exercise(inputs, 0)
+        self.assertEqual(len(rows), 36)
+        self.assertTrue(all(row.startswith("PASS") for row in rows))
+
+    def test_retry_skip_mismatch_and_exit(self):
+        rows = self.exercise([
+            (b"[01/36]", b"x"), (b"Retry", b"\x03"),
+            (b"[02/36]", b" "), (b"[03/36]", b"z"),
+            (b"record the mismatch", b" "), (b"[04/36]", b"\x1b")
+        ], 1)
+        self.assertEqual([row.split("\t")[0] for row in rows], ["PASS", "SKIP", "FAIL"])

@@ -84,6 +84,12 @@
   { "key": "cmd+left", "command": "workbench.action.terminal.sendSequence",
     "args": { "text": "\u001b[1;5D" }, "when": "terminalFocus" },   // backward-word
 
+  // ---- TERMINAL: Home and End at the shell prompt ----
+  { "key": "home", "command": "workbench.action.terminal.sendSequence",
+    "args": { "text": "\u0001" }, "when": "terminalFocus" },
+  { "key": "end", "command": "workbench.action.terminal.sendSequence",
+    "args": { "text": "\u0005" }, "when": "terminalFocus" },
+
   // ---- TERMINAL: Linux copy/paste, since plain [1]+C stays SIGINT ----
   { "key": "cmd+shift+c", "command": "workbench.action.terminal.copySelection",
     "when": "terminalFocus && terminalTextSelected" },
@@ -99,6 +105,12 @@
   { "key": "cmd+shift+right", "command": "cursorWordRightSelect", "when": "editorTextFocus" },
   { "key": "cmd+backspace", "command": "deleteWordLeft", "when": "editorTextFocus && !editorReadonly" },
   { "key": "cmd+delete", "command": "deleteWordRight", "when": "editorTextFocus && !editorReadonly" },
+
+  // ---- EDITOR: line boundaries and selection ----
+  { "key": "home", "command": "cursorHome", "when": "editorTextFocus" },
+  { "key": "end", "command": "cursorEnd", "when": "editorTextFocus" },
+  { "key": "shift+home", "command": "cursorHomeSelect", "when": "editorTextFocus" },
+  { "key": "shift+end", "command": "cursorEndSelect", "when": "editorTextFocus" },
 
   // ---- EDITOR: compact-keyboard Ctrl+Home/End on [1]+fn+Left/Right ----
   { "key": "cmd+home", "command": "cursorTop", "when": "editorTextFocus" },

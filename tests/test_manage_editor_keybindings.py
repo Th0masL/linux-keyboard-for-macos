@@ -23,6 +23,33 @@ manager = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(manager)
 
 
+class EditorReferenceTests(unittest.TestCase):
+    def test_line_and_document_shortcuts_depend_on_focus(self):
+        path = ROOT / "config/vscode-keybindings.json"
+        bindings = manager.parse_bindings(path.read_text(encoding="utf-8"), path)
+
+        def lookup(key, scope):
+            binding, = [b for b in bindings if b["key"] == key and b["when"] == scope]
+            return binding
+
+        for key, line, document, sequence in [
+            ("home", "cursorHome", "cursorTop", "\x01"),
+            ("end", "cursorEnd", "cursorBottom", "\x05"),
+        ]:
+            for prefix, command in [("", line), ("cmd+", document)]:
+                for shift, suffix in [("", ""), ("shift+", "Select")]:
+                    editor = lookup(prefix + shift + key, "editorTextFocus")
+                    self.assertEqual(editor["command"], command + suffix)
+            terminal = lookup(key, "terminalFocus")
+            self.assertEqual(terminal["command"], "workbench.action.terminal.sendSequence")
+            self.assertEqual(terminal["args"]["text"], sequence)
+        copy = lookup("cmd+shift+c", "terminalFocus && terminalTextSelected")
+        self.assertEqual(copy["command"], "workbench.action.terminal.copySelection")
+        self.assertEqual(lookup("cmd+shift+v", "terminalFocus")["command"],
+                         "workbench.action.terminal.paste")
+        self.assertEqual(lookup("cmd+c", "terminalFocus")["args"]["text"], "\x03")
+
+
 class EditorKeybindingManagerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.output = io.StringIO()

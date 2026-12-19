@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Build the upstream offline fixture runner in a disposable directory.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ "$(uname -s)" != Darwin ]]; then
+    echo "This check needs macOS and Xcode Command Line Tools." >&2
+    exit 1
+fi
+"$root/generate-karabiner" --check
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+
+# Use the DriverKit headers at the submodule revision pinned by v17.0.0.
+fetch_source() {
+    local project="$1" revision="$2" digest="$3" dest="$4"
+    curl -fsSL --retry 3 "https://codeload.github.com/pqrs-org/$project/tar.gz/$revision" -o source.tar.gz
+    echo "$digest  source.tar.gz" | shasum -a 256 -c -
+    mkdir -p "$dest"
+    tar -xzf source.tar.gz --strip-components=1 -C "$dest"
+}
+fetch_source Karabiner-Elements refs/tags/v17.0.0 \
+    8715832aa2c137e989df4caa5ca78f6d741179554841bb890e09442cf13440ba .
+fetch_source Karabiner-DriverKit-VirtualHIDDevice a4477caeb2f02fedb3cdc0b1e5b01cd85ecc8f44 \
+    d61055734285192447da136a1738ddaab79e64016a687fdb5c77a73d94f9f3ff vendor/Karabiner-DriverKit-VirtualHIDDevice
+
+# Same sources as tests/src/manipulator/CMakeLists.txt. No driver or app install.
+echo "Compiling Karabiner-Elements 17.0.0 test engine..."
+v=vendor/vendor
+duk=vendor/duktape-2.7.0/extras
+clang -I$v/include -c $v/src/pqrs/osx/autorelease_pool/PQRSOSXAutoreleasePoolImpl.m -o pool.o
+clang -Ivendor/duktape-src -c vendor/duktape-src/duktape.c "$duk/console/duk_console.c" "$duk/module-node/duk_module_node.c"
+clang++ -std=c++23 -O0 -Isrc/share -isystem $v/include \
+    -isystem vendor/Karabiner-DriverKit-VirtualHIDDevice/include \
+    -Ivendor/duktape-src -I"$duk/console" -I"$duk/module-node" \
+    tests/src/manipulator/src/overwrite_expected_results.cpp pool.o duktape.o duk_console.o duk_module_node.o \
+    -framework Foundation -framework CoreGraphics -o engine
+python3 "$root/tests/karabiner_engine.py" "$PWD/engine"

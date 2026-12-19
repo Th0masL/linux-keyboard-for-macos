@@ -101,7 +101,7 @@ if [[ -n "$DUMP" ]]; then
     ok "nothing is bound to a plain [2]+arrow (terminal arrows are safe)"
   else
     bad "macOS shortcuts own a plain [2]+arrow: ${BLOCKERS% }" \
-        "these break terminal word movement and history search. Untick them in Keyboard Shortcuts: the Mission Control pane, and the 'Halves' group in the Windows pane"
+        "rebind Mission Control and Windows > Halves > Left and Right as described in README.md. Disable Top and Bottom to free terminal arrows"
   fi
 
   for id in 60 61; do
@@ -136,6 +136,22 @@ if [[ -n "$DUMP" ]]; then
   check_wm 33 "Application windows" 125
   check_wm 79 "Move left a space" 123
   check_wm 81 "Move right a space" 124
+
+  check_window_action() {
+    local id="$1" label="$2" key="$3" flags="$4" shortcut="$5"
+    if awk -v id="$id" -v key="$key" -v flags="$flags" '
+        $1 == id && $2 == 1 && $3 == key && $4 == flags { found=1 }
+        END { exit !found }' <<< "$DUMP"; then
+      ok "Windows > $label is bound to $shortcut"
+    else
+      warn "Windows > $label shortcut missing or different" \
+           "in Keyboard Shortcuts > Windows, set $label to $shortcut (macOS 15+)"
+    fi
+  }
+  check_window_action 240 "Halves > Left" 123 0x9c0000 "Control+Option+Command+Left"
+  check_window_action 241 "Halves > Right" 124 0x9c0000 "Control+Option+Command+Right"
+  check_window_action 237 "Fill" 3 0x840000 "Fn+Control+F"
+  check_window_action 239 "Return to Previous Size" 15 0x840000 "Fn+Control+R"
 fi
 
 echo
@@ -293,7 +309,14 @@ else
 fi
 
 echo
-echo "[5/6] zsh key bindings"
+echo "[5/6] Shell key bindings"
+if [[ -f "$HOME/.config/linux-keyboard-for-macos/shell-bindings.json" ]]; then
+  if shell_status="$("$HERE/scripts/manage-shell-bindings" check 2>&1)"; then
+    ok "$shell_status"
+  else
+    bad "$shell_status" "review edited or outdated managed shell bindings"
+  fi
+fi
 BOUND="$(zsh -ic '
   bindkey "^[[1;5A"
   bindkey "^[[1;5B"
@@ -305,7 +328,7 @@ check_zsh_binding() {
     ok "$label is bound"
   else
     warn "$label is not correctly bound in zsh" \
-         "append the lines from $HERE/config/zshrc-snippet.zsh to ~/.zshrc"
+         "for zsh, run ./install-karabiner-config.sh --install-shell-bindings zsh"
   fi
 }
 check_zsh_binding '"^[[1;5A"' "[1]+Up history prefix search" \

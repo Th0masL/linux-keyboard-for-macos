@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Manage opt-in shell startup blocks without executing user startup files."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import stat
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(__file__).resolve().parents[1] / "config"
+STATE = HOME / ".config/linux-keyboard-for-macos/shell-bindings.json"
+BEGIN = "# >>> linux-keyboard-for-macos >>>"
+END = "# <<< linux-keyboard-for-macos <<<"
+
+
+def targets(shell: str) -> list[Path]:
+    if shell == "zsh":
+        return [Path(os.environ.get("ZDOTDIR") or HOME).absolute() / ".zshrc"]
+    # Bash reads only the first existing login profile. Do not mask .profile
+    # by creating a new .bash_profile when the user already has a login file.
+    login = next((HOME / name for name in (".bash_profile", ".bash_login", ".profile")
+                  if (HOME / name).is_file()), HOME / ".bash_profile")
+    return [HOME / ".bashrc", login]
+
+
+def block(shell: str) -> str:
+    name = "zshrc-snippet.zsh" if shell == "zsh" else "bashrc-snippet.bash"
+    return f"\n{BEGIN}\n{(CONFIG / name).read_text(encoding='utf-8')}{END}\n"
+
+
+def write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
+def manage(action: str, selected: str) -> int:
+    state = json.loads(STATE.read_bytes()) if STATE.exists() else {}
+    if not isinstance(state, dict) or set(state) - {"bash", "zsh"}:
+        raise ValueError(f"unrecognized ownership record: {STATE}")
+    shells = ["zsh", "bash"] if selected == "both" else [selected]
+    if action != "install" and selected == "both":
+        shells = list(state)
+    if not shells:
+        print("No managed shell bindings found.")
+        return int(action == "check")
+
+    changes = []
+    seen = set()
+    for shell in shells:
+        entries = state.get(shell, {})
+        if action != "install" and not entries:
+            raise ValueError(f"{shell} bindings are not managed")
+        paths = list(map(Path, entries)) if action == "uninstall" else targets(shell)
+        if entries and set(map(str, paths)) != set(entries):
+            raise ValueError(f"{shell} startup paths changed. Uninstall its bindings before reinstalling.")
+        updated = {}
+        for path in paths:
+            # Follow an existing dotfile symlink without replacing the link.
+            dest = path.resolve(strict=path.is_symlink())
+            if dest in seen or (dest.exists() and not dest.is_file()):
+                raise ValueError(f"duplicate or invalid shell target: {path}")
+            seen.add(dest)
+            current = dest.read_bytes() if dest.exists() else b""
+            entry = entries.get(str(path))
+            created = not dest.exists()
+            if entry:
+                if entry["destination"] != str(dest):
+                    raise ValueError(f"{path} now points elsewhere")
+                old = entry["block"].encode()
+                if not old or current.count(old) != 1:
+                    raise ValueError(f"managed block edited or missing in {path}. Restore it before retrying.")
+                created = entry["created"]
+            else:
+                old = b""
+            base = current.replace(old, b"", 1) if old else current
+            if BEGIN.encode() in base or END.encode() in base:
+                raise ValueError(f"unexpected shell binding markers in {path}")
+            if action == "uninstall":
+                data = base
+            else:
+                new = block(shell)
+                data = current.replace(old, new.encode(), 1) if old else current + new.encode()
+                updated[str(path)] = dict(destination=str(dest), created=created, block=new)
+            if action == "check":
+                if current != data:
+                    raise ValueError(f"outdated bindings in {path}")
+                print(f"Verified managed block in {path}")
+            elif current != data:
+                changes.append((dest, current, data, created))
+        if action == "uninstall":
+            del state[shell]
+        else:
+            state[shell] = updated
+
+    if not changes:
+        if action != "check":
+            print("Shell bindings unchanged.")
+        return 0
+
+    # Save the original content before modifying any startup file. Restore
+    # completed writes if a later file or the ownership record cannot be saved.
+    backups = {}
+    for dest, current, data, created in changes:
+        if dest.exists():
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            backup = dest.with_name(f"{dest.name}.backup.{stamp}")
+            shutil.copy2(dest, backup)
+            backups[dest] = backup
+            print(f"Backup: {backup}")
+
+    completed = []
+    try:
+        for dest, current, data, created in changes:
+            if (dest.exists() != (dest in backups)
+                    or (dest.exists() and dest.read_bytes() != current)):
+                raise ValueError(f"{dest} changed during update")
+            if created and not data:
+                dest.unlink()
+            else:
+                write(dest, data)
+            completed.append(dest)
+        if state:
+            write(STATE, json.dumps(state, indent=2).encode() + b"\n")
+        else:
+            STATE.unlink()
+    except (OSError, ValueError):
+        for dest in reversed(completed):
+            if dest in backups:
+                shutil.copy2(backups[dest], dest)
+            else:
+                dest.unlink(missing_ok=True)
+        raise
+    for dest in completed:
+        print(f"Updated {dest}")
+    print("Open a new shell for the changes to take effect.")
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["install", "check", "uninstall"])
+    parser.add_argument("shell", choices=["bash", "zsh", "both"], nargs="?", default="both")
+    args = parser.parse_args()
+    try:
+        sys.exit(manage(args.action, args.shell))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        sys.exit(f"error: {error}")
