@@ -47,6 +47,20 @@ class AppKitKeybindingManagerTests(unittest.TestCase):
     def read_target(self) -> dict[str, str]:
         return manager.read_plist(manager.TARGET)
 
+    def test_reinstall_refuses_user_edits_without_changing_state(self) -> None:
+        manager.install()
+        state = manager.STATE.read_bytes()
+        bindings = self.read_target()
+        key = next(iter(manager.MANAGED))
+        bindings[key] = "custom:"
+        self.write_target(bindings)
+        with self.assertRaisesRegex(ValueError, "changed after installation"):
+            manager.install()
+        self.assertEqual(self.read_target(), bindings)
+        self.assertEqual(manager.STATE.read_bytes(), state)
+        self.assertEqual(manager.uninstall(), 0)
+        self.assertEqual(self.read_target(), {key: "custom:"})
+
     def test_existing_bindings_are_restored_on_uninstall(self) -> None:
         overridden_key = next(iter(manager.MANAGED))
         original = {

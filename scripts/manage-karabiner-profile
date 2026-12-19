@@ -21,6 +21,7 @@ STATE = (
     / "Library/Application Support/karabiner-linux-mode/karabiner-profile-state.json"
 )
 DEFAULT_PROFILE = "Linux"
+UTM_SUFFIX = " (except UTM)"
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -68,12 +69,13 @@ def profiles(config: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def reference_profile(name: str) -> dict[str, Any]:
-    candidates = [p for p in profiles(read_json(REFERENCE)) if p.get("name") != "Default"]
-    if len(candidates) != 1:
-        raise ValueError(f"expected exactly one layout profile in {REFERENCE}")
-    result = copy.deepcopy(candidates[0])
+    variant = name.endswith(UTM_SUFFIX)
+    template = DEFAULT_PROFILE + (UTM_SUFFIX if variant else "")
+    result = find_profile(read_json(REFERENCE), template)
+    if result is None:
+        raise ValueError(f"missing profile {template!r} in {REFERENCE}")
     result["name"] = name
-    result["selected"] = True
+    result["selected"] = not variant
     return result
 
 
@@ -94,14 +96,27 @@ def find_profile(config: dict[str, Any], name: str) -> Optional[dict[str, Any]]:
     return found[0] if found else None
 
 
+def validate_companion(live: dict[str, Any], state: dict[str, Any]) -> None:
+    name = state["profile_name"] + UTM_SUFFIX
+    snapshot = state.get("utm_profile")
+    if not isinstance(snapshot, dict) or snapshot.get("name") != name:
+        raise ValueError("invalid UTM profile ownership record")
+    current = find_profile(live, name)
+    if current is None or comparable(current) != comparable(snapshot):
+        raise ValueError(f"profile {name!r} is missing or changed after installation")
+
+
 def install(name: str) -> int:
+    if name.endswith(UTM_SUFFIX):
+        raise ValueError(f"choose the base profile name {name[:-len(UTM_SUFFIX)]!r} to install both profiles")
     live = read_json(LIVE) if LIVE.exists() else {}
     payload = reference_profile(name)
+    companion = reference_profile(name + UTM_SUFFIX)
     existing = find_profile(live, name)
 
     if STATE.exists():
         state = read_json(STATE)
-        if state.get("version") != 1 or state.get("profile_name") != name:
+        if state.get("version") not in (1, 2) or state.get("profile_name") != name:
             raise ValueError(
                 f"{STATE} owns another or unrecognized profile; uninstall it first"
             )
@@ -117,15 +132,21 @@ def install(name: str) -> int:
             "previous_selected_profile": selected,
         }
 
+    if state["version"] == 2:
+        validate_companion(live, state)
+    elif find_profile(live, companion["name"]) is not None:
+        raise ValueError(f'profile {companion["name"]!r} already exists. Rename it before installing.')
+    state["version"] = 2
+    state["utm_profile"] = companion
     state["installed_profile"] = payload
     write_json(STATE, state)
 
-    kept = [copy.deepcopy(p) for p in profiles(live) if p.get("name") != name]
+    kept = [copy.deepcopy(p) for p in profiles(live) if p.get("name") not in (name, companion["name"])]
     for item in kept:
         item["selected"] = False
-    if not any(item.get("name") == "Default" for item in kept):
+    if name != "Default" and not any(item.get("name") == "Default" for item in kept):
         kept.insert(0, {"name": "Default", "virtual_hid_keyboard": {"keyboard_type_v2": "ansi"}})
-    live["profiles"] = kept + [payload]
+    live["profiles"] = kept + [payload, companion]
     backup = backup_live()
     write_json(LIVE, live)
     if backup:
@@ -135,6 +156,7 @@ def install(name: str) -> int:
         f'({len(payload.get("simple_modifications", []))} modifier mappings, '
         f'{len(payload.get("complex_modifications", {}).get("rules", []))} rules)'
     )
+    print(f'Installed companion profile "{companion["name"]}"')
     print("Preserved profiles: " + ", ".join(p.get("name", "") for p in kept))
     return 0
 
@@ -142,7 +164,7 @@ def install(name: str) -> int:
 def uninstall(requested_name: Optional[str] = None) -> int:
     state = read_json(STATE) if STATE.exists() else None
     name = requested_name or (state.get("profile_name") if state else DEFAULT_PROFILE)
-    if state and (state.get("version") != 1 or state.get("profile_name") != name):
+    if state and (state.get("version") not in (1, 2) or state.get("profile_name") != name):
         raise ValueError(f"ownership record does not match profile {name!r}")
     if not LIVE.exists():
         print("No live Karabiner config was found; profile unchanged.")
@@ -164,8 +186,12 @@ def uninstall(requested_name: Optional[str] = None) -> int:
             f"profile {name!r} changed after installation; refusing to remove it"
         )
 
+    remove = {name}
+    if state and state["version"] == 2:
+        validate_companion(live, state)
+        remove.add(name + UTM_SUFFIX)
     restored = state.get("previous_profile") if state and state.get("target_existed") else None
-    remaining = [copy.deepcopy(p) for p in profiles(live) if p.get("name") != name]
+    remaining = [copy.deepcopy(p) for p in profiles(live) if p.get("name") not in remove]
     if isinstance(restored, dict):
         remaining.append(copy.deepcopy(restored))
     if not remaining:
@@ -195,9 +221,13 @@ def check(requested_name: Optional[str] = None) -> int:
         print("Karabiner profile has no installer ownership record")
         return 1
     state = read_json(STATE)
-    name = requested_name or state.get("profile_name") or DEFAULT_PROFILE
-    if state.get("version") != 1 or state.get("profile_name") != name:
-        print(f"Karabiner ownership record does not match profile {name!r}")
+    name = state.get("profile_name")
+    if not isinstance(name, str) or state.get("version") not in (1, 2):
+        print("Unrecognized Karabiner ownership record")
+        return 1
+    owned = [name, name + UTM_SUFFIX] if state["version"] == 2 else [name]
+    if requested_name and requested_name not in owned:
+        print(f"Karabiner ownership record does not match profile {requested_name!r}")
         return 1
     installed = state.get("installed_profile")
     if not isinstance(installed, dict):
@@ -206,14 +236,21 @@ def check(requested_name: Optional[str] = None) -> int:
     if not LIVE.exists():
         print("Karabiner profile ownership exists, but the live config is missing")
         return 1
-    current = find_profile(read_json(LIVE), name)
+    live = read_json(LIVE)
+    if state["version"] == 2:
+        try:
+            validate_companion(live, state)
+        except ValueError as error:
+            print(error)
+            return 1
+    current = find_profile(live, name)
     if current is None:
         print(f"Installer-owned Karabiner profile {name!r} is missing")
         return 1
     if comparable(current) != comparable(installed):
         print(f"Installer-owned Karabiner profile {name!r} changed after installation")
         return 1
-    print(f"Karabiner profile {name!r} is installer-managed and reversible")
+    print("Installer-managed Karabiner profiles verified: " + ", ".join(owned))
     return 0
 
 

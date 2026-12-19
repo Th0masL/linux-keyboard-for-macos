@@ -27,6 +27,12 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 LIVE="$HOME/.config/karabiner/karabiner.json"
 PROFILE_MANAGER="$HERE/scripts/manage-karabiner-profile"
 PROFILE="${1:-Linux}"
+if [[ -z "${1:-}" && -x "$PROFILE_MANAGER" ]]; then
+  active="$("$PROFILE_MANAGER" active 2>/dev/null || true)"
+  if [[ -n "$active" ]] && "$PROFILE_MANAGER" check "$active" >/dev/null 2>&1; then
+    PROFILE="$active"
+  fi
+fi
 PASS=0; FAIL=0; WARN=0
 ok()   { printf '  \033[32mPASS\033[0m  %s\n' "$1"; PASS=$((PASS+1)); }
 bad()  { printf '  \033[31mFAIL\033[0m  %s\n        -> %s\n' "$1" "$2"; FAIL=$((FAIL+1)); }
@@ -223,14 +229,28 @@ else
 fi
 echo
 echo "[3/6] Karabiner-Elements"
-CLI="/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"
+CLI="/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli"
+if [[ ! -x "$CLI" ]]; then
+  # Older releases installed the CLI outside the app bundle.
+  CLI="/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"
+fi
 if [[ ! -x "$CLI" ]]; then
   bad "Karabiner-Elements is not installed" "https://karabiner-elements.pqrs.org"
 else
-  if pgrep -qf karabiner_console_user_server; then
-    ok "Karabiner daemon running"
+  # Older CLI versions and non-desktop sessions may lack setup guidance.
+  setup="$("$CLI" --show-settings-window-guidance 2>/dev/null |
+    plutil -extract current_setup raw -o - - 2>/dev/null || true)"
+  # The console server can run before macOS allows the virtual keyboard.
+  if systemextensionsctl list 2>/dev/null | grep -F 'org.pqrs.Karabiner-DriverKit-VirtualHIDDevice' | grep -Fq 'waiting for user'; then
+    bad "Karabiner virtual keyboard driver is waiting for approval" \
+        "enable it in System Settings > General > Login Items & Extensions > Driver Extensions"
+  elif [[ "$setup" == "accessibility" ]]; then
+    bad "Karabiner needs Accessibility permission" \
+        "enable Karabiner-Elements in System Settings > Privacy & Security > Accessibility"
+  elif pgrep -qf 'karabiner_console_user_server|Karabiner-Console-User-Server'; then
+    ok "Karabiner console user server running"
   else
-    bad "Karabiner daemon is not running" \
+    bad "Karabiner console user server is not running" \
         "grant Input Monitoring and enable the driver extension"
   fi
   cur="$("$CLI" --show-current-profile-name 2>/dev/null)"

@@ -15,7 +15,7 @@
 #   6. verifies the complete installed setup
 #
 # The profile is MERGED, not overwritten: any other profiles you already have
-# are left untouched. Only a profile with the chosen name is replaced.
+# are left untouched. The companion profile adds UTM passthrough.
 #
 # A symlink is deliberately not used for karabiner.json -- Karabiner-Elements
 # saves it atomically (write temp file, then rename), which replaces a symlink
@@ -33,7 +33,11 @@ PROFILE_MANAGER="$HERE/scripts/manage-karabiner-profile"
 APPKIT_BINDINGS="$HERE/scripts/manage-appkit-keybindings"
 EDITOR_BINDINGS="$HERE/scripts/manage-editor-keybindings"
 LIVE_CFG="$HOME/.config/karabiner/karabiner.json"
-CLI="/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"
+CLI="/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli"
+if [[ ! -x "$CLI" ]]; then
+  # Older releases installed the CLI outside the app bundle.
+  CLI="/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"
+fi
 DEFAULT_PROFILE="Linux"
 
 if [[ "${1:-}" == "--uninstall-keybindings" ]]; then
@@ -130,7 +134,8 @@ echo
 if [[ -n "${1:-}" ]]; then
   PROFILE="$1"
 elif [[ -t 0 ]]; then
-  echo "Enter a number to overwrite that profile, or type a new name."
+  echo "Choose the base profile to replace, or type a new name."
+  echo "The installer also manages a second profile with the suffix (except UTM)."
   printf 'Profile to install into [%s]: ' "$DEFAULT_PROFILE"
   read -r answer
   if [[ -z "$answer" ]]; then

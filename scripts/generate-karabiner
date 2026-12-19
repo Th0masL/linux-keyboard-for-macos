@@ -18,6 +18,7 @@ OUT = ROOT / "config/karabiner.json"
 PROFILE_NAME = "Linux"
 TERMINAL_BUNDLE_ID = os.environ.get("TERMINAL_BUNDLE_ID", "com.googlecode.iterm2")
 
+UTM = [r"^com\.utmapp\.UTM$"]
 TERMINALS = [
     r"^com\.googlecode\.iterm2$", r"^com\.apple\.Terminal$",
     r"^com\.mitchellh\.ghostty$", r"^com\.github\.wez\.wezterm$",
@@ -41,9 +42,6 @@ def condition(kind: str, bundle_ids: Iterable[str]) -> list[dict[str, Any]]:
 IF_TERM = condition("frontmost_application_if", TERMINALS)
 IF_BROWSER = condition("frontmost_application_if", BROWSERS)
 IF_DOCUMENT_APPS = condition("frontmost_application_if", BROWSERS + SUBLIME)
-UNLESS_TERM_EDITOR = condition("frontmost_application_unless", TERMINALS + EDITORS)
-UNLESS_TERM = condition("frontmost_application_unless", TERMINALS)
-ANYWHERE: list[dict[str, Any]] = []
 
 
 def mods(value: str) -> list[str]:
@@ -105,13 +103,36 @@ def forward_delete_man(from_key: str, from_mods: str,
     return result
 
 
-def build() -> dict[str, Any]:
+def layout(except_utm: bool) -> dict[str, Any]:
+    excluded = UTM if except_utm else []
+    unless_term_editor = condition("frontmost_application_unless", TERMINALS + EDITORS + excluded)
+    unless_term = condition("frontmost_application_unless", TERMINALS + excluded)
+    global_scope = condition("frontmost_application_unless", excluded) if excluded else []
+
     if not re.fullmatch(r"[A-Za-z0-9.-]+", TERMINAL_BUNDLE_ID):
         raise ValueError(f"invalid TERMINAL_BUNDLE_ID: {TERMINAL_BUNDLE_ID}")
 
     rules: list[dict[str, Any]] = []
     def rule(description: str, *manipulators: dict[str, Any]) -> None:
         rules.append({"description": description, "manipulators": list(manipulators)})
+
+    simple = [
+        ("left_control", "left_command"), ("left_option", "left_control"),
+        ("left_command", "left_option"), ("right_command", "right_option"),
+        ("right_option", "right_control"),
+    ]
+    if except_utm:
+        # Simple modifications run first. Undo each mapping in UTM, including
+        # when Shift or another modifier is already held.
+        rule("UTM: pass physical modifiers through to the guest", *(
+            {
+                "type": "basic",
+                "from": {"key_code": mapped, "modifiers": {"optional": ["any"]}},
+                "to": [{"key_code": physical}],
+                "conditions": condition("frontmost_application_if", UTM),
+            }
+            for physical, mapped in simple
+        ))
 
     controls = [
         ("c", "interrupt"), ("z", "suspend"), ("d", "delete character / EOF"),
@@ -166,60 +187,61 @@ def build() -> dict[str, Any]:
          *(man(str(n), "option", str(n), "left_command", IF_TERM) for n in range(1, 10)))
 
     rule("editing: [1]+arrows move by word",
-         man("left_arrow", "command", "left_arrow", "left_option", UNLESS_TERM_EDITOR),
-         man("right_arrow", "command", "right_arrow", "left_option", UNLESS_TERM_EDITOR))
+         man("left_arrow", "command", "left_arrow", "left_option", unless_term_editor),
+         man("right_arrow", "command", "right_arrow", "left_option", unless_term_editor))
     rule("editing: [1]+Shift+arrows select by word",
-         man("left_arrow", "command+shift", "left_arrow", "left_option+left_shift", UNLESS_TERM_EDITOR),
-         man("right_arrow", "command+shift", "right_arrow", "left_option+left_shift", UNLESS_TERM_EDITOR))
+         man("left_arrow", "command+shift", "left_arrow", "left_option+left_shift", unless_term_editor),
+         man("right_arrow", "command+shift", "right_arrow", "left_option+left_shift", unless_term_editor))
     rule("editing: [1]+Fn+Backspace deletes the next word in browsers",
          man("delete_or_backspace", "command+fn", "delete_forward", "left_option", IF_BROWSER))
     rule("editing: [1]+Backspace / [1]+Del delete a word",
-         man("delete_or_backspace", "command", "delete_or_backspace", "left_option", UNLESS_TERM_EDITOR),
-         man("delete_forward", "command", "delete_forward", "left_option", UNLESS_TERM_EDITOR))
+         man("delete_or_backspace", "command", "delete_or_backspace", "left_option", unless_term_editor),
+         man("delete_forward", "command", "delete_forward", "left_option", unless_term_editor))
     rule("editing: [1]+Fn+Left/Right moves to the document start/end in browsers and Sublime",
          man("left_arrow", "command+fn", "up_arrow", "left_command", IF_DOCUMENT_APPS),
          man("right_arrow", "command+fn", "down_arrow", "left_command", IF_DOCUMENT_APPS),
          man("left_arrow", "command+fn+shift", "up_arrow", "left_command+left_shift", IF_DOCUMENT_APPS),
          man("right_arrow", "command+fn+shift", "down_arrow", "left_command+left_shift", IF_DOCUMENT_APPS))
     rule("editing: [1]+Tab / [1]+Shift+Tab cycles tabs",
-         man("tab", "command", "tab", "left_control", UNLESS_TERM),
-         man("tab", "command+shift", "tab", "left_control+left_shift", UNLESS_TERM))
+         man("tab", "command", "tab", "left_control", unless_term),
+         man("tab", "command+shift", "tab", "left_control+left_shift", unless_term))
 
     rule("window: [3]/[4]+Tab switches applications",
-         man("tab", "option", "tab", "left_command", ANYWHERE),
-         man("tab", "option+shift", "tab", "left_command+left_shift", ANYWHERE))
+         man("tab", "option", "tab", "left_command", global_scope),
+         man("tab", "option+shift", "tab", "left_command+left_shift", global_scope))
     rule("window: [3]/[4]+Backtick cycles windows of the current application",
-         man("grave_accent_and_tilde", "option", "grave_accent_and_tilde", "left_command", ANYWHERE),
-         man("grave_accent_and_tilde", "option+shift", "grave_accent_and_tilde", "left_command+left_shift", ANYWHERE))
+         man("grave_accent_and_tilde", "option", "grave_accent_and_tilde", "left_command", global_scope),
+         man("grave_accent_and_tilde", "option+shift", "grave_accent_and_tilde", "left_command+left_shift", global_scope))
     rule("window: [3]/[4]+F4 closes the current tab/window",
-         man("f4", "option", "w", "left_command", ANYWHERE))
+         man("f4", "option", "w", "left_command", global_scope))
     rule("window: [2]/[5]+L locks the screen",
-         man("l", "control", "q", "left_control+left_command", ANYWHERE))
+         man("l", "control", "q", "left_control+left_command", global_scope))
     rule("window: [1]+[3]/[4]+T opens the configured terminal",
-         shell_man("t", "command+option", f"open -b {TERMINAL_BUNDLE_ID}", ANYWHERE))
+         shell_man("t", "command+option", f"open -b {TERMINAL_BUNDLE_ID}", global_scope))
     rule("fkeys: Fn+F1 opens the Help menu",
-         man("f1", "fn", "slash", "left_command+left_shift", UNLESS_TERM_EDITOR))
+         man("f1", "fn", "slash", "left_command+left_shift", unless_term_editor))
     rule("fkeys: Fn+F3 finds next",
-         man("f3", "fn", "g", "left_command", UNLESS_TERM_EDITOR))
+         man("f3", "fn", "g", "left_command", unless_term_editor))
     rule("fkeys: Fn+F5 reloads the page",
          man("f5", "fn", "r", "left_command", IF_BROWSER))
 
-    simple = [
-        ("left_control", "left_command"), ("left_option", "left_control"),
-        ("left_command", "left_option"), ("right_command", "right_option"),
-        ("right_option", "right_control"),
-    ]
+    return {
+        "name": PROFILE_NAME + (" (except UTM)" if except_utm else ""),
+        "selected": not except_utm,
+        "virtual_hid_keyboard": {"keyboard_type_v2": "ansi"},
+        "simple_modifications": [
+            {"from": {"key_code": source}, "to": [{"key_code": target}]}
+            for source, target in simple
+        ],
+        "complex_modifications": {"rules": rules},
+    }
+
+
+def build() -> dict[str, Any]:
     return {"profiles": [
         {"name": "Default", "virtual_hid_keyboard": {"keyboard_type_v2": "ansi"}},
-        {
-            "name": PROFILE_NAME, "selected": True,
-            "virtual_hid_keyboard": {"keyboard_type_v2": "ansi"},
-            "simple_modifications": [
-                {"from": {"key_code": source}, "to": [{"key_code": target}]}
-                for source, target in simple
-            ],
-            "complex_modifications": {"rules": rules},
-        },
+        layout(except_utm=False),
+        layout(except_utm=True),
     ]}
 
 
@@ -248,12 +270,11 @@ def main() -> int:
             print(line, file=sys.stderr)
         return 1
     OUT.write_text(json.dumps(generated, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    profile = generated["profiles"][1]
-    rules = profile["complex_modifications"]["rules"]
-    manipulators = sum(len(item["manipulators"]) for item in rules)
     print(f"wrote {OUT}")
-    print(f'  {len(profile["simple_modifications"])} modifier mappings')
-    print(f"  {len(rules)} rules, {manipulators} manipulators")
+    for profile in generated["profiles"][1:]:
+        rules = profile["complex_modifications"]["rules"]
+        count = sum(len(item["manipulators"]) for item in rules)
+        print(f'  {profile["name"]}: {len(rules)} rules, {count} manipulators')
     return 0
 
 

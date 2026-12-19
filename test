@@ -40,7 +40,8 @@ def main() -> int:
         check_python_syntax()
         run("Unit tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"])
         run("Generated configuration", [str(HERE / "generate-karabiner"), "--check"])
-        run("Bash syntax", ["bash", "-n", *BASH_SCRIPTS])
+        for script in BASH_SCRIPTS:
+            run(f"Bash syntax: {script}", ["bash", "-n", script])
         run("POSIX shell syntax", ["sh", "-n", *SH_SCRIPTS])
         shellcheck = shutil.which("shellcheck")
         if shellcheck:

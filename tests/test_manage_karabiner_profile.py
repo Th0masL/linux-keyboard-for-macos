@@ -44,7 +44,8 @@ class KarabinerProfileManagerTests(unittest.TestCase):
         }
         manager.write_json(
             manager.REFERENCE,
-            {"profiles": [{"name": "Default"}, self.layout]},
+            {"profiles": [{"name": "Default"}, self.layout,
+                          dict(self.layout, name="Linux (except UTM)", selected=False, utm=True)]},
         )
 
     def tearDown(self) -> None:
@@ -53,13 +54,21 @@ class KarabinerProfileManagerTests(unittest.TestCase):
     def write_live(self, profiles: list[dict[str, object]]) -> None:
         manager.write_json(manager.LIVE, {"global": {"keep": True}, "profiles": profiles})
 
+    def test_default_profile_is_replaced_once_and_restored(self) -> None:
+        original = {"name": "Default", "selected": True, "custom": 42}
+        self.write_live([original])
+        self.assertEqual(manager.install("Default"), 0)
+        self.assertEqual(manager.check("Default"), 0)
+        self.assertEqual(manager.uninstall(), 0)
+        self.assertEqual(manager.read_json(manager.LIVE)["profiles"], [original])
+
     def test_new_profile_is_removed_and_other_config_is_preserved(self) -> None:
         self.write_live([{"name": "Default", "selected": True, "custom": 1}])
 
         self.assertEqual(manager.install("Linux"), 0)
         self.assertEqual(manager.check("Linux"), 0)
         installed = manager.read_json(manager.LIVE)
-        self.assertEqual([p["name"] for p in installed["profiles"]], ["Default", "Linux"])
+        self.assertEqual([p["name"] for p in installed["profiles"]], ["Default", "Linux", "Linux (except UTM)"])
         self.assertTrue(manager.STATE.exists())
 
         self.assertEqual(manager.uninstall(), 0)
@@ -133,6 +142,48 @@ class KarabinerProfileManagerTests(unittest.TestCase):
             manager.uninstall()
         self.assertEqual(manager.check(), 1)
         self.assertTrue(manager.STATE.exists())
+
+    def test_upgrade_from_single_profile_retains_original_and_handles_switch(self) -> None:
+        original = {"name": "Work", "selected": True, "custom": 123}
+        old = dict(self.layout, name="Work")
+        self.write_live([{"name": "Default", "selected": False}, old])
+        manager.write_json(manager.STATE, {
+            "version": 1, "profile_name": "Work", "installed_profile": old,
+            "target_existed": True, "previous_profile": original,
+            "previous_selected_profile": "Work",
+        })
+        manager.install("Work")
+        live = manager.read_json(manager.LIVE)
+        companion = "Work (except UTM)"
+        for profile in live["profiles"]:
+            profile["selected"] = profile["name"] == companion
+        manager.write_json(manager.LIVE, live)
+        self.assertEqual(manager.check(companion), 0)
+        self.assertEqual(manager.repository_check(companion), 0)
+        self.assertEqual(manager.active_profile(), 0)
+        self.assertEqual(manager.uninstall(), 0)
+        self.assertEqual(manager.read_json(manager.LIVE)["profiles"],
+                         [{"name": "Default", "selected": False}, original])
+
+    def test_companion_conflict_is_not_overwritten(self) -> None:
+        self.write_live([{"name": "Linux (except UTM)", "selected": True}])
+        before = manager.LIVE.read_bytes()
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            manager.install("Linux")
+        self.assertEqual(manager.LIVE.read_bytes(), before)
+        self.assertFalse(manager.STATE.exists())
+
+    def test_edited_companion_protects_both_profiles(self) -> None:
+        manager.install("Linux")
+        live = manager.read_json(manager.LIVE)
+        live["profiles"][-1]["custom"] = True
+        manager.write_json(manager.LIVE, live)
+        self.assertEqual(manager.check(), 1)
+        for action in (manager.install, manager.uninstall):
+            with self.assertRaisesRegex(ValueError, "changed after installation"):
+                action("Linux")
+            self.assertEqual(manager.read_json(manager.LIVE), live)
+            self.assertTrue(manager.STATE.exists())
 
     def test_check_requires_an_ownership_record(self) -> None:
         self.write_live([{"name": "Default", "selected": True}, self.layout])

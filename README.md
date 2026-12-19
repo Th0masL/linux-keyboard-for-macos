@@ -138,6 +138,27 @@ need opposite behaviour for the same key: `[1]+C` must copy in the editor and
 interrupt in the terminal. Only VS Code can tell them apart, using `when`
 clauses.
 
+### Using UTM on a Mac host
+
+The installer creates two profiles on the host. Switch between them from
+the Karabiner-Elements menu bar icon whenever you change guests.
+
+| Profile | With UTM focused | In other apps |
+|---|---|---|
+| `Linux` (selected on install) | Full host remapping | Full remapping |
+| `Linux (except UTM)` | Pass physical modifiers through | Full remapping |
+
+Use the second profile when a guest already remaps its own keyboard. It
+reverses the five modifier swaps and skips this project's other Karabiner
+rules for all UTM windows (`com.utmapp.UTM`), including settings. Release
+held keys before switching. macOS and UTM can still intercept shortcuts.
+
+To upgrade, rerun `./install-karabiner-config.sh` with the original base
+profile name. A custom name such as `Work` creates `Work` and
+`Work (except UTM)`. If an unrelated profile already uses the companion
+name, rename it before installing. Uninstall checks both profiles for edits
+before removing either one.
+
 ## The full mapping
 
 Every combination this repo touches. The Linux and macOS columns show the
@@ -263,7 +284,7 @@ third-party Python modules are required.
 
 The quick-start installer first refuses to install if the generated
 `config/karabiner.json` is stale. It then lists your Karabiner profiles, asks
-which to install into (default `Linux`), and merges the profile. Your other
+which to install into (default `Linux`), and installs the profile pair. Your other
 profiles are left alone and the previous config is backed up. It also safely
 merges Linux-style native editing behavior into
 `~/Library/KeyBindings/DefaultKeyBinding.dict` and focus-aware bindings into VS
@@ -282,7 +303,7 @@ To remove every installer-managed component at once:
 ./install-karabiner-config.sh --uninstall
 ```
 
-This removes the managed Karabiner profile and the AppKit and VS Code/VSCodium
+This removes both managed Karabiner profiles and the AppKit and VS Code/VSCodium
 bindings while preserving unrelated profiles and bindings. If installation
 replaced an existing profile with the same name, that original profile and the
 previously active profile are restored. A changed managed profile or editor
@@ -300,6 +321,9 @@ that existed before installation:
 
 Other custom bindings in that file are preserved. If you change one of the
 managed bindings after installation, uninstall preserves your newer value too.
+Reinstallation stops if a managed AppKit binding was edited or removed. To
+keep your edits as the values restored by future uninstalls, run
+`./install-karabiner-config.sh --uninstall-keybindings` before reinstalling.
 
 To remove only the installer-managed VS Code/VSCodium block while preserving
 every binding outside it:
@@ -320,17 +344,19 @@ configuration by passing its bundle identifier:
 
 ```sh
 # Apple Terminal
-TERMINAL_BUNDLE_ID=com.apple.Terminal ./generate-karabiner
+export TERMINAL_BUNDLE_ID=com.apple.Terminal
 
-# Ghostty
-TERMINAL_BUNDLE_ID=com.mitchellh.ghostty ./generate-karabiner
+# For Ghostty instead, use the following line in place of the one above
+# export TERMINAL_BUNDLE_ID=com.mitchellh.ghostty
+
+./generate-karabiner
 
 ./install-karabiner-config.sh
 ```
 
 Use Karabiner-EventViewer's *Frontmost Application* tab to find another
-terminal's bundle identifier. Pass the same variable to `--check` when using a
-non-default target.
+terminal's bundle identifier. Keep the same variable exported when
+running the installer, `./test` or `./generate-karabiner --check` in a new shell.
 
 Then, by hand:
 
@@ -406,7 +432,7 @@ setup not stored in a file you control.
 | `config/vscode-keybindings.json` | reference VS Code/VSCodium configuration |
 | `config/zshrc-snippet.zsh` | the four terminal `bindkey` lines |
 | `scripts/generate-karabiner` | dependency-free Python source of truth |
-| `scripts/manage-karabiner-profile` | safely install/remove and restore the owned Karabiner profile |
+| `scripts/manage-karabiner-profile` | safely install/remove and restore the owned Karabiner profiles |
 | `scripts/manage-appkit-keybindings` | safely install/remove native editing bindings |
 | `scripts/manage-editor-keybindings` | safely install/remove VS Code/VSCodium bindings |
 | `tests/` | generator and reversible-manager regression tests |

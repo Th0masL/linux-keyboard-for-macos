@@ -155,6 +155,23 @@ def make_block(bindings: list[dict[str, Any]], needs_separator: bool) -> str:
     )
 
 
+def matching_block(text: str, block: str) -> str:
+    # XML plists normalize newlines to LF. Editors may save the file with CRLF.
+    return block if block in text else block.replace("\n", "\r\n")
+
+
+def remove_block(text: str, block: str) -> str:
+    before, _, after = text.partition(block)
+    # A user may append another entry after the block. Keep its separator
+    # only if the previous user entry still needs one.
+    if mask_jsonc_comments(before).rstrip().endswith(("[", ",")):
+        masked = mask_jsonc_comments(after)
+        index = len(masked) - len(masked.lstrip())
+        if masked[index:index + 1] == ",":
+            after = after[:index] + after[index + 1:]
+    return before + after
+
+
 def marker_present(text: str) -> bool:
     return BEGIN_MARKER in text or END_MARKER in text
 
@@ -246,14 +263,14 @@ def install() -> int:
         path_key = str(path)
         entry = state["targets"].get(path_key)
         existed = path.exists()
-        current = path.read_text(encoding="utf-8") if existed else EMPTY_DOCUMENT
+        current = path.read_bytes().decode("utf-8") if existed else EMPTY_DOCUMENT
 
         if entry:
             if not isinstance(entry, dict) or not isinstance(entry.get("installed_block"), str):
                 raise ValueError(f"unrecognized ownership record for {path}")
-            old_block = entry["installed_block"]
+            old_block = matching_block(current, entry["installed_block"])
             if old_block in current:
-                base = current.replace(old_block, "", 1)
+                base = remove_block(current, old_block)
             elif marker_present(current):
                 raise ValueError(
                     f"managed block in {path} was edited; move custom changes outside "
@@ -295,10 +312,12 @@ def install() -> int:
             missing,
             needs_separator(base, closing, bool(base_bindings)),
         )
+        if "\r\n" in base:
+            block = block.replace("\n", "\r\n")
         updated = base[:closing] + block + base[closing:]
         parse_bindings(updated, path)
         new_entry = {
-            "installed_block": block,
+            "installed_block": block.replace("\r\n", "\n"),
             "remove_file_when_empty": bool(entry.get("remove_file_when_empty", False)),
         }
         if updated == current and state["targets"].get(path_key) == new_entry:
@@ -340,7 +359,8 @@ def uninstall() -> int:
         block = entry.get("installed_block") if isinstance(entry, dict) else None
         if not isinstance(block, str):
             raise ValueError(f"unrecognized ownership record for {path}")
-        current = path.read_text(encoding="utf-8")
+        current = path.read_bytes().decode("utf-8")
+        block = matching_block(current, block)
         if block not in current:
             if marker_present(current):
                 print(f"error: preserved edited managed block in {path}", file=sys.stderr)
@@ -349,7 +369,7 @@ def uninstall() -> int:
             state["targets"].pop(path_key)
             continue
 
-        updated = current.replace(block, "", 1)
+        updated = remove_block(current, block)
         parse_bindings(updated, path)
         destination = backup(path)
         print(f"Backed up editor keybindings -> {destination}")

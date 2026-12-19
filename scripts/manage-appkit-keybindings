@@ -89,6 +89,14 @@ def install() -> int:
         else:
             raise ValueError(f"unrecognized ownership record: {STATE}")
 
+        for key in MANAGED.keys() & installed_before.keys():
+            if bindings.get(key) != installed_before[key]:
+                raise ValueError(
+                    f"AppKit binding {key!r} changed after installation. "
+                    "Restore the installed value or run --uninstall-keybindings "
+                    "before reinstalling to save your customization as the new original."
+                )
+
         # Restore keys that this project managed in an older version but no
         # longer owns. Preserve them instead if the user changed them since the
         # last install.

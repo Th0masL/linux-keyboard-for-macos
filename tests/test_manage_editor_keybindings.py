@@ -61,6 +61,39 @@ class EditorKeybindingManagerTests(unittest.TestCase):
 
         self.reference.write_text(json.dumps(bindings, indent=2) + "\n", encoding="utf-8")
 
+    def test_crlf_survives_reinstall_and_uninstall(self) -> None:
+        self.code.parent.mkdir(parents=True)
+        original = b'[\r\n  // keep\r\n  {"key":"a","command":"example"}\r\n]\r\n'
+        self.code.write_bytes(original)
+        manager.install()
+        installed = self.code.read_bytes()
+        self.assertNotIn(b"\n", installed.replace(b"\r\n", b""))
+        self.assertEqual(manager.check(), 0)
+        manager.install()
+        self.assertEqual(self.code.read_bytes(), installed)
+        manager.uninstall()
+        self.assertEqual(self.code.read_bytes(), original)
+
+    def test_bindings_appended_after_managed_block(self) -> None:
+        self.code.parent.mkdir(parents=True)
+        for prefix in ("", '{"key":"a"}', '{"key":"a"},'):
+            for reinstall in (False, True):
+                with self.subTest(prefix=prefix, reinstall=reinstall):
+                    self.code.write_text("[" + prefix + "]", encoding="utf-8")
+                    manager.install()
+                    text = self.code.read_text(encoding="utf-8")
+                    self.code.write_text(
+                        text[:-1] + '/* keep , */ , {"key":"b"}]', encoding="utf-8"
+                    )
+                    if reinstall:
+                        self.assertEqual(manager.install(), 0)
+                    self.assertEqual(manager.uninstall(), 0)
+                    restored = self.code.read_text(encoding="utf-8")
+                    self.assertIn("/* keep , */", restored)
+                    expected = [{"key": "a"}] if prefix else []
+                    self.assertEqual(manager.parse_bindings(restored, self.code),
+                                     expected + [{"key": "b"}])
+
     def test_existing_jsonc_is_restored_byte_for_byte(self) -> None:
         original = """// user header
 [
