@@ -9,6 +9,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -17,6 +18,7 @@ HOME = Path.home()
 CONFIG = Path(__file__).resolve().parents[1] / "config"
 DIRECTORY = HOME / ".config/linux-keyboard-for-macos"
 STATE = DIRECTORY / "shell-bindings.json"
+OPTIONS = DIRECTORY / "options.json"
 BEGIN = "# >>> linux-keyboard-for-macos >>>"
 END = "# <<< linux-keyboard-for-macos <<<"
 FILES = {
@@ -174,9 +176,8 @@ def digest(data: bytes) -> str:
 
 def binding_data(shell: str, source: str) -> bytes:
     data = (CONFIG / source).read_bytes()
-    options = DIRECTORY / "options.json"
-    if source != "inputrc-snippet" and options.is_file():
-        settings = json.loads(options.read_bytes())
+    if source != "inputrc-snippet" and OPTIONS.is_file():
+        settings = json.loads(OPTIONS.read_bytes())
         programs = []
         if settings.get("linux_terminal_keys") is True and "terminal" not in settings.get("disable_groups", []):
             programs.append("Apple_Terminal")
@@ -200,6 +201,74 @@ def write(path: Path, data: bytes) -> None:
         os.replace(tmp, path)
     finally:
         Path(tmp).unlink(missing_ok=True)
+
+
+def suggest_options(shell_only: bool) -> int:
+    original = OPTIONS.read_bytes() if OPTIONS.exists() else None
+    settings = json.loads(original) if original is not None else {}
+    if not isinstance(settings, dict):
+        raise ValueError(f"{OPTIONS} must contain a JSON object")
+    choices = {
+        "linux_terminal_keys": "Apple Terminal (U.S. and ABC layouts)",
+        "linux_editor_terminal_keys": "VS Code and VSCodium terminals",
+    }
+    if "terminal" in settings.get("disable_groups", []):
+        del choices["linux_terminal_keys"]
+    missing = {key: label for key, label in choices.items() if key not in settings}
+    if not missing:
+        return 0
+    checker = CONFIG.parent / "scripts/check-terminal-sessions"
+    try:
+        result = subprocess.run([sys.executable, checker, "--linux-keys"], timeout=35,
+                                stdin=subprocess.DEVNULL, capture_output=True)
+    except (OSError, subprocess.TimeoutExpired):
+        result = None
+    if result is None or result.returncode:
+        print("Skipping optional shortcuts. Check GNU nano with ./scripts/check-terminal-sessions --linux-keys")
+        return 0
+    print("GNU nano passed all four word deletion and file navigation checks.")
+    print("These shortcuts affect every program in the selected terminals, including SSH.")
+    print(f"Optional settings in {OPTIONS}")
+    interactive = sys.stdin.isatty() and sys.stdout.isatty() and not OPTIONS.is_symlink()
+    accepted = []
+    for key, label in missing.items():
+        print(f'  "{key}": true  ({label})')
+        if interactive:
+            print(f"Enable for {label}? [y/N] ", end="", flush=True)
+            if sys.stdin.readline().strip().lower() in ("y", "yes"):
+                accepted.append(key)
+    if not accepted:
+        if not interactive:
+            print("Add the desired settings manually to enable them.")
+        return 0
+    if OPTIONS.is_symlink() or (OPTIONS.read_bytes() if OPTIONS.exists() else None) != original:
+        raise ValueError(f"{OPTIONS} changed during confirmation. Rerun the installer.")
+    if original is not None:
+        fd, backup = tempfile.mkstemp(dir=DIRECTORY, prefix="options.json.backup.")
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(original)
+        print(f"Backup: {backup}")
+    settings.update(dict.fromkeys(accepted, True))
+    updated = (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode()
+    write(OPTIONS, updated)
+    try:
+        # Refresh only previously managed files. Never prompt for startup
+        # file edits during a Karabiner-only install.
+        if STATE.is_file():
+            manage("refresh", "both")
+        else:
+            print("For matching shell shortcuts run ./install-karabiner-config.sh --install-shell-bindings both")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        if OPTIONS.read_bytes() == updated:
+            if original is None:
+                OPTIONS.unlink()
+            else:
+                write(OPTIONS, original)
+        raise
+    print(f"Updated {OPTIONS}")
+    if shell_only:
+        print("Rerun ./install-karabiner-config.sh with your base profile to apply the terminal settings.")
+    return 0
 
 
 def manage(action: str, selected: str) -> int:
@@ -228,7 +297,7 @@ def manage(action: str, selected: str) -> int:
             for name in entry:
                 print(f"Previous inline installation in {name}. Leave personal settings intact "
                       "and remove the old project block manually if still present.")
-            if action == "check":
+            if action in ("check", "refresh"):
                 raise ValueError(f"run --install-shell-bindings {shell} to upgrade")
             entry = None
         if entry is not None and set(entry["files"]) != set(FILES[shell]):
@@ -286,18 +355,22 @@ def manage(action: str, selected: str) -> int:
         raise
     for dest, _ in completed:
         print(f"Removed {dest}" if action == "uninstall" else f"Updated {dest}")
-    for shell in shells:
-        guidance(shell, action)
+    if action != "refresh":
+        for shell in shells:
+            guidance(shell, action)
     print("Open a new shell for changes to take effect.")
     return 0
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install", "check", "uninstall"])
+    parser.add_argument("action", choices=["install", "check", "uninstall", "suggest"])
     parser.add_argument("shell", choices=["bash", "zsh", "both"], nargs="?", default="both")
+    parser.add_argument("--shell-only", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
+        if args.action == "suggest":
+            sys.exit(suggest_options(args.shell_only))
         sys.exit(manage(args.action, args.shell))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         sys.exit(f"error: {error}")

@@ -802,7 +802,18 @@ Apple's system editor untouched. Open a new terminal, check `type -a nano`
 and make sure GNU nano is first on PATH. Then run `./scripts/check-terminal-sessions --linux-keys`. It saves and
 checks a scratch document using all four sequences.
 
-To opt in, add `"linux_terminal_keys": true` to the existing JSON object in
+On macOS, the regular installer and `--install-shell-bindings` run this check
+automatically when the options are missing and `nano` resolves to an editor
+other than Apple's Pico. If the check passes, the installer asks separately
+about Apple Terminal and VS Code/VSCodium. Answer `y` to save a setting and
+refresh previously managed shell files. Press Enter to leave it unset.
+Existing choices, including explicit `false` values, are preserved. The
+installer backs up existing options before writing. With redirected input
+or output, or a symlinked options file, it only prints suggestions. A
+shell-only install still needs the regular installer to apply the profile
+and editor bindings.
+
+To configure Apple Terminal manually, add `"linux_terminal_keys": true` to the existing JSON object in
 `~/.config/linux-keyboard-for-macos/options.json`. If it doesn't exist, use
 `{"linux_terminal_keys": true}`. Run the following in a terminal on the Mac
 and open a fresh Apple Terminal window afterward.

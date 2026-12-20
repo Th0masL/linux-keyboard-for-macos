@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install-karabiner-config.sh"
@@ -22,7 +23,9 @@ class ShellTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        self.env = dict(HOME=temp.name, PATH=os.environ["PATH"], TERM="xterm-256color",
+        # Keep fixture prompts independent of Homebrew on the test host.
+        path = "/usr/bin:/bin:/usr/sbin:/sbin" if os.uname().sysname == "Darwin" else os.environ["PATH"]
+        self.env = dict(HOME=temp.name, PATH=path, TERM="xterm-256color",
                         HISTFILE="/dev/null", INPUTRC="/dev/null", LC_ALL="C")
 
     def manage(self, action, *shell, success=True):
@@ -78,6 +81,57 @@ class ShellTests(unittest.TestCase):
         self.manage("check")
         self.manage("uninstall")
         self.assertTrue(bash.exists())
+
+    def suggest(self, replies, status=0, interactive=True):
+        with patch.dict(os.environ, self.env, clear=True):
+            manager = runpy.run_path(str(ROOT / "scripts/manage-shell-bindings"))
+            with patch("sys.stdin") as stdin, patch("sys.stdout") as stdout, \
+                    patch("subprocess.run") as check:
+                stdin.isatty.return_value = stdout.isatty.return_value = interactive
+                stdin.readline.side_effect = replies
+                check.return_value.returncode = status
+                manager["suggest_options"](False)
+                self.assertEqual(stdin.readline.call_count, len(replies))
+                return check.called
+
+    def test_suggest_preserves_options_and_refreshes_only_managed_shells(self):
+        self.manage("install", "zsh")
+        options = self.directory / "options.json"
+        original = b'{"tap_super":true, "pinned":{"1":"com.apple.Terminal"}}'
+        options.write_bytes(original)
+        self.suggest(["yes\n", "\n"])
+        expected = dict(json.loads(original), linux_terminal_keys=True)
+        self.assertEqual(json.loads(options.read_bytes()), expected)
+        self.assertEqual(next(self.directory.glob("options.json.backup.*")).read_bytes(), original)
+        self.assertIn("Apple_Terminal", (self.directory / "zshrc.zsh").read_text())
+        self.assertFalse((self.directory / "bashrc.bash").exists())
+        self.assertFalse((self.home / ".zshrc").exists())
+        self.suggest(["y\n"])
+        self.assertIn("Apple_Terminal|vscode", (self.directory / "zshrc.zsh").read_text())
+        self.assertFalse(self.suggest([]))
+
+    def test_suggest_skips_disabled_and_unconfirmed_options(self):
+        options = self.directory / "options.json"
+        self.suggest([], status=1)
+        self.suggest([], interactive=False)
+        self.suggest(["no\n", "\n"])
+        self.assertFalse(options.exists())
+        self.directory.mkdir(exist_ok=True, parents=True)
+        options.write_text('{"disable_groups":["terminal"],"linux_editor_terminal_keys":false}')
+        self.assertFalse(self.suggest([]))
+        options.write_text('{"linux_terminal_keys":false}')
+        self.suggest(["y\n"])
+        self.assertEqual(json.loads(options.read_text()),
+                         {"linux_terminal_keys": False, "linux_editor_terminal_keys": True})
+
+    def test_suggest_rolls_back_after_managed_file_edit(self):
+        self.manage("install", "bash")
+        bash = self.directory / "bashrc.bash"
+        bash.write_text("# custom")
+        with self.assertRaisesRegex(ValueError, "managed file edited"):
+            self.suggest(["y\n", "y\n"])
+        self.assertFalse((self.directory / "options.json").exists())
+        self.assertEqual(bash.read_text(), "# custom")
 
     def test_existing_bashrc_offers_login_profile_separately(self):
         rc = self.home / ".bashrc"
