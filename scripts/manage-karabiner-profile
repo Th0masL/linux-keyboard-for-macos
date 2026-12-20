@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -20,6 +21,7 @@ STATE = (
     Path.home()
     / "Library/Application Support/karabiner-linux-mode/karabiner-profile-state.json"
 )
+OPTIONS = Path.home() / ".config/linux-keyboard-for-macos/options.json"
 DEFAULT_PROFILE = "Linux"
 UTM_SUFFIX = " (except UTM)"
 
@@ -68,6 +70,92 @@ def profiles(config: dict[str, Any]) -> list[dict[str, Any]]:
     return value
 
 
+def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) -> None:
+    """Apply local choices to a fresh copy. Keep the repository portable."""
+    known = {"exclude", "pinned", "tap_super", "disable_groups", "terminal", "rectangle_displays"}
+    unknown = settings.keys() - known
+    if unknown:
+        raise ValueError(f"unknown options in {OPTIONS}: {sorted(unknown)}")
+    disabled = settings.get("disable_groups", [])
+    groups = {"browser", "finder", "terminal", "window", "editing", "fkeys",
+              "Sublime Text", "JetBrains macOS keymap", "VS Code and VSCodium"}
+    if not isinstance(disabled, list) or not all(isinstance(g, str) and g in groups for g in disabled):
+        raise ValueError("invalid disable_groups entry")
+    exclusions = settings.get("exclude", [])
+    pinned = settings.get("pinned", {})
+    rectangle = settings.get("rectangle_displays", False)
+    if not isinstance(rectangle, bool):
+        raise ValueError("rectangle_displays must be a boolean")
+    tap = settings.get("tap_super", False)
+    if not isinstance(tap, bool) or not isinstance(exclusions, list) or not isinstance(pinned, dict):
+        raise ValueError("expected boolean tap_super, array exclude and object pinned")
+    if any(key not in list("123456789") for key in pinned):
+        raise ValueError("pinned keys must be digits 1 to 9")
+    terminal = settings.get("terminal")
+    bundles = [*exclusions, *pinned.values()]
+    if "terminal" in settings:
+        bundles.append(terminal)
+    for bundle in bundles:
+        if not isinstance(bundle, str) or not re.fullmatch(r"[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+", bundle):
+            raise ValueError(f"expected a literal bundle identifier, got {bundle!r}")
+    rules = profile["complex_modifications"]["rules"]
+
+    def group(rule: dict[str, Any]) -> str:
+        prefix = rule["description"].split(":", 1)[0]
+        return {"Safari": "browser", "TextEdit": "editing"}.get(prefix, prefix)
+
+    rules[:] = [r for r in rules if group(r) not in disabled]
+    if terminal:
+        for rule in rules:
+            for m in rule["manipulators"]:
+                for target in m["to"]:
+                    if target.get("shell_command", "").startswith("open -b "):
+                        target["shell_command"] = "/usr/bin/open -b " + terminal
+    if rectangle:
+        actions = []
+        for arrow, display in (("left_arrow", "previous"), ("right_arrow", "next")):
+            url = f"rectangle://execute-action?name={display}-display"
+            actions.append({
+                "type": "basic",
+                "from": {"key_code": arrow, "modifiers": {
+                    "mandatory": ["control", "shift"], "optional": ["caps_lock"]}},
+                "to": [{"shell_command": f"/usr/bin/open -g '{url}'"}],
+            })
+        rules.append({"description": "local: Super+Shift+arrows moves between displays",
+                      "manipulators": actions})
+    if pinned:
+        rules.append({"description": "local: Super+digit launches or focuses a pinned app",
+                      "manipulators": [
+                          {"type": "basic", "from": {"key_code": key, "modifiers": {"mandatory": ["control"], "optional": ["caps_lock"]}},
+                           "to": [{"shell_command": "/usr/bin/open -b " + bundle}]}
+                          for key, bundle in sorted(pinned.items())]})
+    if tap:
+        # Only left Option is unambiguous. A physical right Control also
+        # produces right_control after simple modifications.
+        rules.append({"description": "local: tap left Super for Spotlight", "manipulators": [{
+            "type": "basic", "from": {"key_code": "left_control"},
+            "to": [{"key_code": "left_control"}],
+            "to_if_alone": [{"key_code": "spacebar", "modifiers": ["left_command"]}],
+            "parameters": {"basic.to_if_alone_timeout_milliseconds": 250},
+        }]})
+    if variant and (exclusions or pinned or tap or rectangle):
+        passthrough = rules[0]
+        if not passthrough["description"].startswith("UTM:"):
+            raise ValueError("expected the UTM passthrough rule first")
+        blocked = list(dict.fromkeys([r"^com\.utmapp\.UTM$"] + [
+            "^" + re.escape(bundle) + "$" for bundle in exclusions]))
+        for m in passthrough["manipulators"]:
+            m["conditions"][0]["bundle_identifiers"] = blocked
+        for rule in rules[1:]:
+            for m in rule["manipulators"]:
+                conditions = m.setdefault("conditions", [])
+                unless = next((c for c in conditions if c["type"] == "frontmost_application_unless"), None)
+                if unless is None:
+                    conditions.append({"type": "frontmost_application_unless", "bundle_identifiers": blocked})
+                else:
+                    unless["bundle_identifiers"] = list(dict.fromkeys(unless["bundle_identifiers"] + blocked))
+
+
 def reference_profile(name: str) -> dict[str, Any]:
     variant = name.endswith(UTM_SUFFIX)
     template = DEFAULT_PROFILE + (UTM_SUFFIX if variant else "")
@@ -76,6 +164,8 @@ def reference_profile(name: str) -> dict[str, Any]:
         raise ValueError(f"missing profile {template!r} in {REFERENCE}")
     result["name"] = name
     result["selected"] = not variant
+    if OPTIONS.exists():
+        customize(result, variant, read_json(OPTIONS))
     return result
 
 
@@ -106,21 +196,26 @@ def validate_companion(live: dict[str, Any], state: dict[str, Any]) -> None:
         raise ValueError(f"profile {name!r} is missing or changed after installation")
 
 
-def install(name: str) -> int:
+def install(name: str, preview: bool = False) -> int:
+    if not name.strip() or any(ord(char) < 32 for char in name):
+        raise ValueError("expected a nonempty profile name without control characters")
     if name.endswith(UTM_SUFFIX):
         raise ValueError(f"choose the base profile name {name[:-len(UTM_SUFFIX)]!r} to install both profiles")
     live = read_json(LIVE) if LIVE.exists() else {}
+    original = copy.deepcopy(live)
     payload = reference_profile(name)
     companion = reference_profile(name + UTM_SUFFIX)
     existing = find_profile(live, name)
 
     if STATE.exists():
         state = read_json(STATE)
+        previous_state = copy.deepcopy(state)
         if state.get("version") not in (1, 2) or state.get("profile_name") != name:
             raise ValueError(
                 f"{STATE} owns another or unrecognized profile; uninstall it first"
             )
     else:
+        previous_state = None
         # Adopt profiles installed by releases that predate ownership state.
         legacy_owned = existing is not None and comparable(existing) == comparable(payload)
         selected = next((p.get("name") for p in profiles(live) if p.get("selected")), None)
@@ -132,14 +227,20 @@ def install(name: str) -> int:
             "previous_selected_profile": selected,
         }
 
+    if previous_state:
+        snapshot = state.get("installed_profile")
+        if not isinstance(snapshot, dict) or existing is None or comparable(existing) != comparable(snapshot):
+            raise ValueError(f"profile {name!r} is missing or changed after installation")
     if state["version"] == 2:
         validate_companion(live, state)
+        if find_profile(live, companion["name"]).get("selected"):
+            payload["selected"] = False
+            companion["selected"] = True
     elif find_profile(live, companion["name"]) is not None:
         raise ValueError(f'profile {companion["name"]!r} already exists. Rename it before installing.')
     state["version"] = 2
     state["utm_profile"] = companion
     state["installed_profile"] = payload
-    write_json(STATE, state)
 
     kept = [copy.deepcopy(p) for p in profiles(live) if p.get("name") not in (name, companion["name"])]
     for item in kept:
@@ -147,8 +248,26 @@ def install(name: str) -> int:
     if name != "Default" and not any(item.get("name") == "Default" for item in kept):
         kept.insert(0, {"name": "Default", "virtual_hid_keyboard": {"keyboard_type_v2": "ansi"}})
     live["profiles"] = kept + [payload, companion]
+    active = payload if payload["selected"] else companion
+    if preview:
+        print(f'Would activate {active["name"]!r} and manage {name!r} and {companion["name"]!r}')
+        print(f'Local options: {OPTIONS if OPTIONS.exists() else "defaults"}')
+        if existing and not previous_state:
+            print("The existing base profile would be replaced. Uninstall restores custom settings.")
+        return 0
+    if original == live and previous_state == state:
+        print("Karabiner profiles are already up to date.")
+        return 0
     backup = backup_live()
-    write_json(LIVE, live)
+    write_json(STATE, state)
+    try:
+        write_json(LIVE, live)
+    except OSError:
+        if previous_state is None:
+            STATE.unlink()
+        else:
+            write_json(STATE, previous_state)
+        raise
     if backup:
         print(f"Backed up existing config -> {backup}")
     print(
@@ -301,20 +420,20 @@ def repository_check(name: str) -> int:
 
 
 def main() -> int:
-    commands = {"install", "uninstall", "check", "list", "active", "rotation", "repository-check"}
+    commands = {"preview", "install", "uninstall", "check", "list", "active", "rotation", "repository-check"}
     if len(sys.argv) not in {2, 3} or sys.argv[1] not in commands:
         print(
-            f"usage: {Path(sys.argv[0]).name} install PROFILE | uninstall [PROFILE] | "
+            f"usage: {Path(sys.argv[0]).name} preview PROFILE | install PROFILE | uninstall [PROFILE] | "
             "check [PROFILE] | list | active | rotation PROFILE | repository-check PROFILE",
             file=sys.stderr,
         )
         return 2
     try:
         command = sys.argv[1]
-        if command == "install":
+        if command in {"install", "preview"}:
             if len(sys.argv) != 3:
                 raise ValueError("install requires a profile name")
-            return install(sys.argv[2])
+            return install(sys.argv[2], preview=command == "preview")
         if command in {"list", "active"}:
             if len(sys.argv) != 2:
                 raise ValueError(f"{command} does not accept a profile name")

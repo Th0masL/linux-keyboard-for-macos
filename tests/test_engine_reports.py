@@ -22,6 +22,13 @@ class EngineReportTests(unittest.TestCase):
         ]
         self.assertEqual(engine["output"](reports), ["escape", "left_shift+a", "a"])
 
+    def test_mute_key_and_release(self):
+        down = {"type": "consumer_input", "consumer_input": {"keys": [{"consumer_key_code": "mute"}]}}
+        up = {"type": "consumer_input", "consumer_input": {"keys": []}}
+        reports = [report([], ["left_option"]), down, down, up, report()]
+        self.assertEqual(engine["output"](reports), ["left_option+consumer:mute"])
+        self.assertIn("unreleased keys or modifiers", engine["output"]([down]))
+
     def test_wrong_modifier_and_missing_release_are_detected(self):
         actual = engine["output"]([report(["c"], ["left_command"]), report()])
         self.assertNotEqual(actual, engine["normalized"]("left_control+c"))
@@ -35,6 +42,13 @@ class EngineReportTests(unittest.TestCase):
                                 "delete_or_backspace", "fn", "left_control"])
         self.assertEqual(queue[-1]["event"]["type"], "device_keys_and_pointing_buttons_are_released")
         self.assertEqual(queue[-1]["event_time_stamp"], queue[-2]["event_time_stamp"])
+
+    def test_focus_changes_while_modifier_is_held(self):
+        queue = engine["events"]("com.apple.TextEdit", "left_control+c,@com.apple.Terminal,c")
+        self.assertEqual([e["event_type"] for e in queue[2:-1]],
+                         ["key_down", "key_down", "key_up", "single", "key_down", "key_up", "key_up"])
+        self.assertEqual(queue[5]["event"]["frontmost_application"]["bundle_identifier"],
+                         "com.apple.Terminal")
 
     def test_same_inputs_different_utm_expectations(self):
         def index(passthrough):

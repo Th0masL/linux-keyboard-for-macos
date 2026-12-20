@@ -6,8 +6,10 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import re
 import tempfile
 import unittest
+from unittest import mock
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -31,6 +33,7 @@ class KarabinerProfileManagerTests(unittest.TestCase):
         self.addCleanup(self.redirect.__exit__, None, None, None)
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
+        manager.OPTIONS = self.root / "options.json"
         manager.REFERENCE = self.root / "karabiner.json"
         manager.LIVE = self.root / "live/karabiner.json"
         manager.STATE = self.root / "state/karabiner-profile-state.json"
@@ -184,6 +187,94 @@ class KarabinerProfileManagerTests(unittest.TestCase):
                 action("Linux")
             self.assertEqual(manager.read_json(manager.LIVE), live)
             self.assertTrue(manager.STATE.exists())
+
+    def test_upgrade_preserves_companion_selection_and_is_idempotent(self):
+        manager.install("Linux")
+        live = manager.read_json(manager.LIVE)
+        for profile in live["profiles"]:
+            profile["selected"] = profile["name"].endswith(manager.UTM_SUFFIX)
+        manager.write_json(manager.LIVE, live)
+        manager.install("Linux")
+        self.assertEqual(live, manager.read_json(manager.LIVE))
+        with mock.patch.object(manager, "write_json") as write:
+            manager.install("Linux")
+            write.assert_not_called()
+
+    def test_preview_and_reinstall_protect_edits(self):
+        manager.install("Linux", preview=True)
+        self.assertFalse(manager.STATE.exists())
+        self.assertFalse(manager.LIVE.exists())
+        manager.install("Linux")
+        live = manager.read_json(manager.LIVE)
+        manager.find_profile(live, "Linux")["devices"] = [{"custom": True}]
+        manager.write_json(manager.LIVE, live)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            manager.install("Linux")
+        self.assertEqual(manager.read_json(manager.LIVE), live)
+
+    def test_failed_live_write_restores_ownership(self):
+        write = manager.write_json
+
+        def fail_live(path, value):
+            if path == manager.LIVE:
+                raise OSError("disk full")
+            return write(path, value)
+
+        with mock.patch.object(manager, "write_json", fail_live), self.assertRaises(OSError):
+            manager.install("Linux")
+        self.assertFalse(manager.STATE.exists())
+        manager.install("Linux")
+        state = manager.read_json(manager.STATE)
+        self.layout["extra"] = 1
+        manager.write_json(manager.REFERENCE, {"profiles": [
+            self.layout, dict(self.layout, name="Linux (except UTM)")]})
+        with mock.patch.object(manager, "write_json", fail_live), self.assertRaises(OSError):
+            manager.install("Linux")
+        self.assertEqual(manager.read_json(manager.STATE), state)
+        self.assertEqual(manager.check(), 0)
+
+    def test_local_options_passthrough_and_snapshot(self):
+        manager.REFERENCE = ROOT / "config/karabiner.json"
+        blocked = ["com.vmware.fusion", "com.parallels.desktop.console",
+                   "com.microsoft.rdc.macos", "com.apple.ScreenSharing", "com.google.Chrome"]
+        manager.write_json(manager.OPTIONS, {"exclude": blocked, "tap_super": True, "terminal": "com.apple.Terminal",
+                                           "rectangle_displays": True, "pinned": {"9": "com.apple.TextEdit"},
+                                           "disable_groups": ["finder"]})
+        manager.install("Linux")
+        for variant in ("", manager.UTM_SUFFIX):
+            name = "Linux" + variant
+            self.assertEqual(manager.repository_check(name), 0)
+            rules = manager.reference_profile(name)["complex_modifications"]["rules"]
+            self.assertFalse(any(r["description"].startswith("finder:") for r in rules))
+            left, right = rules[-3]["manipulators"]
+            self.assertIn("previous-display", left["to"][0]["shell_command"])
+            self.assertIn("next-display", right["to"][0]["shell_command"])
+            self.assertEqual(rules[-2]["manipulators"][0]["to"],
+                             [{"shell_command": "/usr/bin/open -b com.apple.TextEdit"}])
+            self.assertIn("to_if_alone", rules[-1]["manipulators"][0])
+            self.assertIn("/usr/bin/open -b com.apple.Terminal",
+                          [t.get("shell_command") for r in rules for m in r["manipulators"] for t in m["to"]])
+            if not variant:
+                continue
+            for app in blocked + ["com.utmapp.UTM"]:
+                for i, rule in enumerate(rules):
+                    for m in rule["manipulators"]:
+                        kind = "frontmost_application_unless" if i else "frontmost_application_if"
+                        patterns = next(c["bundle_identifiers"] for c in m["conditions"] if c["type"] == kind)
+                        self.assertTrue(any(re.search(pat, app) for pat in patterns))
+                        self.assertFalse(any(re.search(pat, app + ".other") for pat in patterns))
+        manager.OPTIONS.unlink()
+        self.assertEqual(manager.uninstall(), 0)
+
+    def test_reject_invalid_settings_before_writing(self):
+        for options in ({"pinned": {"2": "com.Test;exit"}}, {"pinned": {"10": "a.b"}},
+                        {"tap_super": 1}, {"exclude": [".*"]}, {"disable_groups": ["UTM"]},
+                        {"unknown": "flag"}, {"rectangle_displays": 1}, {"terminal": "a.b; exit"}):
+            manager.write_json(manager.OPTIONS, options)
+            with self.assertRaises(ValueError):
+                manager.install("Linux")
+            self.assertFalse(manager.LIVE.exists())
+            self.assertFalse(manager.STATE.exists())
 
     def test_check_requires_an_ownership_record(self) -> None:
         self.write_live([{"name": "Default", "selected": True}, self.layout])

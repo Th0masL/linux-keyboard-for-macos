@@ -35,6 +35,11 @@ MANAGED = {
     "@\uf72b": "moveToEndOfDocument:",
     "@$\uf729": "moveToBeginningOfDocumentAndModifySelection:",
     "@$\uf72b": "moveToEndOfDocumentAndModifySelection:",
+    # WebKit's default Option+Shift+Up/Down can select beyond the
+    # paragraph. Use the same boundaries as AppKit and leave Command
+    # arrows available for browser document navigation.
+    "~$\uf700": "moveToBeginningOfParagraphAndModifySelection:",
+    "~$\uf701": "moveToEndOfParagraphAndModifySelection:",
     # [1]+Fn+Delete produces Command+Forward-Delete after the positional
     # remapping. AppKit has no useful default for that combination.
     "@\uf728": "deleteWordForward:",

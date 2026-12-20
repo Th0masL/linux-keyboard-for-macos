@@ -70,6 +70,36 @@ CEOF
 echo
 echo "=== macOS setup check (profile: $PROFILE) ==="
 echo
+echo "Input source and applications"
+layout="$(defaults export com.apple.HIToolbox - 2>/dev/null | python3 -c '
+import plistlib, sys
+try:
+    prefs = plistlib.load(sys.stdin.buffer)
+except (ValueError, OSError, TypeError):
+    sys.exit(1)
+print(prefs.get("AppleCurrentKeyboardLayoutInputSourceID", ""))
+' 2>/dev/null || true)"
+case "$layout" in
+  com.apple.keylayout.US|com.apple.keylayout.ABC)
+    ok "$layout supports terminal escape sequences" ;;
+  com.apple.keylayout.USInternational-PC)
+    ok "$layout supports terminal arrows; Fn+Delete uses native Forward Delete" ;;
+  "") warn "keyboard input source could not be determined" "check the input menu in the menu bar" ;;
+  *) warn "last selected keyboard layout is $layout" "terminal arrows fall back to Control+arrows. Check Mission Control and Windows shortcuts." ;;
+esac
+for app in "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Visual Studio Code" \
+           "VSCodium" "IntelliJ IDEA" "PyCharm" "WebStorm" "PhpStorm" "GoLand" "Sublime Text" \
+           "Safari" "Google Chrome" "Firefox" "Brave Browser" "UTM" "VMware Fusion" \
+           "Windows App" "Parallels Desktop" "Screen Sharing"; do
+  for base in "$HOME/Applications" /Applications /System/Applications/Utilities /System/Library/CoreServices/Applications; do
+    plist="$base/$app.app/Contents/Info.plist"
+    [[ -f "$plist" ]] || continue
+    bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" 2>/dev/null || true)"
+    printf '  %s (%s)\n' "$app" "$bundle"
+    break
+  done
+done
+echo
 echo "[1/6] Keyboard Shortcuts"
 
 if ! build_helper; then
@@ -137,21 +167,32 @@ if [[ -n "$DUMP" ]]; then
   check_wm 79 "Move left a space" 123
   check_wm 81 "Move right a space" 124
 
-  check_window_action() {
-    local id="$1" label="$2" key="$3" flags="$4" shortcut="$5"
-    if awk -v id="$id" -v key="$key" -v flags="$flags" '
-        $1 == id && $2 == 1 && $3 == key && $4 == flags { found=1 }
-        END { exit !found }' <<< "$DUMP"; then
-      ok "Windows > $label is bound to $shortcut"
+  # Super+D and Super+Space rely on these two macOS actions.
+  check_desktop_action() {
+    local id="$1" key="$2" flags="$3" action="$4" shortcut="$5"
+    local enabled actual_key actual_flags reason
+    read -r enabled actual_key actual_flags <<< "$(awk -v id="$id" '$1 == id {print $2, $3, $4; exit}' <<< "$DUMP")"
+    if [[ -z "$enabled" ]]; then
+      reason="shortcut not found"
+    elif [[ "$enabled" != 1 ]]; then
+      reason="is disabled"
+    elif [[ "$actual_key" == "$key" && "$actual_flags" == "$flags" ]]; then
+      ok "$action is bound to $shortcut"
+      return
+    elif [[ "$actual_flags" == 0x840000 && "$actual_key" == "$key" && ( "$id" == 240 || "$id" == 241 ) ]]; then
+      reason="uses Control+${action##* } (conflicts with terminal arrows)"
     else
-      warn "Windows > $label shortcut missing or different" \
-           "in Keyboard Shortcuts > Windows, set $label to $shortcut (macOS 15+)"
+      reason="has key code $actual_key and modifiers $actual_flags"
     fi
+    warn "$action $reason" "in Keyboard Shortcuts, set $action to $shortcut"
   }
-  check_window_action 240 "Halves > Left" 123 0x9c0000 "Control+Option+Command+Left"
-  check_window_action 241 "Halves > Right" 124 0x9c0000 "Control+Option+Command+Right"
-  check_window_action 237 "Fill" 3 0x840000 "Fn+Control+F"
-  check_window_action 239 "Return to Previous Size" 15 0x840000 "Fn+Control+R"
+  check_desktop_action 36 103 0x800000 "Mission Control > Show Desktop" "F11"
+  check_desktop_action 64 49 0x100000 "Spotlight > Show Spotlight search" "Command+Space"
+
+  check_desktop_action 240 123 0x9c0000 "Windows > Halves > Left" "Control+Option+Command+Left"
+  check_desktop_action 241 124 0x9c0000 "Windows > Halves > Right" "Control+Option+Command+Right"
+  check_desktop_action 237 3 0x840000 "Windows > Fill" "Fn+Control+F"
+  check_desktop_action 239 15 0x840000 "Windows > Return to Previous Size" "Fn+Control+R"
 fi
 
 echo
@@ -253,6 +294,14 @@ fi
 if [[ ! -x "$CLI" ]]; then
   bad "Karabiner-Elements is not installed" "https://karabiner-elements.pqrs.org"
 else
+  # Dots are part of the variable name, not a plist key path.
+  standard_keys="$("$CLI" --list-system-variables 2>/dev/null |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["system.use_fkeys_as_standard_function_keys"])' 2>/dev/null || true)"
+  case "$standard_keys" in
+    True) ok "Standard function keys are on. Use F1–F12 without Globe for function shortcuts" ;;
+    False) ok "Media keys are on. Hold Globe (Fn) for function shortcuts" ;;
+    *) warn "Could not read the function-key setting" "check Karabiner-Elements 15.2.3+ and Keyboard Shortcuts > Function Keys" ;;
+  esac
   # Older CLI versions and non-desktop sessions may lack setup guidance.
   setup="$("$CLI" --show-settings-window-guidance 2>/dev/null |
     plutil -extract current_setup raw -o - - 2>/dev/null || true)"
@@ -279,9 +328,9 @@ fi
 if [[ -f "$LIVE" ]] && [[ -x "$PROFILE_MANAGER" ]]; then
   if REPOSITORY_STATUS="$("$PROFILE_MANAGER" repository-check "$PROFILE" 2>&1)"; then
     IFS=$'\t' read -r rot nrules <<< "$REPOSITORY_STATUS"
-    ok "profile '$PROFILE' exactly matches the repository ($rot modifier mappings, $nrules rules)"
+    ok "profile '$PROFILE' matches the repository and local options ($rot modifier mappings, $nrules rules)"
   else
-    bad "$REPOSITORY_STATUS" "run ./install-karabiner-config.sh to replace the drifted profile"
+    bad "$REPOSITORY_STATUS" "run ./install-karabiner-config.sh --preview and review any local edits before upgrading"
   fi
 else
   warn "could not inspect the live Karabiner config" "is $LIVE valid JSON and is $PROFILE_MANAGER executable?"

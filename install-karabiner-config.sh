@@ -42,6 +42,10 @@ fi
 DEFAULT_PROFILE="Linux"
 SHELL_MANAGER="$HERE/scripts/manage-shell-bindings"
 case "${1:-}" in
+  --preview)
+    "$GENERATOR" --check
+    exec "$PROFILE_MANAGER" preview "${2:-Linux}"
+    ;;
   --install-shell-bindings|--check-shell-bindings|--uninstall-shell-bindings)
     action="${1#--}"
     shift
@@ -171,6 +175,7 @@ echo
 #-----------------------------------------------------------------------------#
 "$PROFILE_MANAGER" install "$PROFILE"
 
+PROFILE="$("$PROFILE_MANAGER" active)"
 sleep 2
 "$CLI" --select-profile "$PROFILE"
 echo "Active profile: $("$CLI" --show-current-profile-name)"

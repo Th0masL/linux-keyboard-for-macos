@@ -61,8 +61,8 @@
     "args": { "text": "\u000f" }, "when": "terminalFocus" },   // execute history entry and load next
   { "key": "cmd+i", "command": "workbench.action.terminal.sendSequence",
     "args": { "text": "\u0009" }, "when": "terminalFocus" },   // horizontal tab / completion
-  { "key": "cmd+j", "command": "workbench.action.terminal.sendSequence",
-    "args": { "text": "\u000a" }, "when": "terminalFocus" },   // line feed / application command
+  // Native Ctrl+J sends LF. Keep the usual panel shortcut outside the terminal.
+  { "key": "ctrl+j", "command": "workbench.action.togglePanel", "when": "!terminalFocus" },
   { "key": "cmd+m", "command": "workbench.action.terminal.sendSequence",
     "args": { "text": "\u000d" }, "when": "terminalFocus" },   // carriage return / accept
   { "key": "cmd+x", "command": "workbench.action.terminal.sendSequence",
@@ -116,5 +116,17 @@
   { "key": "cmd+home", "command": "cursorTop", "when": "editorTextFocus" },
   { "key": "cmd+end", "command": "cursorBottom", "when": "editorTextFocus" },
   { "key": "cmd+shift+home", "command": "cursorTopSelect", "when": "editorTextFocus" },
-  { "key": "cmd+shift+end", "command": "cursorBottomSelect", "when": "editorTextFocus" }
+  { "key": "cmd+shift+end", "command": "cursorBottomSelect", "when": "editorTextFocus" },
+
+  // Ctrl+Space uses a private chord to avoid Spotlight and input source switching.
+  { "key": "cmd+alt+shift+space", "command": "editor.action.triggerSuggest", "when": "editorTextFocus && !editorReadonly" },
+  { "key": "cmd+alt+shift+space", "command": "workbench.action.terminal.sendSequence",
+    "args": { "text": "\u0000" }, "when": "terminalFocus" },
+  { "key": "cmd+h", "command": "editor.action.startFindReplaceAction", "when": "editorTextFocus" },
+  { "key": "cmd+y", "command": "redo", "when": "editorTextFocus && !editorReadonly" },
+  { "key": "cmd+shift+t", "command": "workbench.action.terminal.new", "when": "terminalFocus" },
+  { "key": "cmd+shift+w", "command": "workbench.action.terminal.kill", "when": "terminalFocus" },
+  { "key": "cmd+pageup", "command": "workbench.action.terminal.focusPrevious", "when": "terminalFocus" },
+  { "key": "cmd+pagedown", "command": "workbench.action.terminal.focusNext", "when": "terminalFocus" },
+  { "key": "cmd+shift+f", "command": "workbench.action.terminal.focusFind", "when": "terminalFocus" }
 ]

@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Replay terminal bytes through a local or SSH PTY and optionally a private tmux."""
+
+import argparse
+import os
+from pathlib import Path
+import pty
+import select
+import shlex
+import subprocess
+import time
+
+CONFIG = Path(__file__).resolve().parents[1] / "config"
+UP, DOWN, RIGHT, LEFT = (b"\x1b[1;5" + bytes([i]) for i in range(65, 69))
+DELETE = b"\x1b[3~"
+SHELL_CASES = [
+    (b"emit prefix first", "prefix first"),
+    (b"emit other", "other"),
+    (b"emit prefix last", "prefix last"),
+    (b"emit prefix " + UP + UP + DOWN, "prefix last"),
+    (b"emit prefix " + UP + UP + UP, "prefix first"),
+    (b"emit one two" + LEFT + b"X", "one Xtwo"),
+    (b"emit one two" + LEFT + LEFT + RIGHT + b"X", "oneX two"),
+    (b"emit one two" + LEFT + LEFT + b"\x1bdX", "X two"),
+    (b"emit one two-three\x17X", "one X"),
+    (b"emit one two\x17X", "one X"),
+    (b"emit one two" + LEFT + DELETE, "one wo"),
+    (b"one two\x01emit \x05X", "one twoX"),
+]
+# In Vim Insert mode Ctrl+Right goes to the next word start.
+VIM_CASES = [
+    (b"one two" + LEFT + b"X", "one Xtwo"),
+    (b"one two" + LEFT + LEFT + RIGHT + b"X", "one Xtwo"),
+    (b"one two\x17X", "one X"),
+    (b"one two" + LEFT + DELETE, "one wo"),
+]
+
+
+# GNU nano names Ctrl+6 "Set Mark". Exercise selection, cut and paste
+# using only nano's private cutbuffer and a new scratch document.
+NANO_CASES = [
+    (b"one two" + LEFT + b"X", "one Xtwo"),
+    (b"one two" + LEFT + DELETE, "one wo"),
+    (b"one two\x01X\x05Y", "Xone twoY"),
+    (b"one two" + LEFT + b"\x1e\x05\x0bX\x15", "one Xtwo"),
+]
+
+
+def script(program, tmux):
+    if program == "nano":
+        setup = "touch results"
+        command = "nano -I results"
+    elif program == "vim":
+        setup = "echo VIM_READY > results"
+        command = "vim -Nu NONE -i NONE -n -N results"
+    else:
+        source = "bashrc-snippet.bash" if program == "bash" else "zshrc-snippet.zsh"
+        snippet = (CONFIG / source).read_text(encoding="utf-8")
+        setup = f"""cat > init <<'END_INIT'
+{snippet}
+emit() {{ printf '%s\\n' "$*" >> results; }}
+PS1='SHELL_READY> '
+END_INIT"""
+        command = "env PS1=INIT_READY " + ("bash --noprofile --norc -i" if program == "bash" else "zsh -fi")
+    cleanup = ""
+    if tmux:
+        server = f'{shlex.quote(tmux)} -u -S "$work/socket" -f /dev/null'
+        command = f'{server} new-session -c "$work" {shlex.quote(command)}'
+        cleanup = f'if [ -S "$work/socket" ]; then {server} kill-server 2>/dev/null || :; fi'
+
+    return f"""set -eu
+work=$(mktemp -d /tmp/keyboard-session.XXXXXXXX)
+cleanup() {{
+    {cleanup}
+    rm -rf "$work"
+}}
+trap cleanup EXIT
+trap 'exit 1' HUP TERM
+cd "$work"
+stty rows 30 cols 100
+{setup}
+env -i HOME="$work" PATH="$PATH" TERM=xterm-256color SHELL=/bin/sh LC_ALL=C INPUTRC=/dev/null HISTFILE=/dev/null {command}
+printf '\\nBEGIN_RESULTS\\n'
+cat results
+printf 'END_RESULTS\\n'
+"""
+
+
+def run(program, host, tmux):
+    command = script(program, tmux)
+    args = ["/bin/sh", "-c", command]
+    if host:
+        args = ["ssh", "-tt", "-oBatchMode=yes", "-oEscapeChar=none", "--", host, shlex.join(args)]
+    master, slave = pty.openpty()
+    try:
+        proc = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave,
+                                start_new_session=True, env=dict(os.environ, TERM="xterm-256color"))
+    except OSError:
+        os.close(master)
+        raise
+    finally:
+        os.close(slave)
+
+    def receive(marker):
+        output = bytearray()
+        deadline = time.monotonic() + 15
+        while marker not in output:
+            delay = deadline - time.monotonic()
+            if delay <= 0 or not select.select([master], [], [], delay)[0]:
+                raise RuntimeError(f"timeout waiting for {marker!r}: {bytes(output[-200:])!r}")
+            try:
+                chunk = os.read(master, 8192)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                raise RuntimeError(f"session ended before {marker!r}: {bytes(output[-200:])!r}")
+            output.extend(chunk)
+        return bytes(output)
+
+    try:
+        if program == "nano":
+            receive(b"^X")
+            cases = NANO_CASES
+            os.write(master, b"\x05\r".join(keys for keys, _ in cases) + b"\x18y\r")
+        elif program == "vim":
+            receive(b"VIM_READY")
+            cases = VIM_CASES
+            os.write(master, b"cc" + b"\x1bo".join(keys for keys, _ in cases) + b"\x1b:wq\r")
+        else:
+            receive(b"INIT_READY")
+            os.write(master, b"source ./init\r")
+            receive(b"SHELL_READY>")
+            cases = SHELL_CASES
+            for keys, _ in cases:
+                os.write(master, keys + b"\r")
+                receive(b"SHELL_READY>")
+            os.write(master, b"exit\r")
+        output = receive(b"END_RESULTS").replace(b"\r", b"")
+        actual = output.split(b"BEGIN_RESULTS\n")[-1].split(b"END_RESULTS")[0].decode().splitlines()
+        expected = [line for _, line in cases]
+        if actual != expected:
+            raise RuntimeError(f"expected {expected!r}, received {actual!r}")
+        if proc.wait(timeout=5):
+            raise RuntimeError("session exited unsuccessfully")
+    finally:
+        os.close(master)
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    print(f"PASS {program} ({len(cases)} lines)", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ssh", metavar="HOST", help="use an existing non-interactive SSH login")
+    parser.add_argument("--tmux", nargs="?", const="tmux", metavar="PATH", help="run inside tmux")
+    parser.add_argument("--nano", action="store_true", help="also check GNU nano (not Pico)")
+    args = parser.parse_args()
+    programs = ["bash", "zsh", "vim"]
+    if args.nano:
+        programs.append("nano")
+    for program in programs:
+        try:
+            run(program, args.ssh, args.tmux)
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            parser.exit(1, f"FAIL {program}: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

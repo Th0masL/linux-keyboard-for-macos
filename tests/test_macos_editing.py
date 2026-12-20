@@ -12,6 +12,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@unittest.skipUnless(sys.platform == "darwin" and shutil.which("clang"), "requires macOS and clang")
+class MacLayoutTests(unittest.TestCase):
+    def test_terminal_sequence_keys(self):
+        with tempfile.TemporaryDirectory() as folder:
+            binary = Path(folder) / "key-layouts"
+            subprocess.run(["clang", ROOT / "tests/key_layouts.c", "-framework", "Carbon", "-o", binary],
+                           check=True, timeout=60)
+            subprocess.run([binary], check=True, timeout=15)
+
+
 @unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "requires macOS and Swift")
 class MacEditingTests(unittest.TestCase):
     def run_view(self, name):

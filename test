@@ -14,13 +14,16 @@ PYTHON_TOOLS = [
     "generate-karabiner",
     "scripts/generate-karabiner",
     "scripts/check-terminal",
+    "scripts/check-terminal-sessions",
     "tests/karabiner_engine.py",
+    "tests/editor_probe.py",
     "scripts/manage-shell-bindings",
     "scripts/manage-karabiner-profile",
     "scripts/manage-appkit-keybindings",
     "scripts/manage-editor-keybindings",
 ]
-BASH_SCRIPTS = ["scripts/check-karabiner-engine", "config/bashrc-snippet.bash", "install-karabiner-config.sh", "verify-macos-setup.sh"]
+BASH_SCRIPTS = ["scripts/check-karabiner-engine", "scripts/check-desktop",
+                 "config/bashrc-snippet.bash", "install-karabiner-config.sh", "verify-macos-setup.sh"]
 SH_SCRIPTS = ["generate-karabiner.sh"]
 
 
@@ -46,6 +49,8 @@ def main() -> int:
         for script in BASH_SCRIPTS:
             run(f"Bash syntax: {script}", ["bash", "-n", script])
         run("POSIX shell syntax", ["sh", "-n", *SH_SCRIPTS])
+        if sys.platform == "darwin" and shutil.which("swiftc"):
+            run("Desktop Check type checking", ["swiftc", "-typecheck", "tests/desktop.swift"])
         if shutil.which("zsh"):
             run("Zsh syntax", ["zsh", "-n", "config/zshrc-snippet.zsh"])
         shellcheck = shutil.which("shellcheck")

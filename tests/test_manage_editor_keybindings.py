@@ -43,6 +43,21 @@ class EditorReferenceTests(unittest.TestCase):
             terminal = lookup(key, "terminalFocus")
             self.assertEqual(terminal["command"], "workbench.action.terminal.sendSequence")
             self.assertEqual(terminal["args"]["text"], sequence)
+        for key, command, byte in (("cmd+h", "editor.action.startFindReplaceAction", "\x08"),
+                                   ("cmd+y", "redo", "\x19"),
+                                   ("cmd+alt+shift+space", "editor.action.triggerSuggest", "\x00")):
+            binding, = [b for b in bindings if b["key"] == key and "editorTextFocus" in b["when"]]
+            self.assertEqual(binding["command"], command)
+            self.assertEqual(lookup(key, "terminalFocus")["args"]["text"], byte)
+        self.assertEqual(lookup("cmd+shift+f", "terminalFocus")["command"],
+                         "workbench.action.terminal.focusFind")
+        for key, command in (("shift+t", "new"), ("shift+w", "kill"),
+                             ("pageup", "focusPrevious"), ("pagedown", "focusNext")):
+            self.assertEqual(lookup("cmd+" + key, "terminalFocus")["command"],
+                             "workbench.action.terminal." + command)
+        self.assertEqual(lookup("ctrl+j", "!terminalFocus")["command"], "workbench.action.togglePanel")
+        self.assertFalse(any(b["key"] in ("cmd+j", "ctrl+j") and b["when"] == "terminalFocus"
+                             for b in bindings))
         copy = lookup("cmd+shift+c", "terminalFocus && terminalTextSelected")
         self.assertEqual(copy["command"], "workbench.action.terminal.copySelection")
         self.assertEqual(lookup("cmd+shift+v", "terminalFocus")["command"],

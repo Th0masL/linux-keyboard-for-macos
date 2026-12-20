@@ -9,9 +9,11 @@ from pathlib import Path
 import secrets
 import select
 import signal
+import subprocess
 import sys
 import termios
 import tty
+import uuid
 
 # Check Ctrl+C first. If Command is reaching the terminal instead, shortcuts
 # such as Command+Q could quit the application.
@@ -100,10 +102,62 @@ def clipboard(fd: int, rows: list[str]) -> None:
     print(f"{result}   Terminal clipboard round trip\r", flush=True)
 
 
+def desktop(fd: int, rows: list[str]) -> None:
+    """Acknowledge one fixed output at a time through the foreground window title."""
+    token = str(uuid.uuid4())
+    helper = Path(__file__).with_name("check-desktop")
+    print("Keep this window focused. Checking macOS terminal outputs.\r", flush=True)
+    # xterm title stack. The outer terminal may choose to ignore these requests.
+    child = None
+    print("\033[22;2t", end="", flush=True)
+    try:
+        for i, (prompt, expected) in enumerate(CASES, 1):
+            print(f"\033]2;KeyboardCheck-{token}-{i:02}!\007", end="", flush=True)
+            if i == 1:
+                child = subprocess.Popen([helper, "terminal", token])
+            for _ in range(60):
+                if select.select([fd], [], [], 0.1)[0]:
+                    break
+                if child.poll() is not None:
+                    print("Desktop Check stopped. Check Accessibility and window titles.\r", flush=True)
+                    return
+            else:
+                print(f"No input for {prompt}. Check title support and focus.\r", flush=True)
+                return
+            data = bytearray()
+            while len(data) < len(expected) and select.select([fd], [], [], 0.5)[0]:
+                part = os.read(fd, 64)
+                if not part:
+                    break
+                data.extend(part)
+                if not expected.startswith(data):
+                    break
+            passed = data == expected
+            result = "PASS" if passed else "FAIL"
+            received = expected.hex(" ") if passed else "mismatch"
+            rows.append(f"{result}\t{prompt}\t{expected.hex(' ')}\t{received}")
+            print(f"{result} {prompt}\r", flush=True)
+            if not passed:
+                return
+        if child.wait(timeout=12):
+            raise RuntimeError("Desktop Check did not complete successfully")
+    finally:
+        print("\033]2;Terminal\007\033[23;2t", end="", flush=True)
+        if child and child.poll() is None:
+            # Leave raw mode only after the sender has seen the missing title.
+            try:
+                child.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                child.terminate()
+                child.wait(timeout=2)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, help="write per-shortcut results as TSV")
-    parser.add_argument("--clipboard", action="store_true", help="test copying and pasting a fresh token")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--desktop", action="store_true", help="macOS Desktop Check, fixed output chords only")
+    mode.add_argument("--clipboard", action="store_true", help="test copying and pasting a fresh token")
     args = parser.parse_args()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         parser.error("run this interactively in the terminal you want to test")
@@ -117,7 +171,9 @@ def main() -> int:
     rows: list[str] = []
     try:
         tty.setraw(fd)
-        if args.clipboard:
+        if args.desktop:
+            desktop(fd, rows)
+        elif args.clipboard:
             clipboard(fd, rows)
         else:
             run(fd, rows)

@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import pty
+import runpy
 import select
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install-karabiner-config.sh"
+SESSIONS = runpy.run_path(str(ROOT / "scripts/check-terminal-sessions"))
 
 
 class ShellTests(unittest.TestCase):
@@ -119,21 +121,7 @@ PS1='READY> '
                 output += os.read(master, 4096)
 
         send(b"source ./init")
-        up, down, right, left = [b"\x1b[1;5" + bytes([i]) for i in range(65, 69)]
-        for keys, expected in [
-            (b"emit prefix first", "prefix first"),
-            (b"emit other", "other"),
-            (b"emit prefix last", "prefix last"),
-            (b"emit prefix " + up + up + down, "prefix last"),
-            (b"emit prefix " + up + up + up, "prefix first"),
-            (b"emit one two" + left + b"X", "one Xtwo"),
-            (b"emit one two" + left + left + right + b"X", "oneX two"),
-            (b"emit one two" + left + left + b"\x1bdX", "X two"),
-            (b"emit one two-three\x17X", "one X"),
-            (b"emit one two\x17X", "one X"),
-            (b"emit one two" + left + b"\x1b[3~", "one wo"),
-            (b"one two\x01emit \x05X", "one twoX"),
-        ]:
+        for keys, expected in SESSIONS["SHELL_CASES"]:
             send(keys)
             self.assertEqual((self.home / "results").read_text().splitlines()[-1], expected, keys)
 
@@ -149,3 +137,21 @@ PS1='READY> '
     @unittest.skipUnless(shutil.which("zsh"), "zsh unavailable")
     def test_zsh(self):
         self.exercise("zsh", ".zshrc")
+
+    @unittest.skipUnless(shutil.which("vim"), "Vim unavailable")
+    def test_vim_insert_mode(self):
+        SESSIONS["run"]("vim", None, None)
+
+    @unittest.skipUnless(shutil.which("nano"), "nano unavailable")
+    def test_nano_mark_and_navigation(self):
+        # macOS also ships a Pico alias named nano.
+        if os.uname().sysname == "Darwin":
+            self.skipTest("use --nano explicitly with GNU nano on macOS")
+        SESSIONS["run"]("nano", None, None)
+
+    @unittest.skipUnless(shutil.which("tmux"), "tmux unavailable")
+    def test_tmux(self):
+        for program in ("bash", "zsh", "vim"):
+            if shutil.which(program):
+                with self.subTest(program=program):
+                    SESSIONS["run"](program, None, "tmux")

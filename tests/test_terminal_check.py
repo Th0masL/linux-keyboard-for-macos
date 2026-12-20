@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import pty
 import re
+import runpy
 import select
 import subprocess
 import sys
@@ -16,14 +17,14 @@ CHECK = Path(__file__).resolve().parents[1] / "scripts/check-terminal"
 
 
 class TerminalCheckTests(unittest.TestCase):
-    def exercise(self, inputs, expected_status, *args):
+    def exercise(self, inputs, expected_status, *args, checker=CHECK):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "results.tsv"
             master, slave = pty.openpty()
             self.addCleanup(os.close, master)
             self.addCleanup(os.close, slave)
             original = termios.tcgetattr(slave)
-            with subprocess.Popen([sys.executable, CHECK, *args, "--report", report],
+            with subprocess.Popen([sys.executable, checker, *args, "--report", report],
                                   stdin=slave, stdout=slave, stderr=slave) as child:
                 try:
                     pending = b""
@@ -64,6 +65,25 @@ class TerminalCheckTests(unittest.TestCase):
         rows = self.exercise(inputs, 0)
         self.assertEqual(len(rows), 36)
         self.assertTrue(all(row.startswith("PASS") for row in rows))
+
+    def test_desktop_title_acknowledgement_and_stop(self):
+        # The double stands in for "open -W". The PTY supplies the output
+        # of each shortcut only after seeing the corresponding OSC title.
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / CHECK.name
+            copy.write_text(CHECK.read_text())
+            helper = copy.with_name("check-desktop")
+            helper.write_text('#!/bin/sh\n[ "$1" = terminal ] && [ "${#2}" = 36 ] || exit 1\nsleep 0.3\n')
+            helper.chmod(0o700)
+            cases = runpy.run_path(str(CHECK))["CASES"]
+            keys = [(f"-{i:02}!\x07".encode(), data) for i, (_, data) in enumerate(cases, 1)]
+            rows = self.exercise(keys, 0, "--desktop", checker=copy)
+            self.assertEqual(len(rows), 36)
+            self.assertTrue(all(row.startswith("PASS") for row in rows))
+            rows = self.exercise([(keys[0][0], b"private")], 1, "--desktop", checker=copy)
+            self.assertEqual(len(rows), 1)
+            self.assertIn("mismatch", rows[0])
+            self.assertNotIn("private", rows[0])
 
     def test_retry_skip_mismatch_and_exit(self):
         rows = self.exercise([

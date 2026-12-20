@@ -1,0 +1,57 @@
+#!/bin/bash
+# Optional GUI smoke tests. Build only on request, preserving the approved app.
+set -euo pipefail
+umask 077
+here="$(cd "$(dirname "$0")/.." && pwd)"
+app="$HOME/Applications/Linux Keyboard Check.app"
+log="$HOME/Library/Logs/LinuxKeyboardCheck.log"
+case "${1:-}" in
+  build)
+    mkdir -p "$HOME/Applications"
+    work="$(mktemp -d "$HOME/Applications/.keyboard-build.XXXXXXXX")"
+    trap 'rm -rf "$work"' EXIT
+    bundle="$work/Linux Keyboard Check.app"
+    mkdir -p "$bundle/Contents/MacOS"
+    cat > "$bundle/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>LinuxKeyboardCheck</string>
+<key>CFBundleIdentifier</key><string>local.linux-keyboard-for-macos.check</string>
+<key>CFBundleName</key><string>Linux Keyboard Check</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+PLIST
+    mkdir -p "$bundle/Contents/Resources"
+    cp "$here/config/vscode-keybindings.json" "$here/scripts/check-terminal" \
+       "$here/tests/editor_probe.py" "$bundle/Contents/Resources/"
+    swiftc "$here/tests/desktop.swift" -o "$bundle/Contents/MacOS/LinuxKeyboardCheck"
+    codesign --force --sign "${DESKTOP_CHECK_IDENTITY:--}" "$bundle"
+    codesign --verify --strict "$bundle"
+    if [[ -e "$app" ]]; then
+      [[ ! -L "$app" && -f "$app/Contents/MacOS/LinuxKeyboardCheck" ]] || exit 1
+      mv "$app" "$work/old.app"
+    fi
+    if ! mv "$bundle" "$app"; then
+      if [[ -d "$work/old.app" ]]; then mv "$work/old.app" "$app"; fi
+      exit 1
+    fi
+    echo "Built $app"
+    exit 0 ;;
+  finder|chrome|code|codium) ;;
+  terminal) [[ $# == 2 && "$2" =~ ^[0-9a-f-]{36}$ ]] || exit 2 ;;
+  *) echo "usage: $0 build | finder | chrome | code | codium" >&2; exit 2 ;;
+esac
+codesign --verify --strict "$app"
+mkdir -p "$HOME/Library/Logs"
+mkdir "$log.lock" || exit 1
+trap 'rmdir "$log.lock"' EXIT
+token="$(uuidgen)"
+if [[ "$1" == terminal ]]; then
+  token="$2"
+fi
+open -g -n -W "$app" --args "$1" "$token"
+grep -Fxq "Testing $1 $token" "$log" || { echo "No fresh result" >&2; exit 1; }
+cat "$log"
+grep -Fxq Finished "$log"

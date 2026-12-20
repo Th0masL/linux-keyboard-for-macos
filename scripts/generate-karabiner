@@ -19,19 +19,21 @@ PROFILE_NAME = "Linux"
 TERMINAL_BUNDLE_ID = os.environ.get("TERMINAL_BUNDLE_ID", "com.googlecode.iterm2")
 
 UTM = [r"^com\.utmapp\.UTM$"]
+WEZTERM = r"^com\.github\.wez\.wezterm$"
+GHOSTTY = r"^com\.mitchellh\.ghostty$"
 TERMINALS = [
     r"^com\.googlecode\.iterm2$", r"^com\.apple\.Terminal$",
-    r"^com\.mitchellh\.ghostty$", r"^com\.github\.wez\.wezterm$",
-    r"^com\.alacritty$", r"^io\.alacritty$",
+    GHOSTTY, WEZTERM,
+    r"^org\.alacritty$", r"^com\.alacritty$", r"^io\.alacritty$",
     r"^net\.kovidgoyal\.kitty$", r"^co\.zeit\.hyper$",
 ]
 EDITORS = [r"^com\.microsoft\.VSCode", r"^com\.vscodium$"]
-BROWSERS = [
+FIREFOX = [r"^org\.mozilla\.firefox$", r"^org\.mozilla\.nightly$"]
+CHROMIUM = [
     r"^com\.google\.Chrome$", r"^com\.google\.Chrome\.beta$",
-    r"^com\.google\.chrome$", r"^org\.mozilla\.firefox$",
-    r"^org\.mozilla\.nightly$", r"^com\.brave\.Browser$",
-    r"^com\.apple\.Safari$",
+    r"^com\.google\.chrome$", r"^com\.brave\.Browser$",
 ]
+BROWSERS = [*CHROMIUM, *FIREFOX, r"^com\.apple\.Safari$"]
 SUBLIME = [r"^com\.sublimetext\.[0-9]+$"]
 
 
@@ -40,13 +42,32 @@ def condition(kind: str, bundle_ids: Iterable[str]) -> list[dict[str, Any]]:
 
 
 IF_FINDER = condition("frontmost_application_if", [r"^com\.apple\.finder$"])
+ROLE = "accessibility.focused_ui_element.role_string"
 IF_TERM = condition("frontmost_application_if", TERMINALS)
+IF_EDITOR = condition("frontmost_application_if", EDITORS)
 # Only synthesize punctuation on layouts where these physical keys produce
 # the xterm sequence. Delegate to the terminal on other layouts.
 US_KEYS = [{"input_source_id": r"^com\.apple\.keylayout\.(US|ABC|USInternational-PC)$"}]
+# Shift+grave is a dead key on U.S. International PC. Only synthesize
+# the trailing tilde in ESC [ 3 ~ where it is a standalone character.
+TILDE_KEYS = [{"input_source_id": r"^com\.apple\.keylayout\.(US|ABC)$"}]
 IF_US_TERM = IF_TERM + [{"type": "input_source_if", "input_sources": US_KEYS}]
 IF_OTHER_LAYOUT = IF_TERM + [{"type": "input_source_unless", "input_sources": US_KEYS}]
+FKEY_SETTING = "system.use_fkeys_as_standard_function_keys"
+STANDARD_KEYS = [{"type": "variable_if", "name": FKEY_SETTING, "value": True}]
+MEDIA_KEYS = [{"type": "variable_unless", "name": FKEY_SETTING, "value": True}]
 IF_BROWSER = condition("frontmost_application_if", BROWSERS)
+IF_DEVTOOLS = condition("frontmost_application_if", CHROMIUM + FIREFOX)
+IF_SAFARI = condition("frontmost_application_if", [r"^com\.apple\.Safari$"])
+IF_CHROMIUM = condition("frontmost_application_if", CHROMIUM)
+IF_FIREFOX = condition("frontmost_application_if", FIREFOX)
+IF_OTHER_BROWSER = condition("frontmost_application_if", [app for app in BROWSERS if app not in FIREFOX])
+IF_SUBLIME = condition("frontmost_application_if", SUBLIME)
+IF_IDEA = condition("frontmost_application_if", [
+    r"^com\.jetbrains\.(intellij|pycharm|WebStorm|PhpStorm|goland)$",
+])
+IF_TEXTEDIT = condition("frontmost_application_if", [r"^com\.apple\.TextEdit$"])
+IF_PARAGRAPH = condition("frontmost_application_if", BROWSERS + [r"^com\.apple\.TextEdit$"])
 IF_DOCUMENT_APPS = condition("frontmost_application_if", BROWSERS + SUBLIME)
 
 
@@ -69,6 +90,13 @@ def man(from_key: str, from_mods: str, to_key: str, to_mods: str,
     return result
 
 
+def function_key(key: str, target: str, modifiers: str,
+                 scope: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Match the function action, leaving the media action alone in either mode."""
+    return [man(key, "fn", target, modifiers, scope + MEDIA_KEYS),
+            man(key, "", target, modifiers, scope + STANDARD_KEYS)]
+
+
 def shell_man(from_key: str, from_mods: str, command: str,
               conditions: list[dict[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {"type": "basic"}
@@ -88,7 +116,7 @@ def escape_man(from_key: str, from_mods: str, following_key: str,
         result["conditions"] = conditions
     result.update({
         "from": {"key_code": from_key, "modifiers": {"mandatory": mods(from_mods)}},
-        "to": [{"key_code": "escape"}, {"key_code": following_key}],
+        "to": [{"key_code": "escape"}, {"key_code": following_key, "repeat": False}],
     })
     return result
 
@@ -134,6 +162,10 @@ def layout(except_utm: bool) -> dict[str, Any]:
 
     rules: list[dict[str, Any]] = []
     def rule(description: str, *manipulators: dict[str, Any]) -> None:
+        # Caps Lock is a modifier in Karabiner. Preserve its state and
+        # require the other modifiers exactly, even for bare Return or F2.
+        for m in manipulators:
+            m["from"].setdefault("modifiers", {}).setdefault("optional", ["caps_lock"])
         rules.append({"description": description, "manipulators": list(manipulators)})
 
     simple = [
@@ -171,20 +203,35 @@ def layout(except_utm: bool) -> dict[str, Any]:
     ]
     if "".join(sorted(key for key, _ in controls)) != "abcdefghijklmnopqrstuvwxyz":
         raise ValueError("terminal control-character table must contain a-z exactly once")
+    # Ghostty 1.4 reports Ctrl+I/M as CSI 105;5u and CSI 109;5u.
+    # Emit the equivalent physical Tab and Return for classic TTY bytes.
+    aliases = {"i": "tab", "m": "return_or_enter"}
+    other_term = condition("frontmost_application_if", [app for app in TERMINALS if app != GHOSTTY])
     for key, meaning in controls:
-        rule(f"terminal: [1]+{key.upper()} sends ^{key.upper()} ({meaning})",
-             man(key, "command", key, "left_control", IF_TERM))
+        if key in aliases:
+            mappings = [man(key, "command", key, "left_control", other_term),
+                        man(key, "command", aliases[key], "",
+                            condition("frontmost_application_if", [GHOSTTY]))]
+        else:
+            mappings = [man(key, "command", key, "left_control", IF_TERM)]
+        rule(f"terminal: [1]+{key.upper()} sends ^{key.upper()} ({meaning})", *mappings)
 
+    # WezTerm assigns Control+Shift+6 to tab six. Control+6 emits 0x1e.
     rule("terminal: [1]+Shift+6 sends ^^ (Pico selection)",
-         man("6", "command+shift", "6", "left_control+left_shift", IF_TERM))
+         man("6", "command+shift", "6", "left_control",
+             condition("frontmost_application_if", [WEZTERM])),
+         man("6", "command+shift", "6", "left_control+left_shift",
+             condition("frontmost_application_if", [app for app in TERMINALS if app != WEZTERM])))
     # A full-size keyboard or a VM may deliver Forward Delete directly.
     rule("terminal: [1]+Delete or [1]+Fn+Backspace deletes the next word",
          escape_man("delete_or_backspace", "command+fn", "d", IF_TERM),
          escape_man("delete_forward", "command", "d", IF_TERM),
          escape_man("delete_forward", "command+fn", "d", IF_TERM))
     rule("terminal: Fn+Backspace sends Forward Delete",
-         forward_delete_man("delete_or_backspace", "fn", IF_US_TERM),
-         man("delete_or_backspace", "fn", "delete_forward", "", IF_OTHER_LAYOUT))
+         forward_delete_man("delete_or_backspace", "fn",
+                            IF_TERM + [{"type": "input_source_if", "input_sources": TILDE_KEYS}]),
+         man("delete_or_backspace", "fn", "delete_forward", "",
+             IF_TERM + [{"type": "input_source_unless", "input_sources": TILDE_KEYS}]))
     rule("terminal: [1]+Backspace deletes the previous word",
          man("delete_or_backspace", "command", "w", "left_control", IF_TERM))
     rule("terminal: [1]+Shift+C copies",
@@ -207,6 +254,14 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("tab", "command+shift", "open_bracket", "left_command+left_shift", IF_TERM))
     rule("terminal: [1]+Shift+T opens a new tab",
          man("t", "command+shift", "t", "left_command", IF_TERM))
+    rule("terminal: Ctrl+Shift+W closes the current tab, Ctrl+Shift+F finds",
+         man("w", "command+shift", "w", "left_command", IF_TERM),
+         man("f", "command+shift", "f", "left_command", IF_TERM))
+    rule("terminal: Ctrl+Shift+plus/minus changes font size",
+         man("equal_sign", "command+shift", "equal_sign", "left_command", IF_TERM),
+         man("hyphen", "command+shift", "hyphen", "left_command", IF_TERM),
+         man("keypad_plus", "command+shift", "equal_sign", "left_command", IF_TERM),
+         man("keypad_hyphen", "command+shift", "hyphen", "left_command", IF_TERM))
     rule("terminal: [1]+Shift+Q quits the terminal application",
          man("q", "command+shift", "q", "left_command", IF_TERM))
     rule("terminal: [3]/[4]+1..9 jumps to a tab",
@@ -218,6 +273,78 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("up_arrow", "option", "up_arrow", "left_command", IF_FINDER))
     rule("finder: Ctrl+H toggles hidden files",
          man("h", "command", "period", "left_command+left_shift", IF_FINDER))
+
+    rule("finder: Alt+Home opens Home, Ctrl+L enters a path, Alt+Enter gets info",
+         man("home", "option", "h", "left_command+left_shift", IF_FINDER),
+         man("left_arrow", "option+fn", "h", "left_command+left_shift", IF_FINDER),
+         man("l", "command", "g", "left_command+left_shift", IF_FINDER),
+         man("return_or_enter", "option", "i", "left_command", IF_FINDER),
+         man("keypad_enter", "option", "i", "left_command", IF_FINDER))
+
+    rule("Sublime Text: go to line, replace, delete line and toggle block comment",
+         man("g", "command", "g", "left_control", IF_SUBLIME),
+         man("h", "command", "f", "left_command+left_option", IF_SUBLIME),
+         man("k", "command+shift", "k", "left_control+left_shift", IF_SUBLIME),
+         man("slash", "command+shift", "slash", "left_command+left_option", IF_SUBLIME))
+
+    # IntelliJ IDEA's bundled macOS keymap. Avoid translating Ctrl+Y to
+    # Command+Backspace, which also deletes items in the project tree.
+    rule("JetBrains macOS keymap: go to line, class and file",
+         man("g", "command", "l", "left_command", IF_IDEA),
+         man("n", "command", "o", "left_command", IF_IDEA),
+         man("n", "command+shift", "o", "left_command+left_shift", IF_IDEA))
+
+    # Use bracket shortcuts for history, even while a text field has focus.
+    rule("browser: Alt+Left/Right goes back/forward, Alt+Home opens the homepage",
+         man("left_arrow", "option", "open_bracket", "left_command", IF_BROWSER),
+         man("right_arrow", "option", "close_bracket", "left_command", IF_BROWSER),
+         man("home", "option", "h", "left_command+left_shift", IF_OTHER_BROWSER),
+         man("left_arrow", "option+fn", "h", "left_command+left_shift", IF_OTHER_BROWSER),
+         man("left_arrow", "option+fn", "home", "left_option", IF_FIREFOX))
+    rule("browser: Ctrl+H history, Ctrl+J downloads, Ctrl+U source, F6 address bar",
+         man("h", "command", "y", "left_command", IF_OTHER_BROWSER),
+         man("h", "command", "h", "left_command+left_shift", IF_FIREFOX),
+         man("j", "command", "j", "left_command+left_shift", IF_CHROMIUM),
+         man("j", "command", "l", "left_command+left_option", IF_SAFARI),
+         man("u", "command", "u", "left_command+left_option", IF_OTHER_BROWSER),
+         *function_key("f6", "l", "left_command", IF_BROWSER))
+    rule("Safari: Ctrl+Shift+R reloads from origin",
+         man("r", "command+shift", "r", "left_command+left_option", IF_SAFARI))
+    # macOS names the backward-delete key Delete. These shortcuts only
+    # open the browser dialog. Never send Return or clear data here.
+    rule("browser: Ctrl+Shift+Delete opens the browsing data dialog",
+         *(man(key, flags, "delete_or_backspace", "left_command+left_shift", IF_CHROMIUM)
+           for key, flags in (("delete_forward", "command+shift"),
+                              ("delete_forward", "command+shift+fn"),
+                              ("delete_or_backspace", "command+shift+fn"))),
+         *(man(key, "command+shift+fn", "delete_forward", "left_command+left_shift", IF_FIREFOX)
+           for key in ("delete_or_backspace", "delete_forward")))
+
+    # Firefox and Chromium use different Linux console shortcuts.
+    rule("browser: Ctrl+Shift+I or F12 toggles developer tools, Ctrl+Shift+C inspects",
+         man("i", "command+shift", "i", "left_command+left_option", IF_DEVTOOLS),
+         *function_key("f12", "i", "left_command+left_option", IF_DEVTOOLS),
+         man("c", "command+shift", "c", "left_command+left_option", IF_DEVTOOLS))
+    rule("browser: Ctrl+Shift+J opens Chromium console, Ctrl+Shift+K opens Firefox console",
+         man("j", "command+shift", "j", "left_command+left_option", IF_CHROMIUM),
+         man("k", "command+shift", "k", "left_command+left_option", IF_FIREFOX))
+
+    # Firefox can use Ctrl+Tab for most-recently-used order. Page keys
+    # should always move to an adjacent tab. Also accept compact Fn+arrows.
+    for page, arrow, bracket in (("page_up", "up_arrow", "open_bracket"),
+                                 ("page_down", "down_arrow", "close_bracket")):
+        rule(f"terminal: Ctrl+{page} selects the adjacent tab",
+             man(page, "command", bracket, "left_command+left_shift", IF_TERM),
+             man(arrow, "command+fn", bracket, "left_command+left_shift", IF_TERM))
+        rule(f"browser: Ctrl+{page} selects the adjacent tab",
+             man(page, "command", page, "left_control", IF_FIREFOX),
+             man(arrow, "command+fn", page, "left_control", IF_FIREFOX),
+             man(page, "command", bracket, "left_command+left_shift", IF_OTHER_BROWSER),
+             man(arrow, "command+fn", bracket, "left_command+left_shift", IF_OTHER_BROWSER))
+
+        rule(f"browser: Ctrl+Shift+{page} moves the current tab",
+             man(page, "command+shift", page, "left_control+left_shift", IF_DEVTOOLS),
+             man(arrow, "command+shift+fn", page, "left_control+left_shift", IF_DEVTOOLS))
 
     # AppKit and VS Code use their own bindings. Browsers and Sublime
     # need explicit translations for both compact and full keyboards.
@@ -241,6 +368,17 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("home", "shift", "home", "left_command", IF_TERM),
          man("end", "shift", "end", "left_command", IF_TERM))
 
+    # Keep Command+Up/Down available as the *output* of document
+    # navigation. A global AppKit override also affects WebKit.
+    for key in ("up_arrow", "down_arrow"):
+        rule(f"editing: Ctrl+{key} moves by paragraph, Shift selects",
+             man(key, "command", key, "left_option", IF_PARAGRAPH),
+             man(key, "command+shift", key, "left_option+left_shift", IF_PARAGRAPH))
+    rule("TextEdit: redo, match style, copy and paste",
+         man("y", "command", "z", "left_command+left_shift", IF_TEXTEDIT),
+         man("v", "command+shift", "v", "left_command+left_option+left_shift", IF_TEXTEDIT),
+         man("insert", "command", "c", "left_command", IF_TEXTEDIT),
+         man("insert", "shift", "v", "left_command", IF_TEXTEDIT))
     rule("editing: [1]+arrows move by word",
          man("left_arrow", "command", "left_arrow", "left_option", unless_term_editor),
          man("right_arrow", "command", "right_arrow", "left_option", unless_term_editor))
@@ -256,6 +394,19 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("tab", "command", "tab", "left_control", unless_term),
          man("tab", "command+shift", "tab", "left_control+left_shift", unless_term))
 
+    # Keep macOS Command+Backtick for Alt+Backtick window cycling.
+    # Both editor and terminal focus use the native Control shortcuts.
+    rule("VS Code and VSCodium: Ctrl+Backtick toggles terminal, Shift adds a terminal",
+         man("grave_accent_and_tilde", "command", "grave_accent_and_tilde", "left_control", IF_EDITOR),
+         man("grave_accent_and_tilde", "command+shift", "grave_accent_and_tilde",
+             "left_control+left_shift", IF_EDITOR))
+
+    # sendSequence normalizes LF to CR. Native Ctrl+J preserves 0x0a.
+    rule("VS Code and VSCodium: keep Ctrl+J as a line feed in the terminal",
+         man("j", "command", "j", "left_control", IF_EDITOR))
+    rule("VS Code and VSCodium: route Ctrl+Space around Spotlight",
+         man("spacebar", "command", "spacebar", "left_command+left_option+left_shift", IF_EDITOR))
+
     rule("window: [3]/[4]+Tab switches applications",
          man("tab", "option", "tab", "left_command", global_scope),
          man("tab", "option+shift", "tab", "left_command+left_shift", global_scope))
@@ -263,7 +414,8 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("grave_accent_and_tilde", "option", "grave_accent_and_tilde", "left_command", global_scope),
          man("grave_accent_and_tilde", "option+shift", "grave_accent_and_tilde", "left_command+left_shift", global_scope))
     rule("window: [3]/[4]+F4 closes the current tab/window",
-         man("f4", "option", "w", "left_command", global_scope))
+         man("f4", "option", "w", "left_command", global_scope),
+         man("f4", "option+fn", "w", "left_command", global_scope + MEDIA_KEYS))
     # The stock Halves shortcuts also consume terminal Control+arrows.
     # Bind Left and Right separately in macOS Keyboard Shortcuts > Windows.
     rule("window: Super+arrows tile left/right, fill or restore",
@@ -271,20 +423,57 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("right_arrow", "control", "right_arrow", "left_control+left_option+left_command", global_scope),
          man("up_arrow", "control", "f", "left_control+fn", global_scope),
          man("down_arrow", "control", "r", "left_control+fn", global_scope))
+    rule("window: Super+M minimizes, Alt+F10 fills, Alt+F11 toggles full screen",
+         man("m", "control", "m", "left_command", global_scope),
+         *(man(key, prefix, "f", target, global_scope + mode)
+           for key, target in (("f10", "left_control+fn"), ("f11", "left_control+left_command"))
+           for prefix, mode in (("option", STANDARD_KEYS), ("option+fn", MEDIA_KEYS))))
+    rule("window: Ctrl+Alt+Delete opens Force Quit",
+         man("delete_forward", "command+option", "escape", "left_command+left_option", global_scope),
+         *(man(key, "command+option+fn", "escape", "left_command+left_option", global_scope)
+           for key in ("delete_or_backspace", "delete_forward")))
+    rule("window: Print Screen captures screen, Shift selects, Ctrl copies",
+         *(man("print_screen", source, key, "left_command+left_shift" + clipboard, global_scope)
+           for source, key, clipboard in (("", "3", ""), ("shift", "4", ""),
+                                          ("command", "3", "+left_control"),
+                                          ("command+shift", "4", "+left_control"))))
+    rule("window: Super+D shows the desktop",
+         man("d", "control", "f11", "fn", global_scope + MEDIA_KEYS),
+         man("d", "control", "f11", "", global_scope + STANDARD_KEYS))
+    rule("window: Super+Space opens Spotlight",
+         man("spacebar", "control", "spacebar", "left_command", global_scope))
+    rule("window: Ctrl+Shift+Esc opens Activity Monitor",
+         shell_man("escape", "command+shift", "/usr/bin/open -b com.apple.ActivityMonitor", global_scope))
     rule("window: [2]/[5]+E opens the home folder in Finder",
          shell_man("e", "control", '/usr/bin/open -a Finder "$HOME"', global_scope))
     rule("window: [2]/[5]+L locks the screen",
          man("l", "control", "q", "left_control+left_command", global_scope))
     rule("window: [1]+[3]/[4]+T opens the configured terminal",
          shell_man("t", "command+option", f"open -b {TERMINAL_BUNDLE_ID}", global_scope))
-    rule("fkeys: Fn+F1 opens the Help menu",
-         man("f1", "fn", "slash", "left_command+left_shift", unless_term_editor))
-    rule("finder: Fn+F2 renames the selected item",
-         man("f2", "fn", "return_or_enter", "", IF_FINDER))
-    rule("fkeys: Fn+F3 finds next",
-         man("f3", "fn", "g", "left_command", unless_term_editor))
-    rule("fkeys: Fn+F5 reloads the page",
-         man("f5", "fn", "r", "left_command", IF_BROWSER))
+    rule("fkeys: F1 opens the Help menu",
+         *function_key("f1", "slash", "left_command+left_shift", unless_term_editor))
+    rule("finder: F2 renames the selected item",
+         *function_key("f2", "return_or_enter", "", IF_FINDER + [
+             {"type": "variable_unless", "name": ROLE, "value": "AXTextField"}]))
+    # Fail closed without a positive file-view role. Never latch a cut
+    # flag across clipboard changes or synthesize Empty Trash.
+    for role in ("AXList", "AXOutline"):
+        view = IF_FINDER + [{"type": "variable_if", "name": ROLE, "value": role}]
+        actions = [man(k, "", "o", "left_command", view)
+                   for k in ("return_or_enter", "keypad_enter")]
+        actions.append(man("v", "command+shift", "v", "left_command+left_option", view))
+        for key, prefix in (("delete_forward", ""), ("delete_or_backspace", "fn+"),
+                            ("delete_forward", "fn+")):
+            for shift, extra in (("", ""), ("shift", "+left_option")):
+                actions.append(man(key, (prefix + shift).rstrip("+"), "delete_or_backspace",
+                                   "left_command" + extra, view))
+        for action in actions:
+            action["to"][0]["repeat"] = False
+        rule(f"finder: {role} open, move here, Trash or confirm deletion", *actions)
+    rule("fkeys: F3 finds next",
+         *function_key("f3", "g", "left_command", unless_term_editor))
+    rule("fkeys: F5 reloads the page",
+         *function_key("f5", "r", "left_command", IF_BROWSER))
 
     return {
         "name": PROFILE_NAME + (" (except UTM)" if except_utm else ""),

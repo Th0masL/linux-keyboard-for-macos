@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import runpy
 import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
@@ -21,9 +22,12 @@ generator = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(generator)
 
 
-def applies(manipulator, bundle, layout="US"):
+def applies(manipulator, bundle, layout="US", standard=False, role=None):
     for c in manipulator.get("conditions", []):
-        if c["type"].startswith("input_source_"):
+        if c["type"].startswith("variable_"):
+            values = {generator.FKEY_SETTING: standard, generator.ROLE: role}
+            match = c["value"] == values[c["name"]]
+        elif c["type"].startswith("input_source_"):
             match = any(re.search(item["input_source_id"], "com.apple.keylayout." + layout)
                         for item in c["input_sources"])
         else:
@@ -69,15 +73,15 @@ class GeneratorTests(unittest.TestCase):
         for profile in generator.build()["profiles"][1:]:
             rules = profile["complex_modifications"]["rules"]
             mappings = [m for rule in rules for m in rule["manipulators"]]
-            rename, = [m for m in mappings if m["from"]["key_code"] == "f2"]
-            self.assertEqual(rename["from"]["modifiers"], {"mandatory": ["fn"]})
-            self.assertEqual(rename["conditions"], [{
-                "type": "frontmost_application_if",
-                "bundle_identifiers": [r"^com\.apple\.finder$"],
-            }])
-            self.assertEqual(rename["to"], [{"key_code": "return_or_enter"}])
+            for standard in (False, True):
+                rename, = [m for m in mappings if m["from"]["key_code"] == "f2"
+                           and applies(m, "com.apple.finder", standard=standard)]
+                self.assertEqual(rename["from"].get("modifiers", {}).get("mandatory", []),
+                                 [] if standard else ["fn"])
+                self.assertFalse(applies(rename, "com.apple.TextEdit", standard=standard))
+                self.assertEqual(rename["to"], [{"key_code": "return_or_enter"}])
             home, = [m for m in mappings if m["from"] == {
-                "key_code": "e", "modifiers": {"mandatory": ["control"]},
+                "key_code": "e", "modifiers": {"mandatory": ["control"], "optional": ["caps_lock"]},
             }]
             self.assertEqual(home["to"], [{"shell_command": '/usr/bin/open -a Finder "$HOME"'}])
             expected = [] if profile["name"] == "Linux" else [{
@@ -91,14 +95,14 @@ class GeneratorTests(unittest.TestCase):
             mappings = [m for rule in profile["complex_modifications"]["rules"]
                         for m in rule["manipulators"]]
 
-            def output(bundle, key, *mods, layout="US"):
+            def output(bundle, key, *mods, layout="US", standard=False):
                 matches = []
                 for m in mappings:
                     src = m["from"]
                     required = src.get("modifiers", {}).get("mandatory", [])
                     if src["key_code"] != key or set(required) != set(mods):
                         continue
-                    if applies(m, bundle, layout):
+                    if applies(m, bundle, layout, standard):
                         matches.append(m["to"])
                 self.assertLessEqual(len(matches), 1, (bundle, key, mods))
                 return matches[0] if matches else []
@@ -113,17 +117,93 @@ class GeneratorTests(unittest.TestCase):
             self.assertEqual(output(finder, "h", "command"),
                              [{"key_code": "period", "modifiers": ["left_command", "left_shift"]}])
             self.assertEqual(output(terminal, "h", "command")[0]["modifiers"], ["left_control"])
+            for bundle, key, mods, target, flags in [
+                ("com.sublimetext.4", "g", (), "g", ["left_control"]),
+                ("com.sublimetext.4", "h", (), "f", ["left_command", "left_option"]),
+                ("com.sublimetext.4", "k", ("shift",), "k", ["left_control", "left_shift"]),
+                ("com.sublimetext.4", "slash", ("shift",), "slash", ["left_command", "left_option"]),
+                ("com.jetbrains.intellij", "g", (), "l", ["left_command"]),
+                ("com.jetbrains.intellij", "n", (), "o", ["left_command"]),
+                ("com.jetbrains.intellij", "n", ("shift",), "o", ["left_command", "left_shift"]),
+            ]:
+                self.assertEqual(output(bundle, key, "command", *mods),
+                                 [{"key_code": target, "modifiers": flags}])
+                for other in ("com.microsoft.VSCode", "com.jetbrains.pycharm.preview", "com.utmapp.UTM"):
+                    self.assertFalse(output(other, key, "command", *mods))
+            self.assertFalse(output("com.jetbrains.intellij", "y", "command"))
+            backtick = "grave_accent_and_tilde"
+            for shift in ([], ["shift"]):
+                modifiers = ["left_control"] + (["left_shift"] if shift else [])
+                for app in ("com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium"):
+                    self.assertEqual(output(app, backtick, "command", *shift),
+                                     [{"key_code": backtick, "modifiers": modifiers}])
+                for app in (finder, terminal, "com.google.Chrome", "com.utmapp.UTM"):
+                    self.assertFalse(output(app, backtick, "command", *shift))
+            chrome = "com.google.Chrome"
+            for app, console in [(chrome, "j"), ("com.brave.Browser", "j"),
+                                 ("org.mozilla.firefox", "k"), ("org.mozilla.nightly", "k")]:
+                for key in ("i", "c", console):
+                    self.assertEqual(output(app, key, "command", "shift"),
+                                     [{"key_code": key, "modifiers": ["left_command", "left_option"]}])
+                self.assertFalse(output(app, "k" if console == "j" else "j", "command", "shift"))
+                self.assertEqual(output(app, "f12", "fn"), output(app, "i", "command", "shift"))
+                self.assertFalse(output(app, "f12"))
+            for app in ("com.apple.Safari", "com.microsoft.VSCode", "com.utmapp.UTM", finder):
+                for key in "icjk":
+                    self.assertFalse(output(app, key, "command", "shift"))
+                self.assertFalse(output(app, "f12", "fn"))
+            for app in (chrome, "org.mozilla.firefox", "com.apple.Safari"):
+                self.assertEqual(output(app, "f6", "fn"),
+                                 [{"key_code": "l", "modifiers": ["left_command"]}])
+                self.assertEqual(output(app, "f6", standard=True), output(app, "f6", "fn"))
+            for app in ("com.apple.Safari", finder, terminal, "com.utmapp.UTM"):
+                self.assertFalse(output(app, "delete_or_backspace", "command", "shift", "fn"))
+            shifted = ["left_command", "left_shift"]
+            for key, mods, target in [("home", ("option",), "h"),
+                                      ("left_arrow", ("option", "fn"), "h"),
+                                      ("l", ("command",), "g")]:
+                self.assertEqual(output(finder, key, *mods),
+                                 [{"key_code": target, "modifiers": shifted}])
+                self.assertFalse(output("com.apple.TextEdit", key, *mods))
+            for key in ("return_or_enter", "keypad_enter"):
+                self.assertEqual(output(finder, key, "option"),
+                                 [{"key_code": "i", "modifiers": ["left_command"]}])
+                self.assertFalse(output(chrome, key, "option"))
+            for page, arrow, bracket in [("page_up", "up_arrow", "open_bracket"),
+                                         ("page_down", "down_arrow", "close_bracket")]:
+                for key, mods in [(page, ("command",)), (arrow, ("command", "fn"))]:
+                    for app in (chrome, "com.apple.Safari", "com.brave.Browser"):
+                        self.assertEqual(output(app, key, *mods),
+                                         [{"key_code": bracket, "modifiers": shifted}])
+                    for app in ("org.mozilla.firefox", "org.mozilla.nightly"):
+                        self.assertEqual(output(app, key, *mods),
+                                         [{"key_code": page, "modifiers": ["left_control"]}])
+                    self.assertFalse(output(finder, key, *mods))
+                    self.assertFalse(output("com.microsoft.VSCode", key, *mods))
+            self.assertEqual(output(finder, "d", "control"), [{"key_code": "f11", "modifiers": ["fn"]}])
+            self.assertEqual(output(finder, "d", "control", standard=True), [{"key_code": "f11"}])
+            for layout in ("US", "ABC"):
+                self.assertEqual(output(terminal, "delete_or_backspace", "fn", layout=layout)[-1],
+                                 {"key_code": "grave_accent_and_tilde", "modifiers": ["left_shift"],
+                                  "repeat": False})
+            for layout in ("USInternational-PC", "French", "Dvorak", "German", "Estonian"):
+                self.assertEqual(output(terminal, "delete_or_backspace", "fn", layout=layout),
+                                 [{"key_code": "delete_forward"}])
+            self.assertEqual(output(finder, "spacebar", "control"),
+                             [{"key_code": "spacebar", "modifiers": ["left_command"]}])
+            self.assertEqual(output(finder, "escape", "command", "shift"),
+                             [{"shell_command": "/usr/bin/open -b com.apple.ActivityMonitor"}])
             for key, mods in [("delete_or_backspace", ("command", "fn")),
                               ("delete_forward", ("command",)),
                               ("delete_forward", ("command", "fn"))]:
                 self.assertEqual(output(terminal, key, *mods),
-                                 [{"key_code": "escape"}, {"key_code": "d"}])
+                                 [{"key_code": "escape"}, {"key_code": "d", "repeat": False}])
             self.assertFalse(output(terminal, "delete_forward"))
             self.assertEqual(output(finder, "delete_forward", "command"),
                              [{"key_code": "delete_forward", "modifiers": ["left_option"]}])
             for key, suffix in zip(["up_arrow", "down_arrow", "right_arrow", "left_arrow"], "abcd"):
                 for app in (terminal, "com.googlecode.iterm2", "com.mitchellh.ghostty",
-                            "com.github.wez.wezterm", "io.alacritty", "net.kovidgoyal.kitty",
+                            "com.github.wez.wezterm", "org.alacritty", "io.alacritty", "net.kovidgoyal.kitty",
                             "co.zeit.hyper"):
                     self.assertEqual(output(app, key, "command"), [
                         {"key_code": "escape"}, {"key_code": "open_bracket"},
@@ -157,7 +237,7 @@ class GeneratorTests(unittest.TestCase):
                         self.assertEqual(output(app, arrow, "fn", *mods), expected)
 
             for app in (terminal, "com.googlecode.iterm2", "com.mitchellh.ghostty",
-                        "com.github.wez.wezterm", "io.alacritty", "net.kovidgoyal.kitty",
+                        "com.github.wez.wezterm", "org.alacritty", "io.alacritty", "net.kovidgoyal.kitty",
                         "co.zeit.hyper"):
                 for key in ("c", "v"):
                     self.assertEqual(output(app, key, "command", "shift"),
@@ -165,6 +245,70 @@ class GeneratorTests(unittest.TestCase):
                     self.assertEqual(output(app, key, "command"),
                                      [{"key_code": key, "modifiers": ["left_control"]}])
                     self.assertFalse(output("com.microsoft.VSCode", key, "command", "shift"))
+
+    def test_caps_lock_and_repeat_guard(self):
+        for profile in generator.build()["profiles"][1:]:
+            for rule in profile["complex_modifications"]["rules"]:
+                for m in rule["manipulators"]:
+                    expected = ["any"] if rule["description"].startswith("UTM:") else ["caps_lock"]
+                    self.assertEqual(m["from"]["modifiers"]["optional"], expected)
+                    if len(m["to"]) > 1 or rule["description"].startswith("finder: AX"):
+                        self.assertFalse(m["to"][-1]["repeat"])
+
+    def test_chord_targets_against_engine_fixtures(self):
+        # A portable check for errors in the generated table. The C++ replay
+        # separately validates event order, modifier lifetimes and releases.
+        fixture = runpy.run_path(str(Path(__file__).with_name("karabiner_engine.py")))
+        for profile in generator.build()["profiles"][1:]:
+            variant = profile["name"].endswith("(except UTM)")
+            rotate = {m["from"]["key_code"]: m["to"][0]["key_code"]
+                      for m in profile["simple_modifications"]}
+            rules = profile["complex_modifications"]["rules"]
+            by_key = {}
+            for rule in rules:
+                for m in rule["manipulators"]:
+                    by_key.setdefault(m["from"]["key_code"], []).append(m)
+            for app, chord, expected, *context in fixture["cases"](variant):
+                if "," in chord:
+                    continue
+                layout, standard, role = (context + [None] * 3)[:3]
+                *modifiers, key = chord.split("+")
+                if not (variant and app == "com.utmapp.UTM"):
+                    modifiers = [rotate.get(k, k) for k in modifiers]
+                generic = sorted(k.split("_", 1)[-1] for k in modifiers)
+                actual = ["+".join(sorted(modifiers) + [key])]
+                for m in by_key.get(key, []):
+                    mandatory = m["from"].get("modifiers", {}).get("mandatory", [])
+                    if generic != sorted(mandatory) or not applies(m, app, layout or "US", bool(standard), role):
+                        continue
+                    actual = ["shell:" + t["shell_command"] if "shell_command" in t else
+                              "+".join(sorted(t.get("modifiers", [])) + [t["key_code"]]) for t in m["to"]]
+                    break
+                self.assertEqual(actual, fixture["normalized"](expected), (profile["name"], app, chord, context))
+
+    def test_no_overlapping_shortcuts(self):
+        # Check identical triggers in the application, layout, function-key
+        # and focus contexts that distinguish the generated rules.
+        apps = ["com.apple.finder", "com.apple.Terminal", "com.microsoft.VSCode", "com.apple.TextEdit",
+                "com.jetbrains.WebStorm", "com.sublimetext.4", "com.utmapp.UTM", "com.google.Chrome",
+                "org.mozilla.firefox", "com.apple.Safari", "example.App"]
+        for profile in generator.build()["profiles"][1:]:
+            mappings = [m for r in profile["complex_modifications"]["rules"] for m in r["manipulators"]]
+            for app in apps:
+                roles = ["AXList", "AXOutline", "AXTextField", None] if app == "com.apple.finder" else [None]
+                layouts = ["US", "USInternational-PC", "German"] if app == "com.apple.Terminal" else ["US"]
+                for role in roles:
+                    for layout in layouts:
+                        for standard in (True, False):
+                            active = {}
+                            for m in mappings:
+                                if not applies(m, app, layout, standard, role):
+                                    continue
+                                source = m["from"]
+                                trigger = (source["key_code"], tuple(sorted(
+                                    source.get("modifiers", {}).get("mandatory", []))))
+                                self.assertNotIn(trigger, active, (app, role, layout, standard, trigger))
+                                active[trigger] = m
 
     def test_terminal_bundle_override_changes_only_launch_command(self) -> None:
         default = generator.build()

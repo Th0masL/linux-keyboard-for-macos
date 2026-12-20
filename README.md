@@ -145,7 +145,7 @@ the Karabiner-Elements menu bar icon whenever you change guests.
 
 | Profile | With UTM focused | In other apps |
 |---|---|---|
-| `Linux` (selected on install) | Full host remapping | Full remapping |
+| `Linux` (selected on first install) | Full host remapping | Full remapping |
 | `Linux (except UTM)` | Pass physical modifiers through | Full remapping |
 
 Use the second profile when a guest already remaps its own keyboard. It
@@ -156,8 +156,52 @@ held keys before switching. macOS and UTM can still intercept shortcuts.
 To upgrade, rerun `./install-karabiner-config.sh` with the original base
 profile name. A custom name such as `Work` creates `Work` and
 `Work (except UTM)`. If an unrelated profile already uses the companion
-name, rename it before installing. Uninstall checks both profiles for edits
-before removing either one.
+name, rename it before installing. Upgrades keep the companion selected
+if it was active. Reinstall and uninstall both check the two profiles for
+edits before making changes. A mismatch stops the operation. Back up
+any edits and restore the installed profile from a known good copy before
+trying again. The installer stores the first pre-installation profile
+for restoration on uninstall.
+
+### Local settings and additional VM clients
+
+All settings are optional. Save a JSON object in
+`~/.config/linux-keyboard-for-macos/options.json` on the Mac. For example,
+
+```json
+{
+  "terminal": "com.apple.Terminal",
+  "exclude": ["com.vmware.fusion", "com.parallels.desktop.console",
+              "com.microsoft.rdc.macos", "com.apple.ScreenSharing"],
+  "pinned": {"1": "com.apple.finder", "2": "com.apple.Terminal"},
+  "tap_super": false,
+  "rectangle_displays": false,
+  "disable_groups": []
+}
+```
+
+- `exclude` extends **only** the companion profile. Use exact, case-sensitive
+  bundle IDs from EventViewer's Frontmost Application tab, especially for
+  Fusion, Parallels, Windows App and VNC viewers with separate guest processes.
+  The example includes Screen Sharing. UTM always stays on this list.
+- `pinned` maps Super+1 through Super+9 to apps you specify. These numbers
+  are independent of Dock order. `terminal` sets the Ctrl+Alt+T target.
+- `tap_super` opens Spotlight when you tap and release Left Option by itself
+  within 250 ms. Holding it for another shortcut keeps its Super role.
+- `rectangle_displays` uses [Rectangle's URL actions](https://github.com/rxhanson/Rectangle#url-actions)
+  for Super+Shift+Left/Right to move to the previous/next display.
+  Enable this only if you already use Rectangle.
+- `disable_groups` removes groups of Karabiner rules from both profiles.
+  Names are `browser`, `finder`, `terminal`, `window`, `editing`, `fkeys`,
+  `Sublime Text`, `JetBrains macOS keymap` and `VS Code and VSCodium`.
+  Modifier rotation, overlapping general rules, optional local actions,
+  editor bindings and AppKit settings are independent of those switches.
+
+Run `./install-karabiner-config.sh --preview Linux` to validate the profile
+changes without writing them. The preview covers Karabiner only. Then
+run `./install-karabiner-config.sh Linux` to apply them. Substitute your
+original base name if needed. Remove an option and reinstall to go back
+to its default. Local settings leave the generated repository file alone.
 
 ## The full mapping
 
@@ -191,7 +235,10 @@ These need no rules at all. The positional remapping alone puts them on `[1]`.
 
 ### Text navigation
 
-Karabiner rules, because macOS puts these on Option rather than Control.
+Hold Shift with Home, End, Ctrl+Home or Ctrl+End to extend the selection.
+TextEdit also maps Ctrl+Y to redo, Ctrl+Shift+V to Paste and Match Style,
+Ctrl+Insert to copy and Shift+Insert to paste. These Insert bindings
+require an actual Insert key.
 
 | Action | Linux | macOS | Here |
 |---|---|---|---|
@@ -201,7 +248,8 @@ Karabiner rules, because macOS puts these on Option rather than Control.
 | Delete next word | `Ctrl+Delete` | `Fn+Option+Delete` (`⌦`) | `[1]+Delete` (`[1]+Fn+⌫` on a compact Magic Keyboard) |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` | `Ctrl+Tab` | `[1]+Tab` / `[1]+Shift+Tab` |
 | Line start / end | `Home` / `End` | `Cmd+←/→` | `Fn+←/→` |
-| Document start / end | `Ctrl+Home` / `Ctrl+End` | `Cmd+↑/↓` | `[1]+Fn+←/→` (`[1]+↑/↓` also works) |
+| Document start / end | `Ctrl+Home` / `Ctrl+End` | `Cmd+↑/↓` | `[1]+Fn+←/→` |
+| Paragraph boundaries in TextEdit and supported browsers | `Ctrl+↑/↓` | `Option+↑/↓` | `[1]+↑/↓`, add Shift to select |
 
 The **Here** column uses Linux key names and behaviour, regardless of the Mac
 keycap. On a compact Magic Keyboard, the key printed `delete` (`⌫`) occupies the
@@ -230,7 +278,7 @@ interpret those keystrokes at the Bash or zsh prompt.
 | Delete previous character | `Ctrl+H` | `Ctrl+H` | `[1]+H` |
 | Pause / resume terminal output | `Ctrl+S` / `Ctrl+Q` | `Ctrl+S` / `Ctrl+Q` | `[1]+S` / `[1]+Q` |
 | Delete word back | `Ctrl+W` | `Ctrl+W` | `[1]+W` |
-| Delete word back | `Ctrl+Backspace` | `Option+Delete` (`⌫`) | `[1]+Backspace` (`[1]+⌫` on a Magic Keyboard) |
+| Delete word back | `Ctrl+Backspace` | `Ctrl+W` | `[1]+Backspace` (`[1]+⌫` on a Magic Keyboard) |
 | Delete word forward | `Ctrl+Delete` | `Meta+D` | `[1]+Delete` or `[1]+Fn+Backspace` (`[1]+Fn+⌫`) |
 | Delete one character forward | `Delete` | `Forward Delete` | `Fn+Backspace` (`Fn+⌫`) |
 | Reverse history search | `Ctrl+R` | `Ctrl+R` | `[1]+R` |
@@ -238,15 +286,23 @@ interpret those keystrokes at the Bash or zsh prompt.
 | Execute history entry and load next | `Ctrl+O` | `Ctrl+O` | `[1]+O` |
 | History prefix search | *(no default)* | *(no default)* | `[1]+↑/↓` |
 | Move one character left / right | `Ctrl+B` / `Ctrl+F` | `Ctrl+B` / `Ctrl+F` | `[1]+B` / `[1]+F` |
-| Move by word | `Ctrl+←/→` | `Option+←/→` | `[1]+←/→` |
+| Move by word | `Ctrl+←/→` | xterm modified arrows on U.S. layouts | `[1]+←/→` |
 | Start / end of command line | `Home` / `End` | `Ctrl+A` / `Ctrl+E` | `Fn+←/→` |
 | Scroll to top / bottom | `Shift+Home` / `Shift+End` | `Cmd+Home` / `Cmd+End` | `Shift+Fn+←/→` |
 | Copy | `Ctrl+Shift+C` | `Cmd+C` | `[1]+Shift+C` |
 | Paste | `Ctrl+Shift+V` | `Cmd+V` | `[1]+Shift+V` |
 | New tab | `Ctrl+Shift+T` | `Cmd+T` | `[1]+Shift+T` |
 | Quit terminal application | `Ctrl+Shift+Q` | `Cmd+Q` | `[1]+Shift+Q` |
-| Next / previous tab | `Ctrl+PgUp` / `Ctrl+PgDn` | `Cmd+Shift+]` / `Cmd+Shift+[` | `[1]+Tab` / `[1]+Shift+Tab` |
+| Close current tab or window | `Ctrl+Shift+W` | `Cmd+W` | `[1]+Shift+W` |
+| Search terminal | `Ctrl+Shift+F` | `Cmd+F` | `[1]+Shift+F` |
+| Increase / decrease font | `Ctrl+Shift+=` / `Ctrl+Shift+-` | `Cmd+=` / `Cmd+-` | `[1]+Shift+=` / `[1]+Shift+-` or keypad plus/minus |
+| Previous / next tab | `Ctrl+PgUp` / `Ctrl+PgDn` | `Cmd+Shift+[` / `Cmd+Shift+]` | `[1]+Fn+↑/↓` or dedicated page keys |
+| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` | `Cmd+Shift+]` / `Cmd+Shift+[` | `[1]+Tab` / `[1]+Shift+Tab` |
 | Jump to tab N | `Alt+1`..`9` | `Cmd+1`..`9` | `[3]+1`..`9` or `[4]+1`..`9` |
+
+Tab, font and search actions depend on the terminal’s own bindings. Some
+apps assign Command+digits to windows. Closing the last tab can close
+the session. Use a disposable shell for testing.
 
 With U.S., ABC or U.S. International PC input, Karabiner sends the xterm
 Control+arrow sequences directly in Apple Terminal, iTerm2, Ghostty, WezTerm,
@@ -255,6 +311,17 @@ repeat the final letter. Other layouts use native Control+arrow events to
 avoid typing the wrong punctuation. The terminal determines the resulting
 bytes in that case. VS Code and VSCodium send the same sequences using
 their integrated terminal bindings.
+
+Ghostty 1.4 reports Ctrl+I and Ctrl+M as extended CSI-u sequences.
+The Ghostty rules use Tab and Return for the traditional bytes 09 and 0d.
+WezTerm uses Ctrl+Shift+6 for tab six, so the profile sends Control+6
+there for byte 1e. Programs that distinguish those key pairs can observe
+this tradeoff. The guided test checks traditional terminal bytes.
+
+Forward Delete uses a separate layout check. On U.S. and ABC, Fn+Backspace
+sends `ESC [ 3 ~` directly. U.S. International PC treats Shift+Backtick as
+a dead key, so that layout and other input sources receive native Forward
+Delete. The terminal determines the resulting bytes.
 
 | Physical shortcut | Bytes in xterm notation | Prompt action |
 |---|---|---|
@@ -266,17 +333,131 @@ their integrated terminal bindings.
 | `Home/End` | `^A` / `^E` | Start / end of line |
 | `[1]+L/R` | `^L` / `^R` | Clear display / search history |
 
+### VS Code and VSCodium
+
+| Action | Linux | Printed Mac keys |
+|---|---|---|
+| Toggle the integrated terminal | `Ctrl+Backtick` | Left Control + Backtick |
+| Create a new integrated terminal | `Ctrl+Shift+Backtick` | Left Control + Shift + Backtick |
+| Cycle editor windows | `Alt+Backtick` | Either Command + Backtick |
+
+In an editable buffer, Ctrl+H opens Replace, Ctrl+Y redoes and Ctrl+Space
+requests suggestions. In the integrated terminal these keys send Ctrl+H,
+Ctrl+Y and NUL. Ctrl+J passes through as native Control+J for a line feed
+in the terminal and toggles the panel elsewhere. Ctrl+Shift+F finds terminal text, Ctrl+Shift+T creates a
+terminal and **Ctrl+Shift+W kills the active terminal**. Ctrl+PageUp/Down
+focuses the previous/next terminal group. Ctrl+Space relies on both the
+Karabiner rule and the editor block. Use Super+Space for Spotlight.
+
+The usual editor defaults cover Ctrl+P, Ctrl+Shift+P, Ctrl+Shift+F/H,
+Ctrl+D, Ctrl+Shift+K, Ctrl+/, Alt+Up/Down and Alt+Shift+Up/Down.
+Ctrl+click produces Command+click. Its action depends on the editor's
+multi-cursor setting. F2, F5 and F12 stay available for rename, debugging
+and navigation. Language support and custom keymaps can change these actions.
+
+On a U.S. keyboard, Backtick is the key above Tab. Karabiner sends
+Control+Backtick and Control+Shift+Backtick to these editors. If you have
+custom shortcuts, check the editor’s **Toggle Terminal** and **Create New
+Terminal** commands. These two shortcuts use the editor defaults.
+
+To check focus, open a text file and press Left Control+Left to move a
+word. Press Left Control+Backtick to open the terminal. At a shell prompt,
+Left Control+Left now sends the terminal word-movement sequence. Toggle
+the terminal again to return to the editor.
+
+### Sublime Text and JetBrains IDEs
+
+These shortcuts use the editors’ bundled macOS keymaps. Press the printed
+Left Control key for Ctrl.
+
+| Editor | Linux shortcut | Action | Sent to macOS |
+|---|---|---|---|
+| Sublime Text | `Ctrl+G` | Go to Line | `Control+G` |
+| Sublime Text | `Ctrl+H` | Replace | `Command+Option+F` |
+| Sublime Text | `Ctrl+Shift+K` | Delete Line | `Control+Shift+K` |
+| Sublime Text | `Ctrl+Shift+D` | Duplicate Line | `Command+Shift+D` |
+| Sublime Text | `Ctrl+Shift+/` | Toggle Block Comment | `Command+Option+/` |
+| IntelliJ IDEA | `Ctrl+G` | Go to Line | `Command+L` |
+| IntelliJ IDEA | `Ctrl+N` | Go to Class | `Command+O` |
+| IntelliJ IDEA | `Ctrl+Shift+N` | Go to File | `Command+Shift+O` |
+
+Karabiner applies these rules throughout the matching app, including
+dialogs and embedded terminals. In IDEA, Ctrl+N now opens class search
+instead of sending Command+N. The same three shortcuts target
+PyCharm, WebStorm, PhpStorm and GoLand with the macOS keymap.
+IDEA is the only one tested in a live window. Custom keymaps may differ. Ctrl+Y
+keeps sending Command+Y because mapping it to Command+Backspace for
+Delete Line could delete a selected file in the project tree.
+
 ### Finder
 
 | Action | Linux | Printed Mac keys |
 |---|---|---|
 | Back / forward | `Alt+Left/Right` | Either Command + Left/Right |
 | Parent folder | `Alt+Up` | Either Command + Up |
+| Home folder | `Alt+Home` | Either Command + Home or Command + Globe + Left |
+| Go to Folder (enter a path) | `Ctrl+L` | Left Control + L |
+| Get Info | `Alt+Enter` | Either Command + Return or keypad Enter |
+| New folder | `Ctrl+Shift+N` | Left Control + Shift + N |
 | Show or hide hidden files | `Ctrl+H` | Left Control + H |
-| Rename | `F2` | Globe + F2 |
+| Rename | `F2` | Globe + F2, or F2 in standard mode |
+| Open selected item | Enter | Return or keypad Enter |
+| Move to Trash | Delete | Forward Delete or Globe + Backspace |
+| Request permanent deletion | Shift+Delete | Shift + Forward Delete or Shift + Globe + Backspace |
+| Move a copied item here | Ctrl+C then Ctrl+Shift+V | Left Control + C then Left Control + Shift + V |
+| Copy, paste a copy, select all, Quick Look | Ctrl+C, Ctrl+V, Ctrl+A, Space | Left Control + C/V/A or Space |
 
-These shortcuts apply throughout Finder, including its text fields. Return
-still confirms a rename. Other apps keep their own Alt+arrow behavior.
+The open, delete and move shortcuts require a Finder file view. Karabiner
+must report [the focused role](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/conditions/variable/)
+as `AXList` or `AXOutline`. Without it the keys keep their native behavior.
+Return still confirms a rename or a path. Shift+Delete requests Finder’s
+Delete Immediately dialog. **Confirming bypasses the Trash.** Never use
+real files to test it. Move uses Finder’s explicit Move Item Here command.
+There is no pending Ctrl+X flag that could affect a later paste.
+Ctrl+Shift+T has no dedicated Finder reopen action here.
+
+### Browser navigation and tabs
+
+| Action | Linux | Printed Mac keys |
+|---|---|---|
+| Previous tab | `Ctrl+PageUp` | Left Control + Page Up or Left Control + Globe + Up |
+| Next tab | `Ctrl+PageDown` | Left Control + Page Down or Left Control + Globe + Down |
+| Reopen a closed tab | `Ctrl+Shift+T` | Left Control + Shift + T |
+| Back / forward | Alt+Left/Right | Either Command + Left/Right |
+| Home page | Alt+Home | Either Command + Home or Globe + Left with Command |
+| Address bar | F6 or Ctrl+L | Globe + F6 in media mode, F6 in standard mode or Left Control + L |
+| History / downloads / source | Ctrl+H/J/U | Left Control + H/J/U |
+| Select tab, zoom in/out/reset | Ctrl+1–9, Ctrl+=/−/0 | Left Control + digit, equals or minus |
+| Move tab in Chromium or Firefox | Ctrl+Shift+PageUp/PageDown | Left Control + Shift + page key or Globe + Up/Down |
+| Reload from origin | Ctrl+Shift+R | Left Control + Shift + R |
+| Browsing data dialog in Chromium or Firefox | Ctrl+Shift+Delete | Left Control + Shift + Forward Delete or Globe + Backspace with both modifiers |
+
+The browsing data rule sends only the opening shortcut. Dismiss with Escape.
+Bookmark bar visibility uses the browser's own Command+Shift+B action
+where supported. Safari source viewing can require developer features,
+and digit shortcuts depend on tab settings. See the [Chrome](https://support.google.com/chrome/answer/157179?hl=en),
+[Firefox](https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly)
+and [Safari](https://support.apple.com/guide/safari/keyboard-and-other-shortcuts-cpsh003/mac) shortcut lists.
+
+The page shortcuts send Control+Page Up/Down in Firefox and Nightly so
+Ctrl+Tab can keep its own ordering. Chrome, Brave and Safari receive
+Command+Shift+[ or Command+Shift+]. The modifier rotation already produces
+Command+Shift+T in browsers and Command+Shift+N in Finder. In standalone
+terminal apps, Left Control+Shift+T continues to open a new tab.
+
+### Browser developer tools
+
+| Action | Chrome and Brave | Firefox and Nightly |
+|---|---|---|
+| Toggle developer tools | `Ctrl+Shift+I` or `F12` | `Ctrl+Shift+I` or `F12` |
+| Inspect an element | `Ctrl+Shift+C` | `Ctrl+Shift+C` |
+| Open the page console | `Ctrl+Shift+J` | `Ctrl+Shift+K` |
+
+Use the printed Left Control key for Ctrl. On an Apple keyboard, press
+Globe+F12 in media mode or F12 in standard mode.
+These rules leave Safari unchanged. See the [Chrome shortcuts](https://developer.chrome.com/docs/devtools/shortcuts)
+and [Firefox shortcuts](https://source.firefox.dev/docs/devtools-user/keyboard_shortcuts/index.html)
+for the native key combinations.
 
 ### Windows and desktop
 
@@ -288,16 +469,28 @@ rebind by hand.
 | App switcher | `Alt+Tab` | `Cmd+Tab` | `[3]+Tab` or `[4]+Tab` |
 | Cycle windows of current app | `Alt+Backtick` | `Cmd+Backtick` | `[3]+Backtick` or `[4]+Backtick` |
 | Close current tab/window | `Alt+F4` | `Cmd+W` | `[3]+F4` or `[4]+F4` |
+| Show desktop | `Super+D` | `F11` | `[2]+D` or `[5]+D` |
+| Spotlight search | `Super+Space` | `Cmd+Space` | `[2]+Space` or `[5]+Space` |
+| Activity Monitor | `Ctrl+Shift+Esc` | Open Activity Monitor | `[1]+Shift+Esc` |
 | Open home folder in Finder | `Super+E` | `Cmd+Shift+H` in Finder | `[2]+E` or `[5]+E` |
 | Tile left / right | `Super+Left/Right` | Rebind Halves below | `[2]` or `[5]` + Left/Right |
 | Fill desktop | `Super+Up` | `Fn+Control+F` | `[2]` or `[5]` + Up |
 | Restore previous size | `Super+Down` | `Fn+Control+R` | `[2]` or `[5]` + Down |
 | Lock screen | `Super+L` | `Ctrl+Cmd+Q` | `[2]+L` or `[5]+L` |
 | Open configured terminal | `Ctrl+Alt+T` | *(no default)* | `[1]+[3]+T` or `[1]+[4]+T` |
-| Screenshot | `PrtSc` | `Cmd+Shift+3` | `[1]+Shift+3` |
+| Minimize | Super+M | Cmd+M | Either Option + M |
+| Fill / toggle full screen | Alt+F10 / Alt+F11 | Fn+Control+F / Control+Cmd+F | Either Command + F10/F11, add Globe in media mode |
+| Force Quit dialog | Ctrl+Alt+Delete | Cmd+Option+Esc | Left Control + either Command + Forward Delete (Globe + Backspace on compact keyboards) |
+| Full screen / region capture | PrtSc / Shift+PrtSc | Cmd+Shift+3 / 4 | Print Screen or Shift+Print Screen, or `[1]+Shift+3/4` |
+| Copy capture to clipboard | Ctrl+PrtSc / Ctrl+Shift+PrtSc | Control+Cmd+Shift+3 / 4 | Left Control + Print Screen, add Shift for region |
 | Switch workspace | `Ctrl+Alt+←/→` | `Ctrl+←/→` | `[1]+[3]+←/→` or `[1]+[4]+←/→` |
 | Overview | `Super` | `Ctrl+↑` | `[1]+[3]+↑` or `[1]+[4]+↑` |
 | All windows of current app | *(varies)* | `Ctrl+↓` | `[1]+[3]+↓` or `[1]+[4]+↓` |
+
+Either printed Option key acts as Super. In a supported terminal use
+Left Control+D for EOF. Option+D now shows the desktop. Spotlight remains
+available through Left Control+Space outside VS Code and VSCodium. If you use `Linux (except UTM)`,
+these new system shortcuts pass through while UTM is frontmost.
 
 On an Apple keyboard, either printed Option key plus E opens your home
 folder in Finder. Finder may reuse a window. This takes over the Control+E
@@ -307,15 +500,26 @@ keys instead.
 
 ### Function keys
 
-Every F-key rule requires `Fn`, so brightness, Mission Control and dictation
-still work on a plain press.
+The profiles follow **System Settings → Keyboard → Keyboard Shortcuts →
+Function Keys → Use F1, F2, etc. keys as standard function keys**. With
+that setting off, use the Globe (Fn) combinations below. With it on,
+omit Globe for these shortcuts and hold Globe for media controls. Run
+`./verify-macos-setup.sh` to see which mode Karabiner reports.
 
-| Action | Linux | macOS | Here |
+[Automatic mode detection](https://karabiner-elements.pqrs.org/docs/help/how-to/function-keys/)
+requires Karabiner-Elements 15.2.3 or later. If the setting is unavailable,
+the rules assume media mode. Super+D sends Fn+F11 in media mode and F11
+in standard mode. For Alt+F4, either printed Command key plus F4 still
+closes the window. Command+Globe+F4 also works in media mode.
+
+| Action | Linux | macOS | Media mode |
 |---|---|---|---|
 | Help | `F1` | `Cmd+Shift+/` | `Fn+F1` |
 | Rename selected item in Finder | `F2` | `Return` | `Fn+F2` (Globe+F2) |
 | Find next | `F3` | `Cmd+G` | `Fn+F3` |
+| Address bar in browsers | F6 | Cmd+L | Fn+F6 |
 | Reload page | `F5` | `Cmd+R` | `Fn+F5` |
+| Toggle developer tools in Chrome, Brave and Firefox | `F12` | `Cmd+Option+I` | `Fn+F12` |
 
 ## Installation and configuration
 
@@ -446,12 +650,17 @@ The installer cannot set these. The verifier checks them.
 |---|---|
 | Keyboard Shortcuts > Modifier Keys | Restore Defaults on *every* keyboard in the dropdown |
 | Keyboard Shortcuts > Mission Control | rebind *Mission Control*, *Application windows*, *Move left/right a space* to `[1]+[3]`+arrow |
+| Keyboard Shortcuts > Mission Control > Show Desktop | Keep F11 enabled. |
+| Keyboard Shortcuts > Spotlight > Show Spotlight search | Keep Command+Space enabled. |
 | Keyboard Shortcuts > Windows > Halves | Set Left and Right to Control+Option+Command+Left/Right. Disable Top and Bottom. |
 | Keyboard Shortcuts > Windows | Keep Fill and Return to Previous Size at their defaults. |
 | Keyboard Shortcuts > Input Sources | untick both rows |
 
 Window tiling requires macOS 15 or newer. To record each new shortcut,
-hold the three modifiers left of Space and press the corresponding arrow.
+hold Control, Option and Command and press the corresponding arrow.
+Run `./verify-macos-setup.sh` and check that both Halves rows pass.
+With a Finder window active, press either printed Option key with Left,
+then Right. The window should move to the corresponding half each time.
 If you previously disabled the entire Halves group, enable just Left and
 Right and replace both shortcuts. For hosts without tiling, leave Halves off.
 Fill stays on the current desktop. Restore returns to the previous size
@@ -495,6 +704,39 @@ Left Control+Shift+V. This replaces the clipboard, including a shared VM
 clipboard. The checker compares the pasted word with the generated token
 and records only the outcome. Escape cancels the check.
 
+### SSH, tmux, Vim and GNU nano checks
+
+Run any of these from the repository. Replace `user@host` with an SSH
+destination that already accepts non-interactive logins.
+
+```sh
+./scripts/check-terminal-sessions
+./scripts/check-terminal-sessions --tmux
+./scripts/check-terminal-sessions --nano
+./scripts/check-terminal-sessions --ssh user@host
+./scripts/check-terminal-sessions --ssh user@host --tmux
+```
+
+The checker needs Python 3 on the client and Bash, zsh and Vim on the
+target. With `--tmux`, it starts a private server on the target using a
+temporary socket and an empty configuration. Supply `--tmux /path/to/tmux`
+if the executable is outside the target’s PATH. Add `--nano` on targets
+with GNU nano to exercise selection, cut, paste and navigation. Pico
+shipped as `nano` on some Macs has different behavior.
+
+The checker sends the expected terminal bytes through a pseudo-terminal.
+It sources the repository’s shell snippets in temporary sessions, then
+compares the resulting history searches, word edits and line navigation
+against expected text. It also checks the saved file after Ctrl+Left,
+Ctrl+Right, Ctrl+Backspace and Delete in Vim Insert mode. No dotfiles
+are installed. Use the guided check above to test physical keys.
+
+Vim handles keys independently of the shell. For example, Ctrl+Right
+moves to the start of the next word in the Vim test and to the end of
+the current word in the shell test. The shell mappings for Home, End
+and Ctrl+Delete send Ctrl+A, Ctrl+E and Escape followed by d. In Vim,
+use Normal mode `0`, `$` and `dw` for line start, line end and word deletion.
+
 ### Repository checks
 
 Run the dependency-free repository checks after changing code or mappings:
@@ -504,8 +746,10 @@ Run the dependency-free repository checks after changing code or mappings:
 ```
 
 This runs Python syntax checks, all unit tests, generated-configuration
-freshness, shell syntax checks, and ShellCheck when it is installed. On
-macOS with Swift, it also exercises native editing in an offscreen AppKit
+freshness, shell syntax checks, and ShellCheck when it is installed. Local
+Vim and tmux checks run when available. SSH checks are opt-in. On
+macOS, a Carbon check reads the built-in U.S., ABC and U.S. International PC
+layout tables without changing your input source. With Swift, it also exercises native editing in an offscreen AppKit
 text view and a local WebKit text area. These tests use an isolated home
 directory and leave your installed bindings alone. The same
 command runs automatically in GitHub Actions on pushes and pull requests.
@@ -526,16 +770,54 @@ Karabiner service or keyboard permissions are required. The regular `./test`
 command stays independent of these downloads.
 
 The harness starts with physical Apple keys and a simulated foreground app
-and input source. It runs simple and complex rules in separate stages, then
+and input source. Function-key cases also simulate the macOS preference.
+It runs simple and complex rules in separate stages, then
 compares the output queue with independent expectations for each profile.
-It checks modifier state on key presses, ordered sequences and final key
-release. Shell actions are compared as strings and never executed. No key
-events are sent to the desktop.
+It checks modifier state on key presses, ordered sequences, changes of
+focus while Ctrl is held, final release and a separate set of local options.
+The upstream fixture reports unhandled F10 as the Mute media usage.
+Shell actions are compared as strings and never executed. No key events
+are sent to the desktop.
 
 Use `tests/karabiner_engine.py` to add cases. The engine check stops at the
 virtual device queue. OS shortcut interception, host forwarding, real
 function-key hardware, terminal bytes and application commands still need
 the separate checks described in [ROADMAP.md](ROADMAP.md).
+
+### Optional Desktop Check on macOS
+
+Use a disposable, unlocked Mac session. The helper needs Accessibility
+permission. The GUI checks temporarily bring the test apps to the front.
+These checks send the **macOS output** of a mapping to a specific process.
+Use the engine and physical checks to test the input side.
+
+```sh
+./scripts/check-desktop build
+# Allow Linux Keyboard Check in Privacy & Security → Accessibility.
+./scripts/check-desktop finder
+./scripts/check-desktop chrome
+./scripts/check-desktop code
+./scripts/check-desktop codium
+# In a fresh standalone terminal with a U.S. keyboard layout
+./scripts/check-terminal --desktop
+```
+
+The build installs `~/Applications/Linux Keyboard Check.app`. Build once
+and reuse it. Set `DESKTOP_CHECK_IDENTITY` to an existing code-signing
+identity before building for a consistent signature across builds.
+Ad hoc rebuilds may require reauthorization. The runner never changes
+system permissions. Chrome uses a fresh profile and local HTML files.
+The editor checks use temporary profiles, a scratch text file, a fixed
+Python receiver and the bindings copied at build time. Extensions and
+Workspace Trust are disabled only in these disposable profiles to run
+the fixture unattended. Keep other files out of the test windows. The
+helper closes its own processes when a test ends. Rebuild after editing
+the reference bindings. VS Code or VSCodium must be installed
+in Applications or your user Applications folder.
+The terminal test expects a standalone terminal that accepts dynamic
+window titles. Keep it focused, outside SSH and tmux. A unique title
+acknowledges each of the 36 checks. If the title does not update, use
+the guided check. Remove the app and its Accessibility entry when finished.
 
 ### Installed configuration
 
@@ -554,16 +836,26 @@ setup not stored in a file you control.
 ## Limitations
 
 * No dedicated `Home`, `End`, `Insert` or `PrtSc` keys on compact Apple
-  keyboards, so those rows use the corresponding `Fn` combinations. In
-  terminal apps, `Fn+←/→` maps to
+  keyboards. Use Fn+arrows for navigation and the number shortcuts for
+  screenshots. In terminal apps, `Fn+←/→` maps to
   `Ctrl+A/E` so it works at Bash and Zsh prompts without dotfile changes. That
   mapping is not a universal Home/End replacement inside Vim, less or tmux.
 * Alt+Tab uses the macOS app switcher. Alt+backtick switches windows
   within the current app. A single switcher listing every window across
   apps requires a separate utility such as [AltTab](https://github.com/lwouis/alt-tab-macos).
   Configure it for the Command+Tab output of this profile if you use it.
-* Moving a window to another workspace has no macOS shortcut at all. It needs a
-  tool such as yabai.
+* For moving a window between Spaces, use [Mission Control](https://support.apple.com/guide/mac-help/work-in-multiple-spaces-mh14112/mac).
+  Ctrl+Alt+Shift+arrows have no built-in move-window rule.
+* On supported macOS versions, use Super+Space followed by Left Control+4
+  for [Spotlight clipboard history](https://support.apple.com/guide/mac-help/mchl40d5b86b/mac).
+  Enabling history is your choice. Super+V is unassigned because a delayed
+  Command+4 could switch tabs in another app if Spotlight did not open.
+* Mouse buttons, middle-click selection paste, Linux primary selection
+  and Alt+drag window movement stay native. Emulating primary selection
+  would require tracking selections independently of the clipboard.
+* External PC keyboards can expose different modifier positions. Check
+  EventViewer before relying on the Apple key labels. Caps Lock is allowed
+  in generated rules. Test terminal character case on your actual layout.
 * macOS shortcut settings are not version-controlled, and one "Restore Defaults"
   click wipes them.
 
@@ -580,7 +872,10 @@ setup not stored in a file you control.
 | `config/bashrc-snippet.bash` | interactive Bash bindings |
 | `config/inputrc-snippet` | optional Readline bindings |
 | `scripts/manage-shell-bindings` | install, verify and remove shell blocks |
-| `scripts/check-terminal` | guided terminal byte checks |
+| `scripts/check-terminal` | guided and automatic terminal byte checks |
+| `scripts/check-desktop` | build or run optional macOS GUI checks |
+| `tests/desktop.swift` and `tests/editor_probe.py` | foreground fixtures and isolated terminal receiver |
+| `scripts/check-terminal-sessions` | automatic shell and Vim checks locally, over SSH and inside tmux |
 | `scripts/check-karabiner-engine` | build and run the upstream macOS engine tests |
 | `tests/karabiner_engine.py` | physical shortcut fixtures and output comparisons |
 | `scripts/generate-karabiner` | dependency-free Python source of truth |
@@ -592,8 +887,7 @@ setup not stored in a file you control.
 | `verify-macos-setup.sh` | read-only macOS checks |
 
 `config/karabiner.json` is generated. Edit the tables in
-`scripts/generate-karabiner` and re-run the root command rather than
-hand-editing 1600 lines of nested JSON:
+`scripts/generate-karabiner` and re-run the root command after changes.
 
 ```sh
 ./generate-karabiner          # rewrite karabiner.json

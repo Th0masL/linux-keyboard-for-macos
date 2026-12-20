@@ -12,7 +12,9 @@ let cases: [(String, UInt16, Bool, String)] = [
     ("Home", 123, false, "4,4"), ("End", 124, false, "14,14"),
     ("Shift+Home", 123, true, "4,9"), ("Shift+End", 124, true, "9,14"),
     ("Ctrl+Home", 126, false, "0,0"), ("Ctrl+End", 125, false, "18,18"),
-    ("Ctrl+Shift+Home", 126, true, "0,9"), ("Ctrl+Shift+End", 125, true, "9,18")
+    ("Ctrl+Shift+Home", 126, true, "0,9"), ("Ctrl+Shift+End", 125, true, "9,18"),
+    ("Paragraph up", 126, false, "4,4"), ("Paragraph down", 125, false, "14,14"),
+    ("Paragraph select up", 126, true, "4,9"), ("Paragraph select down", 125, true, "9,14")
 ]
 
 func evaluate(_ script: String) -> String {
@@ -32,6 +34,10 @@ for (name, code, shift, expected) in cases {
     _ = evaluate("editor.focus(); editor.setSelectionRange(9,9)")
     let key = [123:"\u{f702}", 124:"\u{f703}", 125:"\u{f701}", 126:"\u{f700}"][Int(code)]!
     var flags: NSEvent.ModifierFlags = [.command, .function, .numericPad]
+    if name.hasPrefix("Paragraph") {
+        flags.remove(.command)
+        flags.insert(.option)
+    }
     if shift { flags.insert(.shift) }
     let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
                                  timestamp: 0, windowNumber: window.windowNumber, context: nil,

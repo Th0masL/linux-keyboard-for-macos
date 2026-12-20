@@ -14,9 +14,9 @@ var failures = 0
 
 func check(_ name: String, _ key: String, _ code: UInt16,
            _ flags: NSEvent.ModifierFlags, _ start: Int, _ length: Int = 0,
-           text: String = original) {
+           text: String = original, cursor: Int = 9) {
     view.string = original
-    view.setSelectedRange(NSRange(location: 9, length: 0))
+    view.setSelectedRange(NSRange(location: cursor, length: 0))
     let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
         modifierFlags: flags.union(.function), timestamp: 0,
         windowNumber: window.windowNumber, context: nil,
@@ -46,4 +46,29 @@ check("Ctrl+Shift+Left", left, 123, [.option, .shift], 4, 5)
 check("Ctrl+Shift+Right", right, 124, [.option, .shift], 9, 5)
 check("Ctrl+Delete", forwardDelete, 117, .command, 9, text: "top\nalpha\nend")
 check("Option+Forward Delete", forwardDelete, 117, .option, 9, text: "top\nalpha\nend")
+let up = "\u{f700}", down = "\u{f701}"
+check("Ctrl+Up", up, 126, .option, 4)
+check("Ctrl+Down", down, 125, .option, 14)
+check("Ctrl+Shift+Up", up, 126, [.option, .shift], 4, 5)
+check("Ctrl+Shift+Down", down, 125, [.option, .shift], 9, 5)
+// Make wrapping deterministic by measuring the actual line fragment.
+view.font = NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)
+let container = view.textContainer!
+container.widthTracksTextView = false
+container.containerSize = NSSize(width: 68, height: 600)
+let layout = view.layoutManager!
+view.string = original
+layout.ensureLayout(for: container)
+var range = NSRange()
+_ = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: 12), effectiveRange: &range)
+let line = layout.characterRange(forGlyphRange: range, actualGlyphRange: nil)
+if line.location <= 4 || line.location > 12 {
+    print("FAIL fixture did not wrap")
+    failures += 1
+} else {
+    check("Wrapped Home", home, 115, [], line.location, cursor: 12)
+    check("Wrapped Shift+Home", home, 115, .shift, line.location, 12 - line.location, cursor: 12)
+    check("Wrapped Ctrl+Up", up, 126, .option, 4, cursor: 12)
+    check("Wrapped Ctrl+Shift+Home", home, 115, [.command, .shift], 0, 12, cursor: 12)
+}
 exit(failures == 0 ? 0 : 1)

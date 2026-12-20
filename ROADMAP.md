@@ -10,31 +10,89 @@ and still need a physical test.
   focus clauses in the generated configuration.
 - **Engine** tests replay physical key events through Karabiner 17.0.0
   with simulated application and input-source changes. The macOS VM passed
-  725 cases per profile, including terminal sequences, Finder, navigation,
+  1,679 cases per profile, including terminal sequences, Finder, navigation,
   window shortcuts and UTM passthrough. These checks end at the output queue.
 - **Behavior** tests send events to a real text component or bytes to a
   shell and check the resulting selection, text or command line.
+  On the VM, Desktop Check sends the expected macOS shortcuts to Finder,
+  Chrome, Firefox, VS Code, VSCodium, Sublime Text, IntelliJ IDEA and the window server. It bypasses Karabiner and requires
+  Accessibility permission. The optional repository helper covers a smaller
+  subset and is type-checked on macOS. CI never posts desktop events.
 - **Physical** checks start at the keyboard. For VM tests the host uses
   `Linux (except UTM)` and the guest uses `Linux`. These checks include
   host interception, UTM forwarding and guest remapping.
+
+## Latest validation boundary
+
+The VM passed **1,679 default cases and 24 custom cases per profile** in
+the Karabiner engine. The portable table test covers 1,676 single chords
+per profile. The engine adds three multi-tap and focus-change cases and
+tests local choices such as Super taps, app pins, display actions and VM
+exclusions. Rectangle actions are verified as commands only.
+
+### Terminal compatibility
+
+Each automatic byte check sends the mapped macOS output directly to an
+isolated foreground test session. This tests the app independently of
+Karabiner. It does not show that the host forwarded the physical key.
+
+| Application | Output checks on macOS 26.6.2 | Notes |
+|---|---|---|
+| Apple Terminal | 36/36 | Earlier physical checks also passed across several runs. |
+| iTerm2 3.7.10 | 36/36 | Used a temporary profile with a dynamic title. |
+| Alacritty 0.17.0 | 36/36 | The installed app identified itself as `org.alacritty`. |
+| Ghostty 1.4.0 | 36/36 | Ctrl+I and Ctrl+M required Tab and Return. |
+| WezTerm 20240203 | 36/36 | Used WebGPU on the VM. Control+6 produced 1e without selecting a tab. |
+| Kitty 0.51.1 | Engine only | The VM could not create the required OpenGL window. |
+| Hyper | Engine only | No live session tested. |
+| VS Code and VSCodium | 36/36 each plus Ctrl+Space | Native Control+J preserves 0a. The normal sendSequence path converts LF to CR. |
+
+### Other evidence
+
+| Area | Observed | Still to check |
+|---|---|---|
+| Finder file actions | VM Finder reported AXList in icon, column and gallery views and AXOutline in list view. Open worked on a selected scratch folder. Delete Immediately showed the item and Cancel button. Escape preserved the folder. The engine tested positive and missing role conditions. | Actual Finder role delivery from the running Karabiner service, Trash, move, rename and path entry with the new rules. |
+| Browser navigation | An isolated Chrome profile passed back, forward, zoom, reset, address focus, tab selection, tab movement, source, downloads and history. | Firefox's new profile stopped at its terms screen. No acceptance or data clearing was automated. Check Safari, Brave and Firefox on configured profiles. |
+| Native editing | 22 AppKit checks and 12 WebKit checks passed, including paragraph selection and AppKit wrapping. A global Command+Up/Down override broke WebKit document boundaries and was removed. | TextEdit paste formatting and paragraph behavior in Chrome and Firefox. |
+| Terminal automation | GNU nano 7.2 passed four edits on Linux directly and through tmux. The automatic receiver accepted 36 simulated inputs and rejected a mismatch in a pseudo-terminal. | Terminal menu commands, alternate layouts and the untested emulators above. |
+| Desktop | Mappings for minimize, Fill, full screen, screenshots and Force Quit are covered by portable checks. | Inspect output safely before using system actions. No screenshots were taken. Test Rectangle with two displays. |
+| Installation | A temporary home passed preview, two installs, custom settings, selection checks and uninstall. Failed live writes, ownership conflicts and local overrides have regression tests. | Live upgrades with Karabiner running, persistent permissions and real VM client bundle IDs. |
+
+### Decisions and remaining gaps
+
+- Finder uses copy then explicit **move here**. A sticky cut flag could act
+  on a different clipboard. No reopen-tab command was verified in Finder.
+- The physical keyboard and UTM layer still need real input. Offline
+  HID reports cannot establish how a host handles Globe, how a PC keyboard
+  reports its modifiers or whether Caps Lock changes synthesized text.
+- The editor mappings use a focus condition for Ctrl+Space, Ctrl+Y,
+  Ctrl+H and terminal controls. Recheck with user customizations and extensions.
+  Test command-click with user cursor settings and language services.
+- Separate-window Alt+Tab, moving windows across Spaces, Alt+drag and
+  primary-selection paste need window or selection management outside
+  the key table. Global mouse buttons remain untouched. Clipboard history
+  uses the native two-step shortcut to avoid timing-dependent keystrokes.
+- Keep the system permission screens, manual Mission Control assignments
+  and tiling adjustments visible to the user. The verifier reads settings
+  and reports conflicts. It does not silently change them.
 
 ## P0 — Daily editing and terminal use
 
 | Area | Evidence | Remaining work |
 |---|---|---|
 | Modifiers, editing, word movement, selection and tabs | Physical shortcut check passed 19 of 20 prompts. The host intercepted Globe+F3. | Verify F3 outside UTM under P3. |
-| Native Home/End and word operations | 14 AppKit behavior checks with the installed dictionary, including all nine custom bindings | Spot-check wrapped lines and multiline selection in TextEdit. |
-| Browser Home/End | Eight WebKit textarea behavior checks. Both profiles map compact and dedicated keys for configured browsers and Sublime. | Check Chrome and Firefox input fields, page scrolling and shortcuts outside text fields. |
-| Terminal bytes | Apple Terminal passed 36 physical checks across multiple runs with temporary macOS shortcut changes. iTerm2 3.7.10 and the VS Code 1.151.1 integrated terminal returned identical bytes and passed eight physical checks (interrupt, forward word deletion, Home/End and four arrows). | Repeat the unified arrow checks in Apple Terminal. The other 28 byte checks remain untested in iTerm2 and VS Code. |
+| Native Home/End and word operations | 22 AppKit checks with the installed dictionary, including wrapped lines | Spot-check wrapped lines and multiline selection in TextEdit. |
+| Browser Home/End | Twelve WebKit textarea behavior checks. Both profiles map compact and dedicated keys for configured browsers and Sublime. | Check Chrome and Firefox input fields, page scrolling and shortcuts outside text fields. |
+| Terminal bytes | Apple Terminal passed 36 physical checks across multiple runs with temporary macOS shortcut changes. iTerm2 3.7.10 and the VS Code 1.151.1 integrated terminal returned identical bytes and passed eight physical checks (interrupt, forward word deletion, Home/End and four arrows). | Repeat the unified arrow checks in Apple Terminal. The other 28 inputs still need a physical run in iTerm2 and VS Code. |
 | Terminal copy and paste | Physical Ctrl+Shift+C and Ctrl+Shift+V passed in Apple Terminal, iTerm2 and the VS Code integrated terminal on the VM. Automated tests also reject an unexpected paste. | Repeat in VSCodium under P2. |
-| Bash, Readline and zsh | Interactive pseudo-terminal tests for history prefix search, word boundaries, deletion and line navigation on Linux and macOS | Check the same behavior through SSH and tmux under P2. |
-| VS Code and VSCodium | VS Code 1.151.1 passed eight automated editor command checks for line and document boundaries with and without selection. Both editors have binding and focus-clause tests. | Verify physical editor shortcuts and transitions between editor and terminal focus. VSCodium runtime checks remain pending. |
+| Bash, Readline and zsh | Interactive pseudo-terminal tests for history prefix search, word boundaries, deletion and line navigation on Linux and macOS | Repeat with custom shell frameworks. |
+| VS Code and VSCodium | VS Code 1.151.1 passed eight automated editor command checks for line and document boundaries with and without selection. Both editors have binding and focus-clause tests. | Verify physical editor shortcuts and repeat the focus checks with a real keyboard. |
 
 ### How to repeat the checks
 
 1. Run `./test`. macOS runs the AppKit and WebKit checks with Swift in a
    temporary home. They use local views and do not send global keystrokes.
-   Linux skips those two tests. Run `./scripts/check-karabiner-engine`
+   Linux skips the three macOS-only integration tests. Run `./scripts/check-karabiner-engine`
    on macOS to validate the remapping stages with the upstream engine.
 2. On the Mac, run `./verify-macos-setup.sh` and review any shortcut
    conflicts. Verify the input source and active profile before testing.
@@ -60,23 +118,49 @@ result for any mismatch. Keep personal clipboard text out of reports.
 
 ## P1 — Everyday desktop navigation
 
-1. Validate Finder back, forward, parent folder, hidden files and rename.
-2. Test switching apps, cycling windows, closing tabs and reversing direction.
-3. Verify window tiling, fill, restore and workspace shortcuts together with
-   terminal navigation. The host and guest can each intercept shortcuts.
-4. Check Spotlight access without taking away an editing shortcut.
+| Area | Automated evidence | Physical checks still needed |
+|---|---|---|
+| Finder | Engine checks cover back/forward, parent, home, Go to Folder, Get Info, new folder, hidden files and rename. Finder passed parent, back, forward, Home, Get Info on a selected folder, new folder creation and opening and dismissing the Go to Folder sheet on the VM. The hidden-file toggle changed the visibility of a temporary dot folder and restored it. Return opened the selected folder’s name for editing and confirmed the rename, verified on disk. | Confirm each action with a selected item and while editing its name. |
+| Browser tabs | Page keys, compact equivalents and reopen-tab output tested for Firefox, Chrome, Brave and Safari. Chrome passed repeated runs in an isolated VM profile (tabs 1 → 2 → 3 → 2, close tab 2, reopen tab 2). | Repeat with physical keys in each browser. |
+| Desktop | Engine checks cover Show Desktop, Spotlight, Activity Monitor and UTM passthrough. The VM showed and restored the desktop, opened and closed Spotlight, and launched Activity Monitor using the configured command. | Toggle the desktop, search and launch Activity Monitor on a Mac. |
+| Windows | Engine checks cover switching apps, cycling windows, closing tabs, tiling, fill and restore. Finder filled the usable screen and restored its previous frame within one point. Finder tiled left and right twice with the documented Halves bindings. The VM’s original bindings were restored after each run. Two runs also switched between Finder and Chrome, cycled Chrome windows in both directions and closed the second window. | Verify workspace navigation and terminal arrows together. |
 
 ## P2 — Developer workflows
 
-1. Exercise editor and terminal focus transitions in VS Code and VSCodium.
-2. Check browser developer tools, Sublime Text and JetBrains shortcuts
-   against each application's Linux keymap.
-3. Test shell bindings over SSH and through tmux, then check Vim navigation.
+1. VS Code 1.151.1 and VSCodium 1.143.17232 passed VM checks with isolated
+   profiles and the project keybindings. The checker verified word movement
+   and undo on disk before and after toggling the integrated terminal.
+   Redo, duplicate line, move up/down and delete line also passed.
+   It checked all 36 shortcuts and Ctrl+Space, then created a second
+   terminal and checked Ctrl+C there.
+   A physical run and VSCodium clipboard tests remain pending.
+2. In Chrome 158 and Firefox 162, the VM checker observed the local page
+   shrink when opening docked developer tools and return to size on close.
+   The inspector shortcut also opened the tools. The checker found the page’s
+   test message in each console. Selecting a specific element, physical F12
+   and live checks in Brave and Nightly remain pending.
+3. Compared the bundled Linux and macOS keymaps in Sublime Text 4215
+   and IntelliJ IDEA 2026.3.2. Sublime safe mode passed Go to Line,
+   Delete Line, Duplicate Line, block comments, undo and Replace on a
+   disposable JavaScript file. IDEA opened Go to Line and selected the
+   Classes and Files search tabs in a temporary project. Other JetBrains
+   IDEs, custom keymaps and physical input remain untested.
+4. `scripts/check-terminal-sessions` passed 28 checks per path on Linux,
+   Linux with tmux 3.4, SSH to macOS and SSH to macOS with tmux 3.8a.
+   Each run checked 12 command lines per shell (Bash and zsh) and four
+   saved Vim Insert-mode edits. These tests use clean configurations.
+   Custom tmux bindings, Vim plugins and physical keys remain untested.
 
 ## P3 — Compatibility refinements
 
-- Test function keys directly on a Mac and with different media-key settings.
-- Check alternate layouts and terminal emulators, particularly combinations
-  that generate punctuation or depend on a specific input source.
+- Both profiles passed engine checks for media and standard function-key
+  settings, including the F11 output of Super+D. The engine includes a fixture translation for unhandled F10 to Mute.
+  Hardware and macOS can still intervene. Check both modes
+  on a physical Mac, particularly F3 outside UTM.
+- macOS layout tables confirmed the arrow sequence characters on U.S., ABC
+  and U.S. International PC. Shift+Backtick is a dead key on the last layout.
+  The engine checks native Forward Delete there and fallback behavior on
+  German, French, Dvorak and Estonian. Verify actual terminal bytes on
+  alternate layouts, including Ctrl+Shift+6 and Fn+Backspace.
 - Track application-specific exceptions with a reproducible test before
   expanding global rules.
