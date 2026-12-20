@@ -15,6 +15,10 @@ if [[ -o interactive ]]; then
   bindkey '^[[1;5B' history-beginning-search-forward
   bindkey '^[[1;5C' linux-keyboard-forward-word
   bindkey '^[[1;5D' linux-keyboard-backward-word
+  bindkey '^[b' linux-keyboard-backward-word
+  bindkey '^[f' linux-keyboard-forward-word
+  bindkey '^U' backward-kill-line
+  bindkey '^K' kill-line
   bindkey '^W' linux-keyboard-backward-kill-word
   bindkey '^[d' linux-keyboard-kill-word
   bindkey '^[[3~' delete-char

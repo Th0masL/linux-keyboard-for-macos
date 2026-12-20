@@ -13,6 +13,11 @@ def probe(folder):
     expected = [data for _, data in runpy.run_path(str(Path(__file__).with_name("check-terminal")))["CASES"]]
     expected.append(b"\x00")  # Ctrl+Space
     number = 1 + len(list(folder.glob("ready-*")))
+    if number == 1:
+        # Ctrl+C after switching back, Ctrl+E after closing the other terminal.
+        expected.extend([b"\x03", b"\x05"])
+    else:
+        expected = expected[:2]  # Ctrl+C on creation, Ctrl+A after Ctrl+PageDown
     original = termios.tcgetattr(0)
     try:
         tty.setraw(0)

@@ -29,13 +29,13 @@ FILES = {
 
 KEYWORDS = re.compile(
     r"\b(?:bindkey|zle|WORDCHARS|bind|readline|INPUTRC|backward-word|"
-    r"forward-word|kill-word|unix-word-rubout|delete-char|history-search|linux-keyboard)\b",
+    r"forward-word|kill-word|kill-line|unix-line-discard|unix-word-rubout|delete-char|history-search|linux-keyboard)\b",
     re.IGNORECASE,
 )
 WORD_STYLE = re.compile(r"\bzstyle\b.*\b(?:word-style|word-chars|skip-whitespace-first)\b")
 KEYS = re.compile(
-    r"(?:\^\[|\\[eE]|\\033|\\x1[bB]|\x1b)(?:\[1;5[ABCD]|\[3~|d)"
-    r"|(?:\^|\\[cC]-)[wWaAeElLrR](?!\w)"
+    r"(?:\^\[|\\[eE]|\\033|\\x1[bB]|\x1b)(?:\[1;5[ABCD]|\[3~|[bdf])"
+    r"|(?:\^|\\[cC]-)[wWaAeElLrRuUkK](?!\w)"
 )
 
 

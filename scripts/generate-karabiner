@@ -29,11 +29,12 @@ TERMINALS = [
 ]
 EDITORS = [r"^com\.microsoft\.VSCode", r"^com\.vscodium$"]
 FIREFOX = [r"^org\.mozilla\.firefox$", r"^org\.mozilla\.nightly$"]
-CHROMIUM = [
+CHROME = [
     r"^com\.google\.Chrome$", r"^com\.google\.Chrome\.beta$",
     r"^com\.google\.Chrome\.dev$", r"^com\.google\.Chrome\.canary$",
-    r"^org\.chromium\.Chromium$", r"^com\.google\.chrome$", r"^com\.brave\.Browser$",
+    r"^org\.chromium\.Chromium$", r"^com\.google\.chrome$",
 ]
+CHROMIUM = [*CHROME, r"^com\.brave\.Browser$"]
 BROWSERS = [*CHROMIUM, *FIREFOX, r"^com\.apple\.Safari$"]
 SUBLIME = [r"^com\.sublimetext\.[0-9]+$"]
 
@@ -228,6 +229,10 @@ def layout(except_utm: bool) -> dict[str, Any]:
          escape_man("delete_or_backspace", "command+fn", "d", IF_TERM),
          escape_man("delete_forward", "command", "d", IF_TERM),
          escape_man("delete_forward", "command+fn", "d", IF_TERM))
+    # Send Meta as Escape + letter even when Option types a Mac symbol.
+    rule("terminal: Alt+B/F moves backward/forward by word",
+         escape_man("b", "option", "b", IF_US_TERM),
+         escape_man("f", "option", "f", IF_US_TERM))
     rule("terminal: Fn+Backspace sends Forward Delete",
          forward_delete_man("delete_or_backspace", "fn",
                             IF_TERM + [{"type": "input_source_if", "input_sources": TILDE_KEYS}]),
@@ -349,20 +354,36 @@ def layout(except_utm: bool) -> dict[str, Any]:
 
     # AppKit and VS Code use their own bindings. Browsers and Sublime
     # need explicit translations for both compact and full keyboards.
+    # Chrome and Firefox use native Home/End on a page. Safari
+    # scrolls with Command+Up/Down. Keep line navigation for unknown focus.
+    focused_page = [{"type": "variable_if", "name": ROLE, "value": "AXWebArea"}]
+    native_page = condition("frontmost_application_if", CHROME + FIREFOX) + focused_page
+    safari_page = IF_SAFARI + focused_page
+    page_apps = [*CHROME, *FIREFOX, r"^com\.apple\.Safari$"]
+    field = condition("frontmost_application_if", page_apps) + [
+        {"type": "variable_unless", "name": ROLE, "value": "AXWebArea"}]
+    other = condition("frontmost_application_if", [app for app in BROWSERS + SUBLIME if app not in page_apps])
     for source, key, vertical, fn in (
         ("left_arrow", "left_arrow", "up_arrow", "fn"),
         ("right_arrow", "right_arrow", "down_arrow", "fn"),
         ("home", "left_arrow", "up_arrow", ""),
         ("end", "right_arrow", "down_arrow", ""),
     ):
-        def navigation(modifiers: str, target: str) -> dict[str, Any]:
+        def navigation(modifiers: str, target: str) -> list[dict[str, Any]]:
             inputs = "+".join(filter(None, (modifiers, fn)))
-            outputs = "left_command+left_shift" if "shift" in modifiers else "left_command"
-            return man(source, inputs, target, outputs, IF_DOCUMENT_APPS)
+            if "shift" in modifiers:
+                return [man(source, inputs, target, "left_command+left_shift", IF_DOCUMENT_APPS)]
+            actions = [man(source, inputs, target, "left_command", scope) for scope in (other, field)]
+            actions.append(man(source, inputs, vertical, "left_command", safari_page))
+            # Dedicated unmodified Home/End already have the desired output.
+            if inputs:
+                edge = "home" if key == "left_arrow" else "end"
+                actions.append(man(source, inputs, edge, "", native_page))
+            return actions
 
         rule(f"editing: {'Fn+' if fn else ''}{source} line and document navigation",
-             navigation("", key), navigation("shift", key),
-             navigation("command", vertical), navigation("command+shift", vertical))
+             *navigation("", key), *navigation("shift", key),
+             *navigation("command", vertical), *navigation("command+shift", vertical))
     rule("terminal: dedicated Home/End moves to the start/end of the command line",
          man("home", "", "a", "left_control", IF_TERM),
          man("end", "", "e", "left_control", IF_TERM),
@@ -371,10 +392,16 @@ def layout(except_utm: bool) -> dict[str, Any]:
 
     # Keep Command+Up/Down available as the *output* of document
     # navigation. A global AppKit override also affects WebKit.
+    notes_body = condition("frontmost_application_if", [r"^com\.apple\.Notes$"]) + [
+        {"type": "variable_if", "name": ROLE, "value": "AXTextArea"}]
     for key in ("up_arrow", "down_arrow"):
         rule(f"editing: Ctrl+{key} moves by paragraph, Shift selects",
              man(key, "command", key, "left_option", IF_PARAGRAPH),
-             man(key, "command+shift", key, "left_option+left_shift", IF_PARAGRAPH))
+             man(key, "command+shift", key, "left_option+left_shift", IF_PARAGRAPH),
+             man(key, "command", key, "left_option", notes_body),
+             man(key, "command+shift", key, "left_option+left_shift", notes_body))
+    rule("Safari: Ctrl+Shift+V pastes and matches style",
+         man("v", "command+shift", "v", "left_command+left_option+left_shift", IF_SAFARI))
     rule("TextEdit: redo, match style, copy and paste",
          man("y", "command", "z", "left_command+left_shift", IF_TEXTEDIT),
          man("v", "command+shift", "v", "left_command+left_option+left_shift", IF_TEXTEDIT),

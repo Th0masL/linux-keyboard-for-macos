@@ -41,9 +41,9 @@ PLIST
     fi
     echo "Built $app"
     exit 0 ;;
-  finder|chrome|code|codium|code-nano|codium-nano) ;;
+  finder|finder-editing|textedit|chrome|chrome-beta|chrome-editing|chrome-beta-editing|safari-editing|firefox-editing|code|codium|code-nano|codium-nano|code-daily|codium-daily) ;;
   terminal|terminal-linux) [[ $# == 2 && "$2" =~ ^[0-9a-f-]{36}$ ]] || exit 2 ;;
-  *) echo "usage: $0 build | finder | chrome | code | codium | code-nano | codium-nano" >&2; exit 2 ;;
+  *) echo "usage: $0 build | finder | finder-editing | textedit | chrome | chrome-beta | chrome-editing | chrome-beta-editing | safari-editing | firefox-editing | code | codium | code-nano | codium-nano | code-daily | codium-daily" >&2; exit 2 ;;
 esac
 codesign --verify --strict "$app"
 mkdir -p "$HOME/Library/Logs"

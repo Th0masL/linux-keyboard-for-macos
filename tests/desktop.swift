@@ -19,8 +19,8 @@ func pauseFor(_ seconds: TimeInterval = 0.15) {
     RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
 }
 
-func check(_ name: String, _ matches: () -> Bool) throws {
-    for _ in 0..<80 {
+func check(_ name: String, attempts: Int = 80, _ matches: () -> Bool) throws {
+    for _ in 0..<attempts {
         if matches() { log("PASS " + name); return }
         pauseFor(0.1)
     }
@@ -42,8 +42,19 @@ struct Target {
         return attr(window as! AXUIElement, "AXTitle") as? String ?? ""
     }
 
-    func key(_ expected: String, _ code: CGKeyCode, _ flags: CGEventFlags = .maskCommand) throws {
-        guard !expected.isEmpty, title().contains(expected) else {
+    // Finder may move the rename field into an untitled window.
+    func renameFocused() -> Bool {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              let focused = attr(AXUIElementCreateApplication(pid), "AXFocusedUIElement")
+            else { return false }
+        let element = focused as! AXUIElement
+        return attr(element, "AXRole") as? String == "AXTextField"
+            && (attr(element, "AXValue") as? String ?? "").hasPrefix(id + " ")
+    }
+
+    func key(_ expected: String, _ code: CGKeyCode, _ flags: CGEventFlags = .maskCommand,
+             rename: Bool = false) throws {
+        guard !expected.isEmpty, (rename ? renameFocused() : title().contains(expected)) else {
             log("STOP fixture lost focus")
             throw Failure()
         }
@@ -77,6 +88,95 @@ func finder() throws {
     try f.key(id, 13)
 }
 
+// Reset only the selection in a known scratch document or folder name.
+// Check the current value again before every edit and after undo.
+func nativeEditing(_ rename: Bool) throws {
+    let text = rename ? id + " alpha beta" : "top\nalpha beta\nend"
+    let path = root.appendingPathComponent(rename ? text : id + ".txt")
+    let bundle = rename ? "com.apple.finder" : "com.apple.TextEdit"
+    if rename {
+        try fm.createDirectory(at: path, withIntermediateDirectories: false)
+        NSWorkspace.shared.activateFileViewerSelecting([path])
+    } else {
+        try text.write(to: path, atomically: true, encoding: .utf8)
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-b", bundle, path.path]
+        try open.run()
+        open.waitUntilExit()
+        guard open.terminationStatus == 0 else { throw Failure() }
+    }
+    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
+        else { throw Failure() }
+    let target = Target(pid: app.processIdentifier)
+    try check("scratch window", attempts: 150) { target.title().contains(id) }
+    if rename {
+        // List view avoids wrapping the unique folder name in an icon label.
+        try target.key(id, 19)
+        pauseFor(0.7)
+        try target.key(id, 36, [])
+    }
+    func field(_ expected: String) -> AXUIElement? {
+        guard (rename ? target.renameFocused() : target.title().contains(id)),
+              let focused = attr(AXUIElementCreateApplication(target.pid), "AXFocusedUIElement")
+            else { return nil }
+        let element = focused as! AXUIElement
+        guard attr(element, "AXValue") as? String == expected else { return nil }
+        return element
+    }
+    func matches(_ from: Int, _ to: Int) -> Bool {
+        guard let element = field(text), let selected = attr(element, "AXSelectedTextRange")
+            else { return false }
+        var range = CFRange()
+        return AXValueGetValue(selected as! AXValue, .cfRange, &range)
+            && range.location == min(from, to) && range.length == abs(from - to)
+    }
+    let start = rename ? id.count + 1 : 4
+    let pos = start + 5
+    let end = start + 10
+    func reset() throws {
+        guard let element = field(text) else { throw Failure() }
+        var range = CFRange(location: pos, length: 0)
+        guard let value = AXValueCreate(.cfRange, &range),
+              AXUIElementSetAttributeValue(element, "AXSelectedTextRange" as CFString, value) == .success
+            else { throw Failure() }
+        try check("reset") { matches(pos, pos) }
+    }
+    try check("scratch field") { field(text) != nil }
+    let arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
+    var moves: [(CGKeyCode, String, Int, CGEventFlags)] = [
+        (115, "Home", rename ? 0 : start, arrow), (119, "End", end, arrow),
+        (123, "Ctrl+Left", start, arrow.union(.maskAlternate)),
+        (124, "Ctrl+Right", end, arrow.union(.maskAlternate))
+    ]
+    if !rename {
+        moves += [(115, "Ctrl+Home", 0, arrow.union(.maskCommand)),
+                  (119, "Ctrl+End", text.count, arrow.union(.maskCommand)),
+                  (126, "Ctrl+Up", start, arrow.union(.maskAlternate)),
+                  (125, "Ctrl+Down", end, arrow.union(.maskAlternate))]
+    }
+    for (code, label, edge, flags) in moves {
+        for shift in [false, true] {
+            try reset()
+            try target.key(id, code, shift ? flags.union(.maskShift) : flags, rename: rename)
+            try check((shift ? "Shift+" : "") + label) { matches(shift ? pos : edge, edge) }
+        }
+    }
+    for backward in [true, false] {
+        try reset()
+        try target.key(id, backward ? 51 : 117, backward ? .maskAlternate : [.maskAlternate, .maskSecondaryFn], rename: rename)
+        let expected = text.replacingOccurrences(of: "alpha beta", with: backward ? " beta" : "alpha")
+        try check(backward ? "Ctrl+Backspace" : "Ctrl+Delete") { field(expected) != nil }
+        try target.key(id, 6, rename: rename)
+        try check("undo") { field(text) != nil }
+    }
+    if rename {
+        try target.key(id, 53, [], rename: true)
+        try check("original folder name") { fm.fileExists(atPath: path.path) && field(text) == nil }
+    }
+    try target.key(id, 13)
+}
+
 // A fresh user-data directory keeps these child processes independent
 // of any normal Chrome or editor session, even on a failed assertion.
 func closeFixture(_ process: Process) {
@@ -92,27 +192,30 @@ func closeFixture(_ process: Process) {
     }
 }
 
-func chrome() throws {
+func chrome(beta: Bool) throws {
     let p = Process()
     let profile = root.appendingPathComponent("profile")
     var pages = [String]()
-    for i in 1...3 {
+    for i in 1...10 {
         let page = root.appendingPathComponent("tab\(i).html")
         let html = """
             <!doctype html><title>\(id)-\(i)</title>
             <script>
+            const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
             const initial = innerWidth;
             function update() {
-              document.title = '\(id)-\(i)' + location.hash + (innerWidth < initial-30 ? '-zoom' : '');
+              document.title = '\(id)-\(i)' + location.hash + (reload ? '-reload' : '') + (innerWidth < initial-30 ? '-zoom' : '');
             }
             onhashchange = onresize = update;
+            update();
             addEventListener('keydown', e => { if (e.key == 'x') location.hash = 'page2'; });
             </script>
             """
         try html.write(to: page, atomically: true, encoding: .utf8)
         pages.append(page.absoluteString)
     }
-    p.executableURL = URL(fileURLWithPath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    let name = beta ? "Google Chrome Beta" : "Google Chrome"
+    p.executableURL = URL(fileURLWithPath: "/Applications/\(name).app/Contents/MacOS/\(name)")
     p.arguments = ["--user-data-dir=" + profile.path, "--no-first-run", "--no-default-browser-check",
                    "--disable-sync", "--disable-background-networking", "--force-renderer-accessibility",
                    "--new-window"] + pages
@@ -121,12 +224,39 @@ func chrome() throws {
     try p.run()
     defer { closeFixture(p) }
     let b = Target(pid: p.processIdentifier)
-    try check("local fixtures") { b.title().contains(id) }
+    try check("local fixtures", attempts: 300) { b.title().contains(id) }
     pauseFor(1)
-    try b.key(id, 19)
-    try check("select second tab") { b.title().contains(id + "-2") }
+    // A tenth tab distinguishes Cmd+9 (last) from the ninth position.
+    let digits: [CGKeyCode] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+    for (index, key) in digits.enumerated() {
+        try b.key(id, key)
+        let tab = index == 8 ? 10 : index + 1
+        try check("Ctrl+\(index + 1) selects tab \(tab)") {
+            b.title().hasPrefix(id + "-\(tab) ") || b.title() == id + "-\(tab)"
+        }
+    }
+    try b.key(id, 17)
+    try check("new tab") { b.title().hasPrefix("New Tab") }
+    // This PID only owns the disposable profile.
+    try b.key("New Tab", 13)
+    try check("close new tab") { b.title().contains(id + "-10") }
+    try b.key(id, 13)
+    try check("close last page") { b.title().contains(id + "-9") }
+    try b.key(id, 17, [.maskCommand, .maskShift])
+    try check("reopen last page") { b.title().contains(id + "-10") }
+    try b.key(id, 15)
+    try check("reload") { b.title().contains(id + "-10-reload") }
+    try b.key(id, 3)
+    try check("find field") {
+        guard let item = attr(AXUIElementCreateApplication(b.pid), "AXFocusedUIElement")
+            else { return false }
+        let field = item as! AXUIElement
+        return attr(field, "AXRole") as? String == "AXTextField"
+            && !(attr(field, "AXValue") as? String ?? "").contains("tab10.html")
+    }
+    try b.key(id, 53, [])
     try b.key(id, 18)
-    try check("select first tab") { b.title().contains(id + "-1") }
+    try check("select first tab") { b.title().hasPrefix(id + "-1 ") || b.title() == id + "-1" }
     try b.key(id, 53, [])
     try b.key(id, 7, [])
     try check("navigate") { b.title().contains(id + "-1#page2") }
@@ -156,6 +286,177 @@ func chrome() throws {
     try check("move tab right") { b.title().contains(id + "-1") }
     try b.key(id, 32, [.maskCommand, .maskAlternate])
     try check("source tab") { b.title().contains("tab1.html") }
+}
+
+// Measure actual selection offsets and page scroll, independently of
+// the key events. A fresh local document keeps history checks isolated.
+func browserEditing(_ mode: String) throws {
+    let profile = root.appendingPathComponent("profile")
+    try fm.createDirectory(at: profile, withIntermediateDirectories: false)
+    let page = root.appendingPathComponent("editing.html")
+    let html = """
+        <!doctype html><meta charset="utf-8"><title>\(id)-ready!</title>
+        <style>body{height:500vh} textarea{display:block;width:40em;height:7em}</style>
+        <input id="line" aria-label="\(id)" autofocus><textarea id="multi"></textarea>
+        <script>
+        function report(state) {
+          const title = '\(id)-' + state + '!';
+          if (document.title !== title) document.title = title;
+        }
+        function observe() {
+          const field = document.activeElement;
+          if (field.matches('input,textarea')) {
+            const multi = field.id === 'multi';
+            const value = field.value;
+            let edit = 'unexpected';
+            if (value === (multi ? 'top\\nalpha beta\\nend' : 'alpha beta')) edit = 'original';
+            if (value === (multi ? 'top\\n beta\\nend' : ' beta')) edit = 'backward';
+            if (value === (multi ? 'top\\nalpha\\nend' : 'alpha')) edit = 'forward';
+            report([field.id, field.selectionStart, field.selectionEnd, edit].join(':'));
+          } else {
+            const bottom = document.documentElement.scrollHeight - innerHeight;
+            report(scrollY <= 1 ? 'top' : scrollY >= bottom - 1 ? 'bottom' : 'middle');
+          }
+        }
+        addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+          if (!['a','b','c'].includes(e.key)) return;
+          e.preventDefault();
+          if (e.key === 'c') {
+            document.activeElement.blur();
+            scrollTo(0, innerHeight * 2);
+          } else {
+            const multi = e.key === 'b';
+            const field = document.getElementById(multi ? 'multi' : 'line');
+            field.value = multi ? 'top\\nalpha beta\\nend' : 'alpha beta';
+            field.focus();
+            const pos = multi ? 9 : 5;
+            field.setSelectionRange(pos, pos);
+          }
+          observe();
+        });
+        document.addEventListener('selectionchange', observe);
+        document.addEventListener('input', observe);
+        addEventListener('scroll', observe);
+        addEventListener('keyup', observe);
+        addEventListener('load', () => document.getElementById('line').focus());
+        </script>
+        """
+    try html.write(to: page, atomically: true, encoding: .utf8)
+    let p = Process()
+    let safari = mode == "safari-editing"
+    let firefox = mode == "firefox-editing"
+    let existingBrowser = safari || firefox
+    let beta = mode == "chrome-beta-editing"
+    let name = existingBrowser ? (safari ? "Safari" : "Firefox") : (beta ? "Google Chrome Beta" : "Google Chrome")
+    let browser: Target
+    if existingBrowser {
+        let bundle = safari ? "com.apple.Safari" : "org.mozilla.firefox"
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first,
+           let url = app.bundleURL {
+            p.arguments = ["-a", url.path, page.path]
+        } else {
+            p.arguments = ["-b", bundle, page.path]
+        }
+        try p.run()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0,
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
+            else { throw Failure() }
+        browser = Target(pid: app.processIdentifier)
+    } else {
+        p.executableURL = URL(fileURLWithPath: "/Applications/\(name).app/Contents/MacOS/\(name)")
+        p.arguments = ["--user-data-dir=" + profile.path, "--no-first-run", "--no-default-browser-check",
+                       "--disable-sync", "--disable-background-networking", "--new-window", page.absoluteString]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+        browser = Target(pid: p.processIdentifier)
+    }
+    defer {
+        if existingBrowser {
+            if browser.title().contains(id) { try? browser.key(id, 13) }
+        } else {
+            closeFixture(p)
+        }
+    }
+    func expect(_ label: String, _ state: String) throws {
+        try check(name + " " + label) { browser.title().contains(id + "-" + state + "!") }
+    }
+    try check(name + " local page", attempts: 200) { browser.title().contains(id + "-") }
+    pauseFor(0.7)
+    if safari {
+        // A newly opened Safari tab may focus the address bar.
+        func focusField(_ element: AXUIElement, _ depth: Int) -> Bool {
+            if depth == 0 { return false }
+            if attr(element, "AXRole") as? String == "AXTextField",
+               attr(element, "AXDescription") as? String == id {
+                return AXUIElementSetAttributeValue(element, "AXFocused" as CFString, kCFBooleanTrue) == .success
+            }
+            return (attr(element, "AXChildren") as? [AXUIElement] ?? []).contains { focusField($0, depth - 1) }
+        }
+        try check("Safari fixture field", attempts: 8) {
+            guard browser.title().contains(id),
+                  let window = attr(AXUIElementCreateApplication(browser.pid), "AXFocusedWindow") else { return false }
+            return focusField(window as! AXUIElement, 18)
+        }
+    }
+    func expectRole(_ role: String) throws {
+        try check(name + " focus " + role) {
+            guard let element = attr(AXUIElementCreateApplication(browser.pid), "AXFocusedUIElement")
+                else { return false }
+            return attr(element as! AXUIElement, "AXRole") as? String == role
+        }
+    }
+    let command: CGEventFlags = [.maskCommand, .maskNumericPad, .maskSecondaryFn]
+    for multi in [false, true] {
+        let field = multi ? "multi" : "line"
+        let pos = multi ? 9 : 5
+        let start = multi ? 4 : 0
+        let end = multi ? 14 : 10
+        func reset() throws {
+            try browser.key(id, multi ? 11 : 0, [])
+            try expect("reset", "\(field):\(pos):\(pos):original")
+        }
+        let option: CGEventFlags = [.maskAlternate, .maskNumericPad, .maskSecondaryFn]
+        let moves: [(CGKeyCode, String, Int, CGEventFlags)] = [
+            (123, "Home", start, command), (124, "End", end, command),
+            (126, "Ctrl+Home", 0, command), (125, "Ctrl+End", multi ? 18 : 10, command),
+            (123, "Ctrl+Left", start, option), (124, "Ctrl+Right", end, option)
+        ]
+        for (key, label, edge, flags) in moves {
+            for shift in [false, true] {
+                try reset()
+                if label == "Home" && !shift { try expectRole(multi ? "AXTextArea" : "AXTextField") }
+                try browser.key(id, key, shift ? flags.union(.maskShift) : flags)
+                let anchor = shift ? pos : edge
+                try expect(field + (shift ? " Shift+" : " ") + label,
+                           "\(field):\(min(anchor, edge)):\(max(anchor, edge)):original")
+            }
+        }
+        try reset()
+        try browser.key(id, 51, .maskAlternate)
+        try expect(field + " Ctrl+Backspace", "\(field):\(start):\(start):backward")
+        try reset()
+        try browser.key(id, 117, [.maskAlternate, .maskSecondaryFn])
+        try expect(field + " Ctrl+Delete", "\(field):\(pos):\(pos):forward")
+    }
+    try browser.key(id, 8, [])
+    try expect("page focus", "middle")
+    try expectRole("AXWebArea")
+    if safari {
+        try browser.key(id, 125, command)
+        try expect("page End and Ctrl+End", "bottom")
+        try browser.key(id, 126, command)
+        try expect("page Home and Ctrl+Home", "top")
+        return
+    }
+    let native: CGEventFlags = [.maskNumericPad, .maskSecondaryFn]
+    try browser.key(id, 119, native)
+    try expect("page End and Ctrl+End", "bottom")
+    try browser.key(id, 115, native)
+    try expect("page Home and Ctrl+Home", "top")
 }
 
 // ANSI C, A, B, D ... Z, with interrupt first.
@@ -194,6 +495,8 @@ func terminal(_ token: String, linuxKeys: Bool) throws {
     for code: CGKeyCode in [0, 11, 8, 2] {
         cases.append([(53, []), (33, []), (18, []), (41, []), (23, []), (code, .maskShift)])
     }
+    cases.append([(53, []), (11, [])])
+    cases.append([(53, []), (3, [])])
     if linuxKeys {
         cases = [
             [(53, []), (51, [])],
@@ -240,9 +543,159 @@ func nanoKeys(_ target: Target, _ data: Data) throws {
     }
 }
 
+// Check the effects of editor defaults on a disposable JavaScript file.
+func dailyEditor(_ target: Target, _ file: URL, _ original: String,
+                 _ save: (String, String) throws -> Void) throws {
+    let arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
+    let cmdArrow = arrow.union(.maskCommand)
+    let cmdShift: CGEventFlags = [.maskCommand, .maskShift]
+    func key(_ code: CGKeyCode, _ flags: CGEventFlags = .maskCommand) throws {
+        try target.key(id, code, flags)
+    }
+    func undo() throws {
+        try key(6)
+        try save("undo", original)
+    }
+    func top() throws { try key(115, cmdArrow) }
+    try key(0)
+    try key(7, [])
+    try save("select all and save", "x")
+    try undo()
+    try key(6, cmdShift)
+    try save("Ctrl+Shift+Z redo", "x")
+    try undo()
+    try top()
+    try key(124, cmdArrow.union(.maskShift))
+    try key(7, [])
+    try save("select next word", "x alpha = 1;\nconst beta = alpha;")
+    try undo()
+    try top()
+    try key(117, [.maskCommand, .maskSecondaryFn])
+    try save("delete next word", " alpha = 1;\nconst beta = alpha;")
+    try undo()
+    try top()
+    try key(124, cmdArrow)
+    try key(51)
+    try save("delete previous word", " alpha = 1;\nconst beta = alpha;")
+    try undo()
+    try key(45)
+    try check("new tab") { target.title().contains("Untitled") }
+    try key(116, cmdArrow)
+    try check("previous tab") { target.title().contains(file.lastPathComponent) }
+    try key(121, cmdArrow)
+    try check("next tab") { target.title().contains("Untitled") }
+    // The MRU switcher completes only when the Control key goes up.
+    for reverse in [false, true] {
+        try key(48, reverse ? [.maskControl, .maskShift] : .maskControl)
+        guard target.title().contains(id),
+              let release = CGEvent(keyboardEventSource: nil, virtualKey: 59, keyDown: false)
+            else { throw Failure() }
+        release.type = .flagsChanged
+        release.flags = []
+        release.postToPid(target.pid)
+        try check(reverse ? "Ctrl+Shift+Tab" : "Ctrl+Tab") {
+            target.title().contains(reverse ? "Untitled" : file.lastPathComponent)
+        }
+    }
+    try key(13)
+    try check("close tab") { target.title().contains(file.lastPathComponent) }
+    for replace in [false, true] {
+        try top()
+        try key(replace ? 4 : 3)
+        func focused(_ label: String) -> Bool {
+            guard let item = attr(AXUIElementCreateApplication(target.pid), "AXFocusedUIElement")
+                else { return false }
+            return attr(item as! AXUIElement, "AXDescription") as? String == label
+        }
+        try check("find field") { focused("Find") }
+        try key(0)
+        for code: CGKeyCode in [11, 14, 17, 0] { try key(code, []) }
+        pauseFor(0.35)
+        if !replace { try key(36, []) }
+        if replace {
+            try key(48, [])
+            try check("replace field") { focused("Replace") }
+            try key(7, [])
+            try key(36, [])
+        }
+        try key(53, [])
+        // Escape can dismiss the search history before the Find widget.
+        pauseFor(0.35)
+        if focused("Find") || focused("Replace") { try key(53, []) }
+        if !replace { try key(7, []) }
+        try save(replace ? "replace beta" : "find beta", "const alpha = 1;\nconst x = alpha;")
+        try undo()
+    }
+    try top()
+    try key(44)
+    try save("Ctrl+/ comment", "// " + original)
+    try undo()
+    try top()
+    try key(125, arrow.union(.maskAlternate))
+    try save("Alt+Down", "const beta = alpha;\nconst alpha = 1;")
+    try key(126, arrow.union(.maskAlternate))
+    try save("Alt+Up", original)
+    try top()
+    try key(2)
+    try key(2)
+    try key(7, [])
+    try save("Ctrl+D", "x alpha = 1;\nx beta = alpha;")
+    try key(53, [])
+    try undo()
+
+    func usage() throws {
+        try key(119, cmdArrow)
+        try key(123, arrow)
+        try key(123, arrow)
+    }
+    try usage()
+    try key(111, .maskSecondaryFn)
+    pauseFor(1)
+    try key(115, arrow)
+    try key(7, [])
+    try save("F12 definition", "x" + original)
+    try undo()
+    try usage()
+    try key(120, .maskSecondaryFn)
+    pauseFor(0.9)
+    try key(7, [])
+    try key(36, [])
+    pauseFor(0.6)
+    try save("F2 rename", "const x = 1;\nconst beta = x;")
+    try undo()
+
+    try key(119, cmdArrow)
+    try key(123, arrow)
+    try key(51)
+    for code: CGKeyCode in [0, 37, 35] { try key(code, []) }
+    try save("completion prefix", "const alpha = 1;\nconst beta = alp;")
+    try key(49, [.maskCommand, .maskAlternate, .maskShift])
+    pauseFor(0.8)
+    try key(48, [])
+    try save("Ctrl+Space completion", original)
+    for (label, code, flags) in [("Quick Open", CGKeyCode(35), CGEventFlags.maskCommand),
+                                  ("Command Palette", 35, cmdShift), ("Search", 3, cmdShift)] {
+        try key(code, flags)
+        try check(label) {
+            guard let focused = attr(AXUIElementCreateApplication(target.pid), "AXFocusedUIElement")
+                else { return false }
+            let item = focused as! AXUIElement
+            let role = attr(item, "AXRole") as? String
+            if label == "Search" {
+                return role == "AXTextArea" && (attr(item, "AXDescription") as? String ?? "").contains("Search")
+            }
+            guard role == "AXMenuItem" || role == "AXStaticText",
+                  let value = attr(item, "AXValue") as? String,
+                  !value.isEmpty else { return false }
+            return value.contains(file.lastPathComponent) == (label == "Quick Open")
+        }
+        try key(53, [])
+    }
+}
+
 // Launch one scratch file with an isolated user-data directory. Only the
 // bundled test probe is configured as a shell in this temporary profile.
-func editor(_ codium: Bool, nano: Bool = false) throws {
+func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false) throws {
     let relative = codium ? "VSCodium.app/Contents/MacOS/VSCodium"
                           : "Visual Studio Code.app/Contents/MacOS/Code"
     let paths = [fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
@@ -255,16 +708,16 @@ func editor(_ codium: Bool, nano: Bool = false) throws {
     try fm.createDirectory(at: user, withIntermediateDirectories: true)
     try fm.copyItem(at: resources.appendingPathComponent(nano ? "nano.json" : "vscode-keybindings.json"),
                     to: user.appendingPathComponent("keybindings.json"))
-    let file = root.appendingPathComponent(id + ".txt")
-    let original = "alpha beta gamma"
+    let file = root.appendingPathComponent(id + (daily ? ".js" : ".txt"))
+    let original = daily ? "const alpha = 1;\nconst beta = alpha;" : "alpha beta gamma"
     try original.write(to: file, atomically: true, encoding: .utf8)
     let files = nano ? ["nano_probe.py", "check-terminal-sessions"] : ["editor_probe.py", "check-terminal"]
     for name in files {
         try fm.copyItem(at: resources.appendingPathComponent(name), to: root.appendingPathComponent(name))
     }
     let probe = root.appendingPathComponent(files[0])
-    let settings: [String: Any] = [
-        "workbench.startupEditor": "none", "window.title": id, "update.mode": "none",
+    var settings: [String: Any] = [
+        "workbench.startupEditor": "none", "window.title": daily ? id + " ${activeEditorShort}" : id, "update.mode": "none",
         "telemetry.telemetryLevel": "off", "chat.disableAIFeatures": true,
         // This profile opens only the generated text fixture, with
         // extensions disabled. The test shell must start unattended.
@@ -281,6 +734,10 @@ func editor(_ codium: Bool, nano: Bool = false) throws {
         "terminal.integrated.enablePersistentSessions": false,
         "window.restoreWindows": "none", "files.hotExit": "off"
     ]
+    if daily {
+        // Only a manual Ctrl+Space should complete the test prefix.
+        settings["editor.quickSuggestions"] = false
+    }
     try JSONSerialization.data(withJSONObject: settings).write(
         to: user.appendingPathComponent("settings.json"))
     let p = Process()
@@ -293,7 +750,7 @@ func editor(_ codium: Bool, nano: Bool = false) throws {
     try p.run()
     defer { closeFixture(p) }
     let target = Target(pid: p.processIdentifier)
-    try check("isolated editor") { target.title().contains(id) }
+    try check("isolated editor", attempts: 200) { target.title().contains(id) }
     pauseFor(2)
     func exists(_ name: String) -> Bool {
         fm.fileExists(atPath: root.appendingPathComponent(name).path)
@@ -313,6 +770,10 @@ func editor(_ codium: Bool, nano: Bool = false) throws {
     func save(_ name: String, _ expected: String) throws {
         try target.key(id, 1)
         try check(name) { (try? String(contentsOf: file, encoding: .utf8)) == expected }
+    }
+    if daily {
+        try dailyEditor(target, file, original, save)
+        return
     }
     func edit() throws {
         try target.key(id, 119, arrow)
@@ -344,7 +805,7 @@ func editor(_ codium: Bool, nano: Bool = false) throws {
     pauseFor(0.5)
     let labels = Array("CABDEFGHIJKLMNOPQRSTUVWXYZ").map { "Ctrl+" + String($0) } +
         ["Ctrl+Shift+6", "Ctrl+Backspace", "Delete", "Ctrl+Delete", "Home", "End",
-         "Ctrl+Up", "Ctrl+Down", "Ctrl+Right", "Ctrl+Left", "Ctrl+Space"]
+         "Ctrl+Up", "Ctrl+Down", "Ctrl+Right", "Ctrl+Left", "Alt+B", "Alt+F", "Ctrl+Space"]
     var keys: [(CGKeyCode, CGEventFlags)] = letters.map { ($0, .maskCommand) }
     keys[9] = (38, .maskControl)
     keys += [(22, [.maskCommand, .maskShift]), (51, .maskCommand),
@@ -353,6 +814,7 @@ func editor(_ codium: Bool, nano: Bool = false) throws {
     for code: CGKeyCode in [126, 125, 124, 123] {
         keys.append((code, arrow.union(.maskCommand)))
     }
+    keys += [(11, .maskAlternate), (3, .maskAlternate)]
     keys.append((49, [.maskCommand, .maskAlternate, .maskShift]))
     for (index, key) in keys.enumerated() {
         try target.key(id, key.0, key.1)
@@ -367,11 +829,24 @@ func editor(_ codium: Bool, nano: Bool = false) throws {
     try check("second terminal") { exists("ready-2") }
     try target.key(id, 8)
     try check("second terminal Ctrl+C") { exists("ok-2-0") }
+    // Prove the active terminal changed by checking which PTY got the next byte.
+    try target.key(id, 116, arrow.union(.maskCommand))
+    pauseFor(0.35)
+    try target.key(id, 8)
+    try check("Ctrl+PageUp returns to first terminal") { exists("ok-1-\(keys.count)") }
+    try target.key(id, 121, arrow.union(.maskCommand))
+    pauseFor(0.35)
+    try target.key(id, 0)
+    try check("Ctrl+PageDown returns to second terminal") { exists("ok-2-1") }
+    try target.key(id, 13, [.maskCommand, .maskShift])
+    pauseFor(0.7)
+    try target.key(id, 14)
+    try check("Ctrl+Shift+W closes second terminal") { exists("ok-1-\(keys.count + 1)") }
 }
 
 func run() throws {
     let args = CommandLine.arguments
-    guard args.count == 3, ["finder", "chrome", "terminal", "terminal-linux", "code", "codium", "code-nano", "codium-nano"].contains(args[1]), UUID(uuidString: args[2]) != nil
+    guard args.count == 3, ["finder", "finder-editing", "textedit", "chrome", "chrome-beta", "chrome-editing", "chrome-beta-editing", "safari-editing", "firefox-editing", "terminal", "terminal-linux", "code", "codium", "code-nano", "codium-nano", "code-daily", "codium-daily"].contains(args[1]), UUID(uuidString: args[2]) != nil
         else { throw Failure() }
     log("Testing " + args[1] + " " + args[2])
     guard AXIsProcessTrusted() else {
@@ -383,8 +858,11 @@ func run() throws {
     defer { try? fm.removeItem(at: root) }
     switch args[1] {
     case "finder": try finder()
-    case "chrome": try chrome()
+    case "finder-editing", "textedit": try nativeEditing(args[1] == "finder-editing")
+    case "chrome", "chrome-beta": try chrome(beta: args[1] == "chrome-beta")
+    case "chrome-editing", "chrome-beta-editing", "safari-editing", "firefox-editing": try browserEditing(args[1])
     case "code", "codium": try editor(args[1] == "codium")
+    case "code-daily", "codium-daily": try editor(args[1] == "codium-daily", daily: true)
     case "code-nano", "codium-nano": try editor(args[1] == "codium-nano", nano: true)
     default: try terminal(args[2], linuxKeys: args[1] == "terminal-linux")
     }

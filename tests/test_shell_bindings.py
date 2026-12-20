@@ -251,6 +251,13 @@ class ShellTests(unittest.TestCase):
         self.assertIn("Warning:", self.manage("check", "bash"))
         self.assertNotIn("Warning:", self.manage("uninstall"))
 
+    def test_meta_and_line_kill_warnings(self):
+        bindings = [r"\eb", r"\ef", r"\C-u", r"\C-k"]
+        (self.home / ".inputrc").write_text("".join(f'"{key}": custom\n' for key in bindings))
+        output = self.manage("install", "bash")
+        for key in bindings:
+            self.assertIn(key, output)
+
     def test_zsh_warnings_respect_zdotdir_and_ignore_comments(self):
         folder = self.home / "dotfiles"
         folder.mkdir()
@@ -393,23 +400,26 @@ class ShellTests(unittest.TestCase):
             command = f"source ./{startup}"
         init = self.home / "init"
         init.write_text(f"""{command}
-emit() {{ printf '%s\\n' "$*" >> results; }}
+emit() {{ printf '%s\\n' "$*" >> results; echo LINE_SAVED; }}
 PS1='READY> '
 """)
         master, slave = pty.openpty()
-        self.addCleanup(os.close, master)
-        self.addCleanup(os.close, slave)
         args = ["bash", "--noprofile", "--norc", "-i"] if shell == "bash" else ["zsh", "-fi"]
         proc = subprocess.Popen(args, cwd=self.home, env=self.env, stdin=slave, stdout=slave,
                                 stderr=slave, start_new_session=True)
-        self.addCleanup(proc.wait)
+        # Close the PTY before waiting. macOS can block draining a final redraw.
+        self.addCleanup(proc.wait, timeout=5)
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
         self.addCleanup(proc.kill)
 
         def send(data):
             os.write(master, data + b"\r")
             output = b""
             deadline = time.monotonic() + 4
-            while b"READY> " not in output:
+            # History search and clear-screen redraw the prompt before Enter.
+            marker = b"READY> " if data == b"source ./init" else b"LINE_SAVED"
+            while marker not in output:
                 self.assertTrue(time.monotonic() < deadline and select.select([master], [], [], 4)[0],
                                 (shell, data, output))
                 output += os.read(master, 4096)

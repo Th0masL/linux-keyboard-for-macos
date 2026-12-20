@@ -31,6 +31,8 @@ CASES = [
     ("Left Control + Down", b"\x1b[1;5B"),
     ("Left Control + Right", b"\x1b[1;5C"),
     ("Left Control + Left", b"\x1b[1;5D"),
+    ("Left Command + B", b"\x1bb"),
+    ("Left Command + F", b"\x1bf"),
 ]
 
 

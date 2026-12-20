@@ -51,6 +51,9 @@ class EditorReferenceTests(unittest.TestCase):
             self.assertEqual(lookup(key, "terminalFocus")["args"]["text"], byte)
         self.assertEqual(lookup("cmd+shift+f", "terminalFocus")["command"],
                          "workbench.action.terminal.focusFind")
+        for key, command in (("pageup", "previousEditor"), ("pagedown", "nextEditor")):
+            self.assertEqual(lookup("cmd+" + key, "editorTextFocus")["command"],
+                             "workbench.action." + command)
         for key, command in (("shift+t", "new"), ("shift+w", "kill"),
                              ("pageup", "focusPrevious"), ("pagedown", "focusNext")):
             self.assertEqual(lookup("cmd+" + key, "terminalFocus")["command"],
@@ -58,7 +61,13 @@ class EditorReferenceTests(unittest.TestCase):
         self.assertEqual(lookup("ctrl+j", "!terminalFocus")["command"], "workbench.action.togglePanel")
         self.assertFalse(any(b["key"] in ("cmd+j", "ctrl+j") and b["when"] == "terminalFocus"
                              for b in bindings))
-        copy = lookup("cmd+shift+c", "terminalFocus && terminalTextSelected")
+        for key in "bf":
+            binding = lookup("alt+" + key, "terminalFocus")
+            self.assertEqual(binding["command"], "workbench.action.terminal.sendSequence")
+            self.assertEqual(binding["args"]["text"], "\x1b" + key)
+        paste = lookup("cmd+shift+v", "editorTextFocus && !editorReadonly && editorLangId != markdown")
+        self.assertEqual(paste["command"], "editor.action.pasteAsText")
+        copy = lookup("cmd+shift+c", "terminalTextSelectedInFocused || (terminalFocus && terminalTextSelected)")
         self.assertEqual(copy["command"], "workbench.action.terminal.copySelection")
         self.assertEqual(lookup("cmd+shift+v", "terminalFocus")["command"],
                          "workbench.action.terminal.paste")

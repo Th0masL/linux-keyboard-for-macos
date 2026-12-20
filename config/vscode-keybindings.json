@@ -90,11 +90,21 @@
   { "key": "end", "command": "workbench.action.terminal.sendSequence",
     "args": { "text": "\u0005" }, "when": "terminalFocus" },
 
+  // Send Meta directly without requiring Option-as-Meta in the terminal.
+  { "key": "alt+b", "command": "workbench.action.terminal.sendSequence",
+    "args": { "text": "\u001bb" }, "when": "terminalFocus" },
+  { "key": "alt+f", "command": "workbench.action.terminal.sendSequence",
+    "args": { "text": "\u001bf" }, "when": "terminalFocus" },
+
   // ---- TERMINAL: Linux copy/paste, since plain [1]+C stays SIGINT ----
   { "key": "cmd+shift+c", "command": "workbench.action.terminal.copySelection",
-    "when": "terminalFocus && terminalTextSelected" },
+    "when": "terminalTextSelectedInFocused || (terminalFocus && terminalTextSelected)" },
   { "key": "cmd+shift+v", "command": "workbench.action.terminal.paste",
     "when": "terminalFocus" },
+
+  // Keep the built-in Markdown preview shortcut.
+  { "key": "cmd+shift+v", "command": "editor.action.pasteAsText",
+    "when": "editorTextFocus && !editorReadonly && editorLangId != markdown" },
 
   // ---- EDITOR: word-wise movement/deletion on [1]+arrows (items 1-4) ----
   // Replaces the macOS meanings of Cmd+arrows (line start/end) and Cmd+Backspace
@@ -117,6 +127,11 @@
   { "key": "cmd+end", "command": "cursorBottom", "when": "editorTextFocus" },
   { "key": "cmd+shift+home", "command": "cursorTopSelect", "when": "editorTextFocus" },
   { "key": "cmd+shift+end", "command": "cursorBottomSelect", "when": "editorTextFocus" },
+
+  // Linux Ctrl+PageUp/Down switches adjacent editor tabs. Keep the
+  // integrated terminal's group navigation separate below.
+  { "key": "cmd+pageup", "command": "workbench.action.previousEditor", "when": "editorTextFocus" },
+  { "key": "cmd+pagedown", "command": "workbench.action.nextEditor", "when": "editorTextFocus" },
 
   // Ctrl+Space uses a private chord to avoid Spotlight and input source switching.
   { "key": "cmd+alt+shift+space", "command": "editor.action.triggerSuggest", "when": "editorTextFocus && !editorReadonly" },

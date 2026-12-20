@@ -1436,6 +1436,105 @@
             ]
           },
           {
+            "description": "terminal: Alt+B/F moves backward/forward by word",
+            "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.googlecode\\.iterm2$",
+                      "^com\\.apple\\.Terminal$",
+                      "^com\\.mitchellh\\.ghostty$",
+                      "^com\\.github\\.wez\\.wezterm$",
+                      "^org\\.alacritty$",
+                      "^com\\.alacritty$",
+                      "^io\\.alacritty$",
+                      "^net\\.kovidgoyal\\.kitty$",
+                      "^co\\.zeit\\.hyper$"
+                    ]
+                  },
+                  {
+                    "type": "input_source_if",
+                    "input_sources": [
+                      {
+                        "input_source_id": "^com\\.apple\\.keylayout\\.(US|ABC|USInternational-PC)$"
+                      }
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "b",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "escape"
+                  },
+                  {
+                    "key_code": "b",
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.googlecode\\.iterm2$",
+                      "^com\\.apple\\.Terminal$",
+                      "^com\\.mitchellh\\.ghostty$",
+                      "^com\\.github\\.wez\\.wezterm$",
+                      "^org\\.alacritty$",
+                      "^com\\.alacritty$",
+                      "^io\\.alacritty$",
+                      "^net\\.kovidgoyal\\.kitty$",
+                      "^co\\.zeit\\.hyper$"
+                    ]
+                  },
+                  {
+                    "type": "input_source_if",
+                    "input_sources": [
+                      {
+                        "input_source_id": "^com\\.apple\\.keylayout\\.(US|ABC|USInternational-PC)$"
+                      }
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "f",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "escape"
+                  },
+                  {
+                    "key_code": "f",
+                    "repeat": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
             "description": "terminal: Fn+Backspace sends Forward Delete",
             "manipulators": [
               {
@@ -5124,16 +5223,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5155,6 +5245,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "home"
                   }
                 ]
               },
@@ -5206,16 +5413,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5238,6 +5436,126 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "home"
                   }
                 ]
               },
@@ -5295,16 +5613,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5326,6 +5635,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "end"
                   }
                 ]
               },
@@ -5377,16 +5803,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5409,6 +5826,126 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "end"
                   }
                 ]
               },
@@ -5466,16 +6003,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5491,6 +6019,78 @@
                 "to": [
                   {
                     "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
                     "modifiers": [
                       "left_command"
                     ]
@@ -5544,16 +6144,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5575,6 +6166,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "home"
                   }
                 ]
               },
@@ -5631,16 +6339,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5656,6 +6355,78 @@
                 "to": [
                   {
                     "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
                     "modifiers": [
                       "left_command"
                     ]
@@ -5709,16 +6480,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -5740,6 +6502,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "end"
                   }
                 ]
               },
@@ -6022,6 +6901,78 @@
                     ]
                   }
                 ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "up_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "up_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -6104,6 +7055,116 @@
                   {
                     "key_code": "down_arrow",
                     "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "down_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "down_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Safari: Ctrl+Shift+V pastes and matches style",
+            "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "v",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "v",
+                    "modifiers": [
+                      "left_command",
                       "left_option",
                       "left_shift"
                     ]
@@ -10107,6 +11168,105 @@
             ]
           },
           {
+            "description": "terminal: Alt+B/F moves backward/forward by word",
+            "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.googlecode\\.iterm2$",
+                      "^com\\.apple\\.Terminal$",
+                      "^com\\.mitchellh\\.ghostty$",
+                      "^com\\.github\\.wez\\.wezterm$",
+                      "^org\\.alacritty$",
+                      "^com\\.alacritty$",
+                      "^io\\.alacritty$",
+                      "^net\\.kovidgoyal\\.kitty$",
+                      "^co\\.zeit\\.hyper$"
+                    ]
+                  },
+                  {
+                    "type": "input_source_if",
+                    "input_sources": [
+                      {
+                        "input_source_id": "^com\\.apple\\.keylayout\\.(US|ABC|USInternational-PC)$"
+                      }
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "b",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "escape"
+                  },
+                  {
+                    "key_code": "b",
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.googlecode\\.iterm2$",
+                      "^com\\.apple\\.Terminal$",
+                      "^com\\.mitchellh\\.ghostty$",
+                      "^com\\.github\\.wez\\.wezterm$",
+                      "^org\\.alacritty$",
+                      "^com\\.alacritty$",
+                      "^io\\.alacritty$",
+                      "^net\\.kovidgoyal\\.kitty$",
+                      "^co\\.zeit\\.hyper$"
+                    ]
+                  },
+                  {
+                    "type": "input_source_if",
+                    "input_sources": [
+                      {
+                        "input_source_id": "^com\\.apple\\.keylayout\\.(US|ABC|USInternational-PC)$"
+                      }
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "f",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "escape"
+                  },
+                  {
+                    "key_code": "f",
+                    "repeat": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
             "description": "terminal: Fn+Backspace sends Forward Delete",
             "manipulators": [
               {
@@ -13795,16 +14955,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -13826,6 +14977,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "home"
                   }
                 ]
               },
@@ -13877,16 +15145,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -13909,6 +15168,126 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "home"
                   }
                 ]
               },
@@ -13966,16 +15345,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -13997,6 +15367,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "end"
                   }
                 ]
               },
@@ -14048,16 +15535,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -14080,6 +15558,126 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "end"
                   }
                 ]
               },
@@ -14137,16 +15735,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -14162,6 +15751,78 @@
                 "to": [
                   {
                     "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
                     "modifiers": [
                       "left_command"
                     ]
@@ -14215,16 +15876,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -14246,6 +15898,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "home",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "home"
                   }
                 ]
               },
@@ -14302,16 +16071,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -14327,6 +16087,78 @@
                 "to": [
                   {
                     "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
                     "modifiers": [
                       "left_command"
                     ]
@@ -14380,16 +16212,7 @@
                   {
                     "type": "frontmost_application_if",
                     "bundle_identifiers": [
-                      "^com\\.google\\.Chrome$",
-                      "^com\\.google\\.Chrome\\.beta$",
-                      "^com\\.google\\.Chrome\\.dev$",
-                      "^com\\.google\\.Chrome\\.canary$",
-                      "^org\\.chromium\\.Chromium$",
-                      "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
-                      "^org\\.mozilla\\.firefox$",
-                      "^org\\.mozilla\\.nightly$",
-                      "^com\\.apple\\.Safari$",
                       "^com\\.sublimetext\\.[0-9]+$"
                     ]
                   }
@@ -14411,6 +16234,123 @@
                     "modifiers": [
                       "left_command"
                     ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_command"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXWebArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "end",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "end"
                   }
                 ]
               },
@@ -14693,6 +16633,78 @@
                     ]
                   }
                 ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "up_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "up_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "up_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -14775,6 +16787,116 @@
                   {
                     "key_code": "down_arrow",
                     "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "down_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Notes$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "down_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "down_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Safari: Ctrl+Shift+V pastes and matches style",
+            "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "v",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "v",
+                    "modifiers": [
+                      "left_command",
                       "left_option",
                       "left_shift"
                     ]

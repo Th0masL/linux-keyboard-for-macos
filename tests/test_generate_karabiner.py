@@ -109,6 +109,12 @@ class GeneratorTests(unittest.TestCase):
 
             finder = "com.apple.finder"
             terminal = "com.apple.Terminal"
+            for key in "bf":
+                for layout in ("US", "ABC", "USInternational-PC"):
+                    self.assertEqual(output(terminal, key, "option", layout=layout),
+                                     [{"key_code": "escape"}, {"key_code": key, "repeat": False}])
+                self.assertFalse(output(terminal, key, "option", layout="German"))
+                self.assertFalse(output("com.microsoft.VSCode", key, "option"))
             for key, target in [("left_arrow", "open_bracket"), ("right_arrow", "close_bracket"),
                                 ("up_arrow", "up_arrow")]:
                 self.assertEqual(output(finder, key, "option"),
@@ -289,13 +295,15 @@ class GeneratorTests(unittest.TestCase):
     def test_no_overlapping_shortcuts(self):
         # Check identical triggers in the application, layout, function-key
         # and focus contexts that distinguish the generated rules.
-        apps = ["com.apple.finder", "com.apple.Terminal", "com.microsoft.VSCode", "com.apple.TextEdit",
+        apps = ["com.apple.Notes", "com.apple.finder", "com.apple.Terminal", "com.microsoft.VSCode", "com.apple.TextEdit",
                 "com.jetbrains.WebStorm", "com.sublimetext.4", "com.utmapp.UTM", "com.google.Chrome",
                 "org.mozilla.firefox", "com.apple.Safari", "example.App"]
         for profile in generator.build()["profiles"][1:]:
             mappings = [m for r in profile["complex_modifications"]["rules"] for m in r["manipulators"]]
             for app in apps:
                 roles = ["AXList", "AXOutline", "AXTextField", None] if app == "com.apple.finder" else [None]
+                if app in ("com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox", "com.apple.Notes"):
+                    roles += ["AXWebArea", "AXTextField", "AXTextArea"]
                 layouts = ["US", "USInternational-PC", "German"] if app == "com.apple.Terminal" else ["US"]
                 for role in roles:
                     for layout in layouts:

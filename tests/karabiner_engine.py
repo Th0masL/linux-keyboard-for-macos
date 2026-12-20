@@ -33,8 +33,41 @@ def cases(passthrough):
                 yield (bundle, *case[1:])
 
 
+def everyday_cases(passthrough):
+    """Common GUI chords. Check translated events separately from application behavior."""
+    # cases() repeats stable Chrome for the side-by-side Chrome channels.
+    editors = ("com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium")
+    apps = (UTM, FINDER, "com.apple.TextEdit", "com.apple.Notes", "com.apple.Safari",
+            "com.google.Chrome", "com.google.chrome", "com.brave.Browser",
+            "org.mozilla.firefox", "org.mozilla.nightly", "com.sublimetext.4",
+            "com.jetbrains.intellij", "com.jetbrains.pycharm", "com.jetbrains.WebStorm",
+            "com.jetbrains.PhpStorm", "com.jetbrains.goland", "example.App", *editors)
+    for app in apps:
+        def mapped(key, output):
+            return app, key, key if passthrough and app == UTM else output
+
+        for key in ("c", "x", "v", "a", "z", "left_shift+z", "s", "o", "f", "w"):
+            yield mapped("left_control+" + key, "left_command+" + key)
+        for shift in ("", "left_shift+"):
+            yield mapped("left_control+" + shift + "tab", "left_control+" + shift + "tab")
+            for key in ("left_arrow", "right_arrow"):
+                mod = "left_command+" if app in editors else "left_option+"
+                yield mapped("left_control+" + shift + key, mod + shift + key)
+        for key in ("delete_or_backspace", "delete_forward"):
+            mod = "left_command+" if app in editors else "left_option+"
+            yield mapped("left_control+" + key, mod + key)
+    for app in editors:
+        for key in ("page_up", "page_down", "fn+up_arrow", "fn+down_arrow"):
+            yield app, "left_control+" + key, "left_command+" + key
+        for key in ("home", "end", "fn+left_arrow", "fn+right_arrow"):
+            for shift in ("", "left_shift+"):
+                yield app, shift + key, shift + key
+                yield app, "left_control+" + shift + key, "left_command+" + shift + key
+
+
 def base_cases(passthrough):
     """Physical Apple key labels in, expected output chords out. Spaces separate taps."""
+    yield from everyday_cases(passthrough)
     # Hold a modifier across repeated taps and a change of frontmost app.
     yield "com.apple.TextEdit", "left_control+c,v,c", "left_command+c left_command+v left_command+c"
     yield "com.apple.TextEdit", "left_control+c,@com.apple.Terminal,c", "left_command+c left_control+c"
@@ -44,6 +77,11 @@ def base_cases(passthrough):
     for key in ("keypad_1", "keypad_0", "keypad_plus", "keypad_enter"):
         yield "com.apple.TextEdit", key, key
     for app in TERMINALS:
+        for side in ("left_", "right_"):
+            for key in "bf":
+                chord = side + "command+" + key
+                yield app, chord, "escape " + key
+                yield app, chord, side + "option+" + key, "German"
         for letter in string.ascii_lowercase:
             target = "left_control+" + letter
             if app == "com.mitchellh.ghostty":
@@ -85,7 +123,9 @@ def base_cases(passthrough):
             yield app, "left_command+" + digit, "left_command+" + digit
 
     for app in ("com.microsoft.VSCode", "com.vscodium"):
-        for key in ("c", "v", "left_shift+c", "left_shift+v", *ARROWS):
+        for key in "bf":
+            yield app, "left_command+" + key, "left_option+" + key
+        for key in ("left_shift+t", "left_shift+w", "left_shift+c", "left_shift+v", "up_arrow", "down_arrow"):
             yield app, "left_control+" + key, "left_command+" + key
 
     for app in ("com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium"):
@@ -114,6 +154,10 @@ def base_cases(passthrough):
     for app in ("com.apple.TextEdit", "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox"):
         for key in ("up_arrow", "down_arrow", "left_shift+up_arrow", "left_shift+down_arrow"):
             yield app, "left_control+" + key, "left_option+" + key
+    for role in ("AXTextArea", "AXTextField", "AXOutline", None):
+        for key in ("up_arrow", "down_arrow", "left_shift+up_arrow", "left_shift+down_arrow"):
+            modifier = "left_option+" if role == "AXTextArea" else "left_command+"
+            yield "com.apple.Notes", "left_control+" + key, modifier + key, "US", None, role
     yield "com.apple.TextEdit", "left_control+y", "left_command+left_shift+z"
     yield "com.apple.TextEdit", "left_control+left_shift+v", "left_command+left_option+left_shift+v"
     yield "com.apple.TextEdit", "left_control+insert", "left_command+c"
@@ -139,12 +183,24 @@ def base_cases(passthrough):
                 for shift in ("", "left_shift+"):
                     yield app, shift + source, "left_command+" + shift + line
                     yield app, "left_control+" + shift + source, "left_command+" + shift + doc
+                    if app in ("com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox"):
+                        for role in ("AXWebArea", "AXTextField", "AXTextArea"):
+                            page = role == "AXWebArea" and not shift
+                            for modifier, arrow in (("", line), ("left_control+", doc)):
+                                target = "left_command+" + shift + arrow
+                                if page:
+                                    target = "left_command+" + doc if app == "com.apple.Safari" else edge
+                                yield app, modifier + shift + source, target, "US", None, role
+                    elif not shift:
+                        yield app, source, "left_command+" + line, "US", None, "AXWebArea"
     yield "com.apple.Safari", "fn+f5", "left_command+r"
     yield "com.apple.Safari", "left_control+fn+delete_or_backspace", "left_option+delete_forward"
     for app in ("com.apple.Safari", "com.google.Chrome",
                 "com.brave.Browser", "org.mozilla.firefox", "org.mozilla.nightly"):
         firefox = app.startswith("org.mozilla.")
         safari = app == "com.apple.Safari"
+        paste = "left_command+left_option+left_shift+v" if safari else "left_command+left_shift+v"
+        yield app, "left_control+left_shift+v", paste
         yield app, "left_control+h", "left_command+left_shift+h" if firefox else "left_command+y"
         downloads = "left_command+j" if firefox else "left_command+left_shift+j"
         yield app, "left_control+j", "left_command+left_option+l" if safari else downloads
@@ -165,7 +221,8 @@ def base_cases(passthrough):
             for key, arrow in (("page_up", "up_arrow"), ("page_down", "down_arrow")):
                 for source in (key, "fn+" + arrow):
                     yield app, "left_control+left_shift+" + source, "left_control+left_shift+" + key
-        yield app, "left_control+w", "left_command+w"
+        for key in ("t", "r"):
+            yield app, "left_control+" + key, "left_command+" + key
         yield app, "left_control+left_shift+t", "left_command+left_shift+t"
         yield app, "left_control+l", "left_command+l"
         for page, arrow, bracket in (("page_up", "up_arrow", "open_bracket"),
@@ -191,9 +248,15 @@ def base_cases(passthrough):
         yield app, "left_control+l", "left_command+l"
         yield app, "left_command+return_or_enter", "left_option+return_or_enter"
         yield app, "left_command+home", "left_option+home"
-        for key in ("page_up", "page_down", "fn+up_arrow", "fn+down_arrow"):
-            yield app, "left_control+" + key, "left_command+" + key
+    for key in ("page_up", "page_down", "fn+up_arrow", "fn+down_arrow"):
+        yield "com.apple.TextEdit", "left_control+" + key, "left_command+" + key
 
+    for app, role in ((FINDER, "AXTextField"), ("com.apple.Notes", "AXTextArea"),
+                      ("com.apple.TextEdit", "AXTextArea"), ("com.google.Chrome", "AXTextField"),
+                      ("com.apple.Safari", "AXTextArea"), ("org.mozilla.firefox", "AXTextField")):
+        for key in ("left_arrow", "right_arrow", "left_shift+left_arrow", "left_shift+right_arrow",
+                    "delete_or_backspace", "delete_forward"):
+            yield app, "left_control+" + key, "left_option+" + key, "US", None, role
     yield FINDER, "spacebar", "spacebar"
     yield FINDER, "fn+f2", "fn+f2", "US", False, "AXTextField"
     yield FINDER, "left_control+left_shift+n", "left_command+left_shift+n"
@@ -224,15 +287,7 @@ def base_cases(passthrough):
         def expected(physical, mapped):
             return app, physical, physical if passthrough and app == UTM else mapped
 
-        for key in "acvxs":
-            yield expected("left_control+" + key, "left_command+" + key)
-        for key in ("left_arrow", "right_arrow", "delete_or_backspace", "delete_forward"):
-            yield expected("left_control+" + key, "left_option+" + key)
         for shift in ("", "left_shift+"):
-            yield expected("left_control+" + shift + "tab", "left_control+" + shift + "tab")
-            for key in ("left_arrow", "right_arrow"):
-                if shift:
-                    yield expected("left_control+" + shift + key, "left_option+" + shift + key)
             for side in ("left_", "right_"):
                 for key in ("tab", "grave_accent_and_tilde"):
                     yield expected(side + "command+" + shift + key, "left_command+" + shift + key)

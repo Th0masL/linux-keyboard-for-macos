@@ -68,9 +68,10 @@ class TerminalCheckTests(unittest.TestCase):
         values = [bytes([x]) for x in [3, 1, 2, *range(4, 27), 30, 23]]
         values.extend([b"\x1b[3~", b"\x1bd", b"\x01", b"\x05"])
         values.extend([b"\x1b[1;5" + bytes([i]) for i in range(65, 69)])
-        inputs = [(f"[{i:02}/36]".encode(), data) for i, data in enumerate(values, 1)]
+        values.extend([b"\x1bb", b"\x1bf"])
+        inputs = [(f"[{i:02}/38]".encode(), data) for i, data in enumerate(values, 1)]
         rows = self.exercise(inputs, 0)
-        self.assertEqual(len(rows), 36)
+        self.assertEqual(len(rows), 38)
         self.assertTrue(all(row.startswith("PASS") for row in rows))
 
     def test_desktop_title_acknowledgement_and_stop(self):
@@ -85,7 +86,7 @@ class TerminalCheckTests(unittest.TestCase):
             cases = runpy.run_path(str(CHECK))["CASES"]
             keys = [(f"-{i:02}!\x07".encode(), data) for i, (_, data) in enumerate(cases, 1)]
             rows = self.exercise(keys, 0, "--desktop", checker=copy)
-            self.assertEqual(len(rows), 36)
+            self.assertEqual(len(rows), 38)
             self.assertTrue(all(row.startswith("PASS") for row in rows))
             rows = self.exercise([(keys[0][0], b"private")], 1, "--desktop", checker=copy)
             self.assertEqual(len(rows), 1)
@@ -101,8 +102,8 @@ class TerminalCheckTests(unittest.TestCase):
 
     def test_retry_skip_mismatch_and_exit(self):
         rows = self.exercise([
-            (b"[01/36]", b"x"), (b"Retry", b"\x03"),
-            (b"[02/36]", b" "), (b"[03/36]", b"z"),
-            (b"record the mismatch", b" "), (b"[04/36]", b"\x1b")
+            (b"[01/38]", b"x"), (b"Retry", b"\x03"),
+            (b"[02/38]", b" "), (b"[03/38]", b"z"),
+            (b"record the mismatch", b" "), (b"[04/38]", b"\x1b")
         ], 1)
         self.assertEqual([row.split("\t")[0] for row in rows], ["PASS", "SKIP", "FAIL"])

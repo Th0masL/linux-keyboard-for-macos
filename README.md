@@ -257,7 +257,15 @@ require an actual Insert key.
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` | `Ctrl+Tab` | `[1]+Tab` / `[1]+Shift+Tab` |
 | Line start / end | `Home` / `End` | `Cmd+←/→` | `Fn+←/→` |
 | Document start / end | `Ctrl+Home` / `Ctrl+End` | `Cmd+↑/↓` | `[1]+Fn+←/→` |
-| Paragraph boundaries in TextEdit and supported browsers | `Ctrl+↑/↓` | `Option+↑/↓` | `[1]+↑/↓`, add Shift to select |
+| Paragraph boundaries in TextEdit, Notes text areas and supported browsers | `Ctrl+↑/↓` | `Option+↑/↓` | `[1]+↑/↓`, add Shift to select |
+
+In Chrome, Chromium, Firefox and Safari, Home and End scroll to the top
+and bottom when Karabiner reports page focus (`AXWebArea`). Ctrl+Home and
+Ctrl+End do the same there. Safari uses Command+Up/Down for page scrolling.
+Chrome, Chromium and Firefox use native Home/End. In text fields and when
+the focus role is unavailable, the table above applies. Shift selection
+shortcuts stay the same. In Notes, the paragraph shortcut applies only
+when the note body has focus (`AXTextArea`).
 
 The **Here** column uses Linux key names and behaviour, regardless of the Mac
 keycap. On a compact Magic Keyboard, the key printed `delete` (`⌫`) occupies the
@@ -295,6 +303,7 @@ interpret those keystrokes at the Bash or zsh prompt.
 | History prefix search | *(no default)* | *(no default)* | `[1]+↑/↓` |
 | Move one character left / right | `Ctrl+B` / `Ctrl+F` | `Ctrl+B` / `Ctrl+F` | `[1]+B` / `[1]+F` |
 | Move by word | `Ctrl+←/→` | xterm modified arrows on U.S. layouts | `[1]+←/→` |
+| Move backward / forward by word | `Alt+B` / `Alt+F` | `ESC b` / `ESC f` | Either Command + B/F |
 | Start / end of command line | `Home` / `End` | `Ctrl+A` / `Ctrl+E` | `Fn+←/→` |
 | Scroll to top / bottom | `Shift+Home` / `Shift+End` | `Cmd+Home` / `Cmd+End` | `Shift+Fn+←/→` |
 | Copy | `Ctrl+Shift+C` | `Cmd+C` | `[1]+Shift+C` |
@@ -319,6 +328,13 @@ repeat the final letter. Other layouts use native Control+arrow events to
 avoid typing the wrong punctuation. The terminal determines the resulting
 bytes in that case. VS Code and VSCodium send the same sequences using
 their integrated terminal bindings.
+
+On those three U.S. layouts, Alt+B and Alt+F send Escape followed by
+B or F in standalone terminals. Other layouts keep native Option+B/F.
+The integrated terminal bindings send the same bytes directly. The managed
+Bash and zsh snippets use Readline word boundaries for these shortcuts
+and Ctrl+Left/Right. Ctrl+U removes text before the cursor and Ctrl+K
+removes text after it. Restart the shell after updating the snippets.
 
 Ghostty 1.4 reports Ctrl+I and Ctrl+M as extended CSI-u sequences.
 The Ghostty rules use Tab and Return for the traditional bytes 09 and 0d.
@@ -345,16 +361,24 @@ Delete. The terminal determines the resulting bytes.
 
 | Action | Linux | Printed Mac keys |
 |---|---|---|
+| Switch adjacent editor tabs | `Ctrl+PageUp/Down` | Left Control + Globe + Up/Down |
+| Switch recent editor tabs | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Left Control + Tab, add Shift for reverse |
 | Toggle the integrated terminal | `Ctrl+Backtick` | Left Control + Backtick |
 | Create a new integrated terminal | `Ctrl+Shift+Backtick` | Left Control + Shift + Backtick |
 | Cycle editor windows | `Alt+Backtick` | Either Command + Backtick |
+
+Ctrl+Shift+V pastes plain text in writable editors. Markdown keeps its
+preview shortcut. In an integrated terminal, Ctrl+Shift+C copies selected
+text, Ctrl+Shift+V pastes and Ctrl+C interrupts the running program.
 
 In an editable buffer, Ctrl+H opens Replace, Ctrl+Y redoes and Ctrl+Space
 requests suggestions. In the integrated terminal these keys send Ctrl+H,
 Ctrl+Y and NUL. Ctrl+J passes through as native Control+J for a line feed
 in the terminal and toggles the panel elsewhere. Ctrl+Shift+F finds terminal text, Ctrl+Shift+T creates a
 terminal and **Ctrl+Shift+W kills the active terminal**. Ctrl+PageUp/Down
-focuses the previous/next terminal group. Ctrl+Space relies on both the
+focuses the previous/next terminal group. In the text editor, those
+same keys switch adjacent editor tabs. Ctrl+Tab uses recency order and
+completes when you release Control. Ctrl+Space relies on both the
 Karabiner rule and the editor block. Use Super+Space for Spotlight.
 
 The usual editor defaults cover Ctrl+P, Ctrl+Shift+P, Ctrl+Shift+F/H,
@@ -435,6 +459,9 @@ it may appear under the standard name and bundle ID.
 |---|---|---|
 | Previous tab | `Ctrl+PageUp` | Left Control + Page Up or Left Control + Globe + Up |
 | Next tab | `Ctrl+PageDown` | Left Control + Page Down or Left Control + Globe + Down |
+| New tab / close tab | Ctrl+T / Ctrl+W | Left Control + T/W |
+| Reload / find | Ctrl+R / Ctrl+F | Left Control + R/F |
+| Paste without formatting | Ctrl+Shift+V | Left Control + Shift + V |
 | Reopen a closed tab | `Ctrl+Shift+T` | Left Control + Shift + T |
 | Back / forward | Alt+Left/Right | Either Command + Left/Right |
 | Home page | Alt+Home | Either Command + Home or Globe + Left with Command |
@@ -548,8 +575,10 @@ merges Linux-style native editing behavior into
 `~/Library/KeyBindings/DefaultKeyBinding.dict` and focus-aware bindings into VS
 Code and VSCodium when their user config directories exist. Finally it runs the
 complete verifier against the installed result. Restart open native
-applications such as Notes after installation; Karabiner and the editors do
-not need a restart.
+apps such as TextEdit and Notes after installing the AppKit bindings.
+Relaunch Finder after file transfers finish if Home and End still scroll
+instead of moving the cursor while renaming. Karabiner, VS Code and
+VSCodium do not need a restart.
 
 If post-install verification finds a manual macOS setting that still needs
 attention, the installer exits unsuccessfully after reporting it, but does not
@@ -742,8 +771,8 @@ contains the expected and received bytes for each completed check. Omit
 `--report` for screen output only. Use a fresh local terminal and avoid
 pasting text during the test.
 
-The 36 checks cover Control+A through Z, selection, deletion, line navigation
-and arrow sequences. The checker temporarily reads raw bytes, so it tests
+The 38 checks cover Control+A through Z, selection, deletion, line navigation
+and arrow sequences, plus Alt+B and Alt+F. The checker temporarily reads raw bytes, so it tests
 terminal output independently of shell bindings. Tab switching and the
 effect of those bytes in a particular program need separate checks.
 
@@ -859,7 +888,7 @@ and open a fresh Apple Terminal window afterward.
 | Ctrl+Globe+Right | ESC [ 1 ; 5 F | File end | Line end |
 
 Run `./scripts/check-terminal --linux-keys` for the four physical keys.
-The default 36-key check expects the original deletion sequences.
+The default 38-key check expects the original deletion sequences.
 Ctrl+W still sends the search shortcut in nano.
 
 The option applies to **every tab in Apple Terminal** on U.S. and ABC layouts.
@@ -982,9 +1011,18 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-desktop build
 # Allow Linux Keyboard Check in Privacy & Security → Accessibility.
 ./scripts/check-desktop finder
+./scripts/check-desktop finder-editing
+./scripts/check-desktop textedit
 ./scripts/check-desktop chrome
+./scripts/check-desktop chrome-beta
+./scripts/check-desktop chrome-editing
+./scripts/check-desktop chrome-beta-editing
+./scripts/check-desktop safari-editing
+./scripts/check-desktop firefox-editing
 ./scripts/check-desktop code
 ./scripts/check-desktop codium
+./scripts/check-desktop code-daily
+./scripts/check-desktop codium-daily
 # With Homebrew GNU nano and U.S. input
 ./scripts/check-desktop code-nano
 ./scripts/check-desktop codium-nano
@@ -992,6 +1030,30 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-terminal --desktop
 ./scripts/check-terminal --desktop-linux-keys
 ```
+
+Use U.S. input and English browser labels for these checks. The `chrome`
+and `chrome-beta` checks open ten local tabs to distinguish Ctrl+9 (last
+tab) from selecting the ninth tab. They also verify new, close, reopen,
+reload, Find, address focus and history navigation.
+
+The browser editing checks verify the focus role, caret,
+selection and word deletion in single-line and multiline fields, then
+check page scrolling. Chrome and Chrome Beta use temporary profiles with
+the apps in `/Applications`. Safari and Firefox open a local test page in
+your browser, which may record it in history. Finish any first-run prompts
+before testing. The checker closes the test tab if it still has focus.
+
+The TextEdit check opens a temporary text file. The Finder editing check
+uses a temporary folder in list view and cancels the rename. Both check
+caret position, selection, word deletion and undo. Install the AppKit
+bindings and relaunch the apps before testing.
+
+The daily editor checks use U.S. input, English UI labels and the bundled
+JavaScript language support. They save and compare edits in a disposable
+file and check tab switching, Find and Replace, Quick Open, the Command
+Palette, search, comments, line movement, next occurrence, suggestions,
+rename and go to definition. The separate `code` and `codium` checks
+verify which terminal receives input after Ctrl+PageUp and Ctrl+PageDown.
 
 The two nano checks use an isolated copy of the optional editor bindings.
 Each runs GNU nano from Bash and zsh and checks the saved multi-page
@@ -1011,7 +1073,7 @@ the reference bindings. VS Code or VSCodium must be installed
 in Applications or your user Applications folder.
 The terminal test expects a standalone terminal that accepts dynamic
 window titles. Keep it focused, outside SSH and tmux. A unique title
-acknowledges each of the 36 checks. If the title does not update, use
+acknowledges each of the 38 checks. If the title does not update, use
 the guided check. Remove the app and its Accessibility entry when finished.
 
 ### Installed configuration

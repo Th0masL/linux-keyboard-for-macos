@@ -140,6 +140,7 @@ def install() -> int:
     verb = "Installed" if changed else "Confirmed"
     print(f"{verb} AppKit Linux-editing bindings -> {TARGET}")
     print("Restart open native applications (including Notes) before testing.")
+    print("If Home/End still scroll during rename, relaunch Finder after file transfers finish.")
     return 0
 
 

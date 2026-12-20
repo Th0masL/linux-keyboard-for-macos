@@ -28,6 +28,14 @@ SHELL_CASES = [
     (b"emit one two\x17X", "one X"),
     (b"emit one two" + LEFT + DELETE, "one wo"),
     (b"one two\x01emit \x05X", "one twoX"),
+    (b"emit findme", "findme"),
+    (b"emit unrelated", "unrelated"),
+    (b"\x12findme\x05X", "findmeX"),  # reverse history search, then End
+    (b"discard kept\x1bb\x15emit ", "kept"),
+    (b"emit keep discard\x1bb\x0bX", "keep X"),
+    (b"emit one two\x1bbX", "one Xtwo"),
+    (b"emit one two\x1bb\x1bb\x1bfX", "oneX two"),
+    (b"emit clear\x0cX", "clearX"),  # Ctrl+L must preserve the input
 ]
 # In Vim Insert mode Ctrl+Right goes to the next word start.
 VIM_CASES = [
@@ -147,7 +155,7 @@ interrupt_probe() {
 """ + shlex.quote(nano_path) + " results\n"
         setup = f"""cat > init <<'END_INIT'
 {snippet}
-emit() {{ printf '%s\\n' "$*" >> results; }}
+emit() {{ printf '%s\\n' "$*" >> results; echo LINE_SAVED; }}
 PS1='SHELL_READY> '
 END_INIT"""
         command = "env PS1=INIT_READY " + ("bash --noprofile --norc -i" if program == "bash" else "zsh -fi")
@@ -236,7 +244,7 @@ def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano"):
             cases = SHELL_CASES
             for keys, _ in cases:
                 os.write(master, keys + b"\r")
-                receive(b"SHELL_READY>")
+                receive(b"LINE_SAVED")
             os.write(master, b"exit\r")
         output = receive(b"END_RESULTS").replace(b"\r", b"")
         actual = output.split(b"BEGIN_RESULTS\n")[-1].split(b"END_RESULTS")[0].decode().splitlines()

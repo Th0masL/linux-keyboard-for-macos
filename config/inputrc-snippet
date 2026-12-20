@@ -3,6 +3,10 @@
 "\e[1;5B": history-search-forward
 "\e[1;5C": forward-word
 "\e[1;5D": backward-word
+"\eb": backward-word
+"\ef": forward-word
+"\C-u": unix-line-discard
+"\C-k": kill-line
 "\C-w": unix-word-rubout
 "\ed": kill-word
 "\e[3~": delete-char
