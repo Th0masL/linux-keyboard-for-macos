@@ -200,6 +200,29 @@ class KarabinerProfileManagerTests(unittest.TestCase):
             manager.install("Linux")
             write.assert_not_called()
 
+    def test_cli_normalization_does_not_trigger_backups(self):
+        ref = manager.read_json(manager.REFERENCE)
+        ref["profiles"][1]["simple_modifications"].append(
+            {"from": {"key_code": "a"}, "to": [{"key_code": "b"}]})
+        manager.write_json(manager.REFERENCE, ref)
+        manager.install("Linux")
+        live = manager.read_json(manager.LIVE)
+        for profile in live["profiles"]:
+            profile.pop("selected", None)
+            profile.get("simple_modifications", []).reverse()
+        live["profiles"][-1]["selected"] = True
+        manager.write_json(manager.LIVE, live)
+        with mock.patch.object(manager, "write_json") as write, mock.patch.object(manager, "backup_live") as backup:
+            manager.install("Linux")
+            write.assert_not_called()
+            backup.assert_not_called()
+        ref["profiles"][1]["simple_modifications"].pop()
+        manager.write_json(manager.REFERENCE, ref)
+        manager.install("Linux")
+        updated = manager.read_json(manager.LIVE)
+        self.assertTrue(updated["profiles"][-1]["selected"])
+        self.assertEqual(len(manager.find_profile(updated, "Linux")["simple_modifications"]), 1)
+
     def test_preview_and_reinstall_protect_edits(self):
         manager.install("Linux", preview=True)
         self.assertFalse(manager.STATE.exists())
@@ -266,6 +289,28 @@ class KarabinerProfileManagerTests(unittest.TestCase):
         manager.OPTIONS.unlink()
         self.assertEqual(manager.uninstall(), 0)
 
+    def test_desktop_shortcuts_are_opt_in_and_respect_utm(self):
+        manager.REFERENCE = ROOT / "config/karabiner.json"
+        def local(name):
+            rules = manager.reference_profile(name)["complex_modifications"]["rules"]
+            return [m for rule in rules if rule["description"].startswith("local:")
+                    for m in rule["manipulators"]]
+
+        self.assertEqual(local("Linux"), [])
+        for option, count in (("spotlight_clipboard", 1), ("workspace_page_keys", 4)):
+            manager.write_json(manager.OPTIONS, {option: True})
+            self.assertEqual(len(local("Linux")), count)
+            excluded = local("Linux" + manager.UTM_SUFFIX)
+            self.assertEqual(len(excluded), count)
+            for m in excluded:
+                self.assertTrue(any(c["type"] == "frontmost_application_unless" and
+                                    any(re.search(pat, "com.utmapp.UTM") for pat in c["bundle_identifiers"])
+                                    for c in m.get("conditions", [])))
+        manager.write_json(manager.OPTIONS, {"spotlight_clipboard": True})
+        with mock.patch.object(Path, "home", return_value=self.root):
+            manager.install("Linux", preview=True)
+        self.assertIn("Super+V needs", self.output.getvalue())
+
     def test_extra_terminal_scope(self):
         manager.customize(self.layout, False, {"linux_terminal_apps": ["ghostty", "ghostty"]})
         rules = self.layout["complex_modifications"]["rules"]
@@ -282,6 +327,7 @@ class KarabinerProfileManagerTests(unittest.TestCase):
                         {"linux_editor_terminal_keys": 1}, {"linux_remote_keys": "yes"},
                         {"linux_terminal_apps": "kitty"}, {"linux_terminal_apps": ["*"]},
                         {"exclude": [".*"]}, {"disable_groups": ["UTM"]},
+                        {"workspace_page_keys": 1}, {"spotlight_clipboard": "true"},
                         {"unknown": "flag"}, {"rectangle_displays": 1}, {"terminal": "a.b; exit"}):
             manager.write_json(manager.OPTIONS, options)
             with self.assertRaises(ValueError):

@@ -1,5 +1,5 @@
 // Optional GUI tests. Send fixed macOS outputs directly to a fixture's PID.
-// No global event tap, keyboard recording, clipboard access or permission changes.
+// No global event tap, keyboard recording, clipboard reads or permission changes.
 import AppKit
 import ApplicationServices
 
@@ -90,6 +90,70 @@ func finder() throws {
 
 // Reset only the selection in a known scratch document or folder name.
 // Check the current value again before every edit and after undo.
+// Opt-in only. Supply HTML and RTF as well as a plain representation so
+// a regular paste has to preserve styling before plain paste can pass.
+let pasteToken = "FreshPaste"
+
+func pasteFixture(_ target: Target, plain: Bool, matchStyle: Bool) throws {
+    guard target.title().contains(id) else { throw Failure() }
+    let source = NSAttributedString(string: pasteToken, attributes: [
+        .font: NSFont.boldSystemFont(ofSize: 33), .foregroundColor: NSColor.red
+    ])
+    let data = try source.data(from: NSRange(location: 0, length: source.length),
+                               documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+    let html = "<b style='font-weight:700;color:red;font-size:33pt'>\(pasteToken)</b>"
+    let item = NSPasteboardItem()
+    guard item.setString(pasteToken, forType: .string), item.setData(data, forType: .rtf),
+          item.setString(html, forType: .html) else { throw Failure() }
+    let board = NSPasteboard.general
+    board.clearContents()
+    guard board.writeObjects([item]) else { throw Failure() }
+    let generation = board.changeCount
+    pauseFor(0.3)
+    guard generation == board.changeCount else { throw Failure() }
+    var flags: CGEventFlags = .maskCommand
+    if plain {
+        flags.insert(.maskShift)
+        if matchStyle { flags.insert(.maskAlternate) }
+    }
+    try target.key(id, 9, flags)
+}
+
+func textEditPaste() throws {
+    let doc = root.appendingPathComponent(id + ".rtf")
+    let base = NSAttributedString(string: "Base", attributes: [.font: NSFont.systemFont(ofSize: 14)])
+    try base.data(from: NSRange(location: 0, length: base.length),
+                  documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]).write(to: doc)
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    p.arguments = ["-b", "com.apple.TextEdit", doc.path]
+    try p.run()
+    p.waitUntilExit()
+    guard p.terminationStatus == 0,
+          let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").first
+        else { throw Failure() }
+    let b = Target(pid: app.processIdentifier)
+    try check("TextEdit scratch document") { b.title().contains(id) }
+    try b.key(id, 124, [.maskCommand, .maskSecondaryFn, .maskNumericPad])
+    for plain in [false, true] {
+        try pasteFixture(b, plain: plain, matchStyle: true)
+        try b.key(id, 1)
+        try check(plain ? "TextEdit match style" : "TextEdit rich paste") {
+            guard let text = try? NSAttributedString(url: doc, options: [:], documentAttributes: nil),
+                  text.string == base.string + pasteToken,
+                  let font = text.attribute(.font, at: base.length, effectiveRange: nil) as? NSFont,
+                  let ref = text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont else { return false }
+            if plain {
+                let color = text.attribute(.foregroundColor, at: base.length, effectiveRange: nil) as? NSColor
+                return font == ref && color == text.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+            }
+            return font.pointSize == 33 && NSFontManager.shared.traits(of: font).contains(.boldFontMask)
+        }
+        if !plain { try b.key(id, 6) }
+    }
+    try b.key(id, 13)
+}
+
 func nativeEditing(_ rename: Bool) throws {
     let text = rename ? id + " alpha beta" : "top\nalpha beta\nend"
     let path = root.appendingPathComponent(rename ? text : id + ".txt")
@@ -192,7 +256,12 @@ func closeFixture(_ process: Process) {
     }
 }
 
-func chrome(beta: Bool) throws {
+func chromiumName(_ mode: String) -> String {
+    if mode.hasPrefix("brave") { return "Brave Browser" }
+    return mode.hasPrefix("chrome-beta") ? "Google Chrome Beta" : "Google Chrome"
+}
+
+func chromium(_ mode: String) throws {
     let p = Process()
     let profile = root.appendingPathComponent("profile")
     var pages = [String]()
@@ -214,7 +283,7 @@ func chrome(beta: Bool) throws {
         try html.write(to: page, atomically: true, encoding: .utf8)
         pages.append(page.absoluteString)
     }
-    let name = beta ? "Google Chrome Beta" : "Google Chrome"
+    let name = chromiumName(mode)
     p.executableURL = URL(fileURLWithPath: "/Applications/\(name).app/Contents/MacOS/\(name)")
     p.arguments = ["--user-data-dir=" + profile.path, "--no-first-run", "--no-default-browser-check",
                    "--disable-sync", "--disable-background-networking", "--force-renderer-accessibility",
@@ -234,6 +303,15 @@ func chrome(beta: Bool) throws {
         try check("Ctrl+\(index + 1) selects tab \(tab)") {
             b.title().hasPrefix(id + "-\(tab) ") || b.title() == id + "-\(tab)"
         }
+    }
+    for (key, flags, tab, label) in [
+        (CGKeyCode(33), CGEventFlags([.maskCommand, .maskShift]), 9, "Ctrl+PageUp"),
+        (30, [.maskCommand, .maskShift], 10, "Ctrl+PageDown"),
+        (48, [.maskControl, .maskShift], 9, "Ctrl+Shift+Tab"),
+        (48, .maskControl, 10, "Ctrl+Tab")
+    ] {
+        try b.key(id, key, flags)
+        try check(label) { b.title().contains(id + "-\(tab)") }
     }
     try b.key(id, 17)
     try check("new tab") { b.title().hasPrefix("New Tab") }
@@ -284,13 +362,160 @@ func chrome(beta: Bool) throws {
     try b.key(id, 121, pageMods)
     try b.key(id, 18)
     try check("move tab right") { b.title().contains(id + "-1") }
+    // Give the second window two tabs so closing a single tab cannot pass.
+    try b.key(id, 45)
+    try check("new browser window") { b.title().hasPrefix("New Tab") }
+    try b.key("New Tab", 17)
+    pauseFor(0.6)
+    try b.key("New Tab", 13)
+    try check("Ctrl+W keeps the second window") { b.title().hasPrefix("New Tab") }
+    try b.key("New Tab", 17)
+    pauseFor(0.6)
+    try b.key("New Tab", 13, [.maskCommand, .maskShift])
+    if mode == "brave" {
+        // A fresh Brave profile can ask before closing a multi-tab window.
+        // Confirm the exact prompt, then cancel. Never choose "Close all".
+        func hasButton(_ item: AXUIElement, _ name: String, _ depth: Int = 10) -> Bool {
+            guard depth > 0 else { return false }
+            if attr(item, "AXRole") as? String == "AXButton",
+               attr(item, "AXTitle") as? String == name { return true }
+            return (attr(item, "AXChildren") as? [AXUIElement] ?? []).contains {
+                hasButton($0, name, depth - 1)
+            }
+        }
+        let app = AXUIElementCreateApplication(b.pid)
+        func closePrompt() -> Bool {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == b.pid,
+                  let focused = attr(app, "AXFocusedWindow") else { return false }
+            let sheet = focused as! AXUIElement
+            return attr(sheet, "AXRole") as? String == "AXSheet"
+                && hasButton(sheet, "Close all") && hasButton(sheet, "Cancel")
+        }
+        try check("Alt+F4 requests whole-window close") {
+            b.title().contains(id + "-1#page2") || closePrompt()
+        }
+        if closePrompt() {
+            // Modal sheets have an empty title. Target this isolated PID only.
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)
+                    else { throw Failure() }
+                event.flags = []
+                event.postToPid(b.pid)
+            }
+            try check("Brave close confirmation cancelled") { b.title().hasPrefix("New Tab") }
+            try b.key("New Tab", 13)
+            pauseFor(0.5)
+            try b.key("New Tab", 13)
+        }
+    }
+    try check("original window remains after close test") { b.title().contains(id + "-1#page2") }
     try b.key(id, 32, [.maskCommand, .maskAlternate])
     try check("source tab") { b.title().contains("tab1.html") }
+    // Only the disposable Chromium profile may open these internal pages.
+    try b.key("tab1.html", 18)
+    try check("return from source") { b.title().contains(id + "-1#page2") }
+    try b.key(id, 38, [.maskCommand, .maskShift])
+    let downloads = ["Downloads", "Download History"]
+    try check("downloads") { downloads.contains(where: b.title().hasPrefix) }
+    guard let title = downloads.first(where: b.title().hasPrefix) else { throw Failure() }
+    try b.key(title, 18)
+    try check("return from downloads") { b.title().contains(id + "-1#page2") }
+    try b.key(id, 16)
+    try check("history") { b.title().hasPrefix("History") }
+}
+
+// Use only the two local fixture titles as targets in an existing browser.
+func openBrowserPage(_ page: URL, safari: Bool) throws -> Target {
+    let bundle = safari ? "com.apple.Safari" : "org.mozilla.firefox"
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    if let url = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.bundleURL {
+        p.arguments = ["-a", url.path, page.path]
+    } else {
+        p.arguments = ["-b", bundle, page.path]
+    }
+    try p.run()
+    p.waitUntilExit()
+    guard p.terminationStatus == 0,
+          let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
+        else { throw Failure() }
+    return Target(pid: app.processIdentifier)
+}
+
+func browserTabs(safari: Bool) throws {
+    func page(_ index: Int) throws -> URL {
+        let url = root.appendingPathComponent("tab\(index).html")
+        let html = """
+            <!doctype html><meta charset="utf-8"><title>\(id)-\(index)!</title>
+            <p>Keyboard check</p>
+            <script>
+            const initial = innerWidth;
+            const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+            function update() {
+              document.title = '\(id)-\(index)!' + location.hash +
+                (reloaded ? '-reload' : '') + (innerWidth < initial - 30 ? '-zoom' : '');
+            }
+            onhashchange = onresize = update;
+            addEventListener('keydown', e => { if (e.key === 'x') location.hash = 'next'; });
+            update();
+            </script>
+            """
+        try html.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+    let b = try openBrowserPage(page(1), safari: safari)
+    defer {
+        for _ in 0..<2 where b.title().contains(id) {
+            try? b.key(id, 13)
+            pauseFor(0.5)
+        }
+    }
+    func tab(_ index: Int, _ label: String) throws {
+        try check(label) { b.title().contains("\(id)-\(index)!") }
+        pauseFor(0.5)
+    }
+    try tab(1, "first local tab")
+    guard try openBrowserPage(page(2), safari: safari).pid == b.pid else { throw Failure() }
+    try tab(2, "second local tab")
+    let pageFlags: CGEventFlags = [.maskControl, .maskNumericPad, .maskSecondaryFn]
+    let bracketFlags: CGEventFlags = [.maskCommand, .maskShift]
+    try b.key(id, safari ? 33 : 116, safari ? bracketFlags : pageFlags)
+    try tab(1, "Ctrl+PageUp")
+    try b.key(id, safari ? 30 : 121, safari ? bracketFlags : pageFlags)
+    try tab(2, "Ctrl+PageDown")
+    try b.key(id, 48, [.maskControl, .maskShift])
+    try tab(1, "Ctrl+Shift+Tab")
+    try b.key(id, 48, .maskControl)
+    try tab(2, "Ctrl+Tab")
+    try b.key(id, 13)
+    try tab(1, "close second tab")
+    try b.key(id, 17, [.maskCommand, .maskShift])
+    try tab(2, "reopen second tab")
+    try b.key(id, 53, [])
+    try b.key(id, 7, [])
+    try check("navigate") { b.title().contains(id + "-2!#next") }
+    try b.key(id, 33)
+    try check("back") { b.title().contains(id + "-2!") && !b.title().contains("#next") }
+    try b.key(id, 30)
+    try check("forward") { b.title().contains(id + "-2!#next") }
+    try b.key(id, 15)
+    try check("reload") { b.title().contains(id + "-2!#next-reload") }
+    try b.key(id, 24)
+    try check("zoom in") { b.title().contains(id) && b.title().contains("-zoom") }
+    try b.key(id, 29)
+    try check("reset zoom") { b.title().contains(id) && !b.title().contains("-zoom") }
+    try b.key(id, 37)
+    try check("address field") {
+        guard let value = attr(AXUIElementCreateApplication(b.pid), "AXFocusedUIElement") else { return false }
+        let field = value as! AXUIElement
+        return (attr(field, "AXValue") as? String ?? "").contains("tab2.html")
+    }
+    try b.key(id, 53, [])
 }
 
 // Measure actual selection offsets and page scroll, independently of
 // the key events. A fresh local document keeps history checks isolated.
-func browserEditing(_ mode: String) throws {
+func browserEditing(_ mode: String, paste: Bool) throws {
     let profile = root.appendingPathComponent("profile")
     try fm.createDirectory(at: profile, withIntermediateDirectories: false)
     let page = root.appendingPathComponent("editing.html")
@@ -298,6 +523,7 @@ func browserEditing(_ mode: String) throws {
         <!doctype html><meta charset="utf-8"><title>\(id)-ready!</title>
         <style>body{height:500vh} textarea{display:block;width:40em;height:7em}</style>
         <input id="line" aria-label="\(id)" autofocus><textarea id="multi"></textarea>
+        <div contenteditable="true" id="rich"></div>
         <script>
         function report(state) {
           const title = '\(id)-' + state + '!';
@@ -305,6 +531,16 @@ func browserEditing(_ mode: String) throws {
         }
         function observe() {
           const field = document.activeElement;
+          if (field.id === 'rich') {
+            if (!field.textContent) return report('paste');
+            if (field.textContent !== '\(pasteToken)') return report('unexpected');
+            const base = getComputedStyle(field);
+            const styles = [...field.querySelectorAll('*')].map(e => getComputedStyle(e));
+            const rich = styles.some(s => Number(s.fontWeight) >= 600 && s.color === 'rgb(255, 0, 0)');
+            const plain = styles.every(s => s.fontWeight === base.fontWeight &&
+              s.color === base.color && s.fontSize === base.fontSize);
+            return report(rich ? 'rich' : plain ? 'plain' : 'mixed');
+          }
           if (field.matches('input,textarea')) {
             const multi = field.id === 'multi';
             const value = field.value;
@@ -320,9 +556,13 @@ func browserEditing(_ mode: String) throws {
         }
         addEventListener('keydown', e => {
           if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-          if (!['a','b','c'].includes(e.key)) return;
+          if (!['a','b','c','d'].includes(e.key)) return;
           e.preventDefault();
-          if (e.key === 'c') {
+          if (e.key === 'd') {
+            const box = document.getElementById('rich');
+            box.textContent = '';
+            box.focus();
+          } else if (e.key === 'c') {
             document.activeElement.blur();
             scrollTo(0, innerHeight * 2);
           } else {
@@ -347,24 +587,10 @@ func browserEditing(_ mode: String) throws {
     let safari = mode == "safari-editing"
     let firefox = mode == "firefox-editing"
     let existingBrowser = safari || firefox
-    let beta = mode == "chrome-beta-editing"
-    let name = existingBrowser ? (safari ? "Safari" : "Firefox") : (beta ? "Google Chrome Beta" : "Google Chrome")
+    let name = existingBrowser ? (safari ? "Safari" : "Firefox") : chromiumName(mode)
     let browser: Target
     if existingBrowser {
-        let bundle = safari ? "com.apple.Safari" : "org.mozilla.firefox"
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first,
-           let url = app.bundleURL {
-            p.arguments = ["-a", url.path, page.path]
-        } else {
-            p.arguments = ["-b", bundle, page.path]
-        }
-        try p.run()
-        p.waitUntilExit()
-        guard p.terminationStatus == 0,
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
-            else { throw Failure() }
-        browser = Target(pid: app.processIdentifier)
+        browser = try openBrowserPage(page, safari: safari)
     } else {
         p.executableURL = URL(fileURLWithPath: "/Applications/\(name).app/Contents/MacOS/\(name)")
         p.arguments = ["--user-data-dir=" + profile.path, "--no-first-run", "--no-default-browser-check",
@@ -402,6 +628,15 @@ func browserEditing(_ mode: String) throws {
             return focusField(window as! AXUIElement, 18)
         }
     }
+    if paste {
+        for plain in [false, true] {
+            try browser.key(id, 2, [])
+            try expect("paste target", "paste")
+            try pasteFixture(browser, plain: plain, matchStyle: safari)
+            try expect(plain ? "plain paste" : "rich paste", plain ? "plain" : "rich")
+        }
+        return
+    }
     func expectRole(_ role: String) throws {
         try check(name + " focus " + role) {
             guard let element = attr(AXUIElementCreateApplication(browser.pid), "AXFocusedUIElement")
@@ -420,11 +655,14 @@ func browserEditing(_ mode: String) throws {
             try expect("reset", "\(field):\(pos):\(pos):original")
         }
         let option: CGEventFlags = [.maskAlternate, .maskNumericPad, .maskSecondaryFn]
-        let moves: [(CGKeyCode, String, Int, CGEventFlags)] = [
+        var moves: [(CGKeyCode, String, Int, CGEventFlags)] = [
             (123, "Home", start, command), (124, "End", end, command),
             (126, "Ctrl+Home", 0, command), (125, "Ctrl+End", multi ? 18 : 10, command),
             (123, "Ctrl+Left", start, option), (124, "Ctrl+Right", end, option)
         ]
+        if multi {
+            moves += [(126, "Ctrl+Up", start, option), (125, "Ctrl+Down", end, option)]
+        }
         for (key, label, edge, flags) in moves {
             for shift in [false, true] {
                 try reset()
@@ -842,11 +1080,23 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false) throws {
     pauseFor(0.7)
     try target.key(id, 14)
     try check("Ctrl+Shift+W closes second terminal") { exists("ok-1-\(keys.count + 1)") }
+    try target.key(id, 13, [.maskCommand, .maskControl, .maskShift])
+    try check("Alt+F4 closes the window from terminal focus") {
+        if !p.isRunning { return true }
+        let app = AXUIElementCreateApplication(target.pid)
+        return (attr(app, "AXWindows") as? [AXUIElement])?.isEmpty == true
+    }
 }
 
 func run() throws {
     let args = CommandLine.arguments
-    guard args.count == 3, ["finder", "finder-editing", "textedit", "chrome", "chrome-beta", "chrome-editing", "chrome-beta-editing", "safari-editing", "firefox-editing", "terminal", "terminal-linux", "code", "codium", "code-nano", "codium-nano", "code-daily", "codium-daily"].contains(args[1]), UUID(uuidString: args[2]) != nil
+    let pasteModes = ["textedit", "chrome-editing", "chrome-beta-editing", "brave-editing",
+                      "safari-editing", "firefox-editing"]
+    let modes = pasteModes + ["safari-tabs", "firefox-tabs", "finder", "finder-editing",
+                              "chrome", "chrome-beta", "brave", "terminal", "terminal-linux",
+                              "code", "codium", "code-nano", "codium-nano", "code-daily", "codium-daily"]
+    let paste = args.count == 4 && args[3] == "--replace-clipboard" && pasteModes.contains(args[1])
+    guard args.count == 3 || paste, modes.contains(args[1]), UUID(uuidString: args[2]) != nil
         else { throw Failure() }
     log("Testing " + args[1] + " " + args[2])
     guard AXIsProcessTrusted() else {
@@ -857,10 +1107,12 @@ func run() throws {
                            attributes: [.posixPermissions: 0o700])
     defer { try? fm.removeItem(at: root) }
     switch args[1] {
+    case "firefox-tabs", "safari-tabs": try browserTabs(safari: args[1] == "safari-tabs")
     case "finder": try finder()
+    case "textedit" where paste: try textEditPaste()
     case "finder-editing", "textedit": try nativeEditing(args[1] == "finder-editing")
-    case "chrome", "chrome-beta": try chrome(beta: args[1] == "chrome-beta")
-    case "chrome-editing", "chrome-beta-editing", "safari-editing", "firefox-editing": try browserEditing(args[1])
+    case "chrome", "chrome-beta", "brave": try chromium(args[1])
+    case "chrome-editing", "chrome-beta-editing", "brave-editing", "safari-editing", "firefox-editing": try browserEditing(args[1], paste: paste)
     case "code", "codium": try editor(args[1] == "codium")
     case "code-daily", "codium-daily": try editor(args[1] == "codium-daily", daily: true)
     case "code-nano", "codium-nano": try editor(args[1] == "codium-nano", nano: true)

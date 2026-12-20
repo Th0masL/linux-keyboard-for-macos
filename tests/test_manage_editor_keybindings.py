@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,7 @@ class EditorReferenceTests(unittest.TestCase):
             binding, = [b for b in bindings if b["key"] == key and b["when"] == scope]
             return binding
 
+        self.assertEqual(lookup("cmd+ctrl+shift+w", "isMac")["command"], "workbench.action.closeWindow")
         for key, line, document, sequence in [
             ("home", "cursorHome", "cursorTop", "\x01"),
             ("end", "cursorEnd", "cursorBottom", "\x05"),
@@ -222,6 +224,55 @@ class EditorKeybindingManagerTests(unittest.TestCase):
         self.assertEqual(len(installed), 3)
         self.assertEqual(manager.uninstall(), 0)
         self.assertEqual(self.code.read_text(encoding="utf-8"), original)
+
+    def test_upgrade_preserves_later_overrides_and_warns_about_the_key(self):
+        self.code.parent.mkdir(parents=True)
+        manager.install()
+        override = '{"key":"CMD+C","when":"terminalFocus","command":"custom"}'
+        self.code.write_text(self.code.read_text().rstrip()[:-1] + ', ' + override + ']')
+        self.write_reference([self.binding("cmd+c", "\x03"), self.binding("cmd+d", "\x04")])
+        manager.install()
+        content = self.code.read_text()
+        self.assertLess(content.index(manager.END_MARKER), content.index(override))
+        self.assertIn("overlapping custom bindings for cmd+c", self.output.getvalue())
+        manager.audit(self.code)
+        self.assertIn("CONFLICT\tcmd+c", self.output.getvalue())
+        manager.uninstall()
+        self.assertIn(override, self.code.read_text())
+
+    def test_user_supplied_bindings_can_replace_the_entire_block(self):
+        self.code.parent.mkdir(parents=True)
+        manager.install()
+        current = self.code.read_text().rstrip()[:-1]
+        duplicate = self.reference.read_text().strip()[1:-1]
+        self.code.write_text(current + ", " + duplicate + "]")
+        manager.install()
+        self.assertNotIn(manager.BEGIN_MARKER, self.code.read_text())
+        self.assertFalse(self.state.exists())
+        manager.install()
+        manager.uninstall()
+        self.assertIn(duplicate, self.code.read_text())
+
+    def test_conflicts_ignore_unrelated_scopes_and_removal_commands(self):
+        reference = [self.binding("cmd+shift+c", "test")]
+        for scope, command, expected in [
+            ("editorTextFocus", "custom", []), ("terminalFocus", "-custom", []),
+            ("terminalFocus", "custom", ["cmd+shift+c"]), ("", "custom", ["cmd+shift+c"])
+        ]:
+            custom = {"key": "shift+cmd+c", "command": command, "when": scope}
+            self.assertEqual(manager.conflict_keys([custom], reference), expected)
+
+    def test_failed_upgrade_keeps_previous_ownership(self):
+        self.code.parent.mkdir(parents=True)
+        manager.install()
+        before = self.code.read_bytes(), self.state.read_bytes()
+        self.write_reference([self.binding("cmd+d", "\x04")])
+        with mock.patch.object(manager, "atomic_write_text", side_effect=OSError("test")):
+            with self.assertRaises(OSError):
+                manager.install()
+        self.assertEqual((self.code.read_bytes(), self.state.read_bytes()), before)
+        manager.uninstall()
+        self.assertFalse(self.code.exists())
 
     def test_reinstall_is_idempotent(self) -> None:
         self.code.parent.mkdir(parents=True)

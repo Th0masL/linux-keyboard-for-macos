@@ -176,6 +176,10 @@ def layout(except_utm: bool) -> dict[str, Any]:
         ("right_option", "right_control"),
     ]
     if except_utm:
+        # Keep a physical Right Control distinct from the rotated Right
+        # Option until the guest passthrough decision. Right Command is free
+        # at this stage because the physical key already maps to Right Option.
+        simple.append(("right_control", "right_command"))
         # Simple modifications run first. Undo each mapping in UTM, including
         # when Shift or another modifier is already held.
         rule("UTM: pass physical modifiers through to the guest", *(
@@ -187,6 +191,12 @@ def layout(except_utm: bool) -> dict[str, Any]:
             }
             for physical, mapped in simple
         ))
+        rule("UTM: restore external Right Control outside guest apps", {
+            "type": "basic",
+            "from": {"key_code": "right_command", "modifiers": {"optional": ["any"]}},
+            "to": [{"key_code": "right_control"}],
+            "conditions": condition("frontmost_application_unless", UTM),
+        })
 
     controls = [
         ("c", "interrupt"), ("z", "suspend"), ("d", "delete character / EOF"),
@@ -441,9 +451,19 @@ def layout(except_utm: bool) -> dict[str, Any]:
     rule("window: [3]/[4]+Backtick cycles windows of the current application",
          man("grave_accent_and_tilde", "option", "grave_accent_and_tilde", "left_command", global_scope),
          man("grave_accent_and_tilde", "option+shift", "grave_accent_and_tilde", "left_command+left_shift", global_scope))
-    rule("window: [3]/[4]+F4 closes the current tab/window",
-         man("f4", "option", "w", "left_command", global_scope),
-         man("f4", "option+fn", "w", "left_command", global_scope + MEDIA_KEYS))
+    # Cmd+Shift+W kills an integrated terminal in the editor bindings.
+    # Route window close separately and suppress repeats on a held F4.
+    close_actions = []
+    for scope, target in (
+        (IF_BROWSER, "left_command+left_shift"),
+        (IF_EDITOR, "left_command+left_control+left_shift"),
+        (condition("frontmost_application_unless", BROWSERS + EDITORS + excluded), "left_command"),
+    ):
+        for source, mode in (("option", []), ("option+fn", MEDIA_KEYS)):
+            action = man("f4", source, "w", target, scope + mode)
+            action["to"][0]["repeat"] = False
+            close_actions.append(action)
+    rule("window: Alt+F4 closes browser and editor windows, Cmd+W elsewhere", *close_actions)
     # The stock Halves shortcuts also consume terminal Control+arrows.
     # Bind Left and Right separately in macOS Keyboard Shortcuts > Windows.
     rule("window: Super+arrows tile left/right, fill or restore",

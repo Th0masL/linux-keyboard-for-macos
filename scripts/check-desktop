@@ -41,10 +41,18 @@ PLIST
     fi
     echo "Built $app"
     exit 0 ;;
-  finder|finder-editing|textedit|chrome|chrome-beta|chrome-editing|chrome-beta-editing|safari-editing|firefox-editing|code|codium|code-nano|codium-nano|code-daily|codium-daily) ;;
+  finder|finder-editing|textedit|chrome|chrome-beta|brave|chrome-editing|chrome-beta-editing|brave-editing|safari-editing|firefox-editing|safari-tabs|firefox-tabs|code|codium|code-nano|codium-nano|code-daily|codium-daily) ;;
   terminal|terminal-linux) [[ $# == 2 && "$2" =~ ^[0-9a-f-]{36}$ ]] || exit 2 ;;
-  *) echo "usage: $0 build | finder | finder-editing | textedit | chrome | chrome-beta | chrome-editing | chrome-beta-editing | safari-editing | firefox-editing | code | codium | code-nano | codium-nano | code-daily | codium-daily" >&2; exit 2 ;;
+  *) echo "usage: $0 build | finder | finder-editing | textedit | chrome | chrome-beta | brave | chrome-editing | chrome-beta-editing | brave-editing | safari-editing | firefox-editing | safari-tabs | firefox-tabs | code | codium | code-nano | codium-nano | code-daily | codium-daily" >&2; exit 2 ;;
 esac
+if [[ "$1" != terminal && "$1" != terminal-linux && $# != 1 ]]; then
+  case "$1" in
+    textedit|chrome-editing|chrome-beta-editing|brave-editing|safari-editing|firefox-editing)
+      [[ $# == 2 && "$2" == --replace-clipboard ]] || exit 2
+      echo "Replacing the clipboard with formatted test text." ;;
+    *) exit 2 ;;
+  esac
+fi
 codesign --verify --strict "$app"
 mkdir -p "$HOME/Library/Logs"
 mkdir "$log.lock" || exit 1
@@ -53,7 +61,11 @@ token="$(uuidgen)"
 if [[ "$1" == terminal || "$1" == terminal-linux ]]; then
   token="$2"
 fi
-open -g -n -W "$app" --args "$1" "$token"
+if [[ "${2:-}" == --replace-clipboard ]]; then
+  open -g -n -W "$app" --args "$1" "$token" --replace-clipboard
+else
+  open -g -n -W "$app" --args "$1" "$token"
+fi
 grep -Fxq "Testing $1 $token" "$log" || { echo "No fresh result" >&2; exit 1; }
 cat "$log"
 grep -Fxq Finished "$log"

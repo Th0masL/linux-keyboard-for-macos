@@ -10,7 +10,7 @@ and still need a physical test.
   focus clauses in the generated configuration.
 - **Engine** tests replay physical key events through Karabiner 17.0.0
   with simulated application and input-source changes. The macOS VM passed
-  2,877 cases per profile, including terminal sequences, Finder, navigation,
+  3,234 cases per profile, including terminal sequences, Finder, navigation,
   window shortcuts and UTM passthrough. These checks end at the output queue.
 - **Behavior** tests send events to a real text component or bytes to a
   shell and check the resulting selection, text or command line.
@@ -24,7 +24,7 @@ and still need a physical test.
 
 ## Latest validation boundary
 
-The VM passed **2,877 default cases and 85 custom cases per profile** in
+The VM passed **3,234 default cases and 129 custom cases per profile** in
 the Karabiner engine. Local choices include Super taps, app pins,
 display actions and VM exclusions. Rectangle actions are verified as commands only.
 
@@ -38,16 +38,17 @@ control bytes. The engine only checks what reaches an app. A shortcut can
 be unassigned or perform a different action in the app, such as Ctrl+H
 for browser history, Finder hidden files or editor Replace.
 
-The VM ran these additional checks with disposable data and simulated macOS shortcuts. Clipboard and
-window checks used separate VM helpers. The checked-in Desktop Check
-does not read or replace the clipboard.
+The VM ran these additional checks with disposable data and simulated macOS shortcuts. Window and
+clipboard checks used separate VM helpers. The repository's Desktop Check
+only replaces clipboard contents with the explicit `--replace-clipboard`
+option. It does not read the previous contents.
 
 | Workflow | Verified behavior |
 |---|---|
-| Browsing | Chrome stable and Beta selected tabs 1–8 and the last of ten with Ctrl+9. Both passed new, close, reopen, reload, Find, address focus and back/forward. |
-| Clipboard | Chrome, Chrome Beta, Safari, Firefox, TextEdit, VS Code and VSCodium copied and cut test text, then restored it with regular paste and Ctrl+Shift+V. This checked text content only. Markdown keeps preview in both editors. |
-| Windows | Switched apps, cycled windows, closed a second Chrome window, toggled Show Desktop, filled, restored and tiled left and right. The VM's original tiling settings were restored and verified. Alt+F4 sends Cmd+W, which closes one tab in a tabbed window. |
-| Finder | Open, parent, Go to Folder and rename passed. A temporary file was copied, moved, sent to Trash and restored with Undo. Use Ctrl+C then Ctrl+Shift+V for moving files. |
+| Browsing | Chrome, Chrome Beta, Brave, Firefox and Safari selected tabs 1–8 and the last of ten with Ctrl+9. All five passed new, close, reopen, both tab directions, reload, Find, address focus, back/forward and zoom/reset. The ten-tab Safari and Firefox checks used separate VM fixtures. |
+| Clipboard | Chrome, Chrome Beta, Safari, Firefox, TextEdit, VS Code and VSCodium copied and cut test text, then restored it with regular paste and Ctrl+Shift+V. Markdown keeps preview in both editors. A separate rich-text check verified formatted and plain paste in TextEdit, Chrome, Chrome Beta, Brave, Firefox and Safari. |
+| Windows | Switched apps, cycled windows, closed a second Chrome window, toggled Show Desktop, filled, restored and tiled left and right. The VM's original tiling settings were restored and verified. The Alt+F4 output closed two-tab windows in Chrome, Chrome Beta, Safari and Firefox. Brave displayed its Close all confirmation. The checker cancelled it and verified that the original window remained open. It closed VS Code and VSCodium windows from terminal focus. Other apps outside the browser and editor rules keep Cmd+W. |
+| Finder | Open, parent, Go to Folder and rename passed. A temporary file was copied, moved, sent to Trash and restored with Undo. The optional Finder Cut helper moved files in all four views, handled multiple files and preserved rename editing. Escape, a new copy and replacing the clipboard cancelled the pending move. |
 | Terminals | Apple Terminal opened and closed a tab. Both integrated terminals created a second terminal and closed it with Ctrl+Shift+W. Bash and zsh passed 20 input edits each, including Ctrl+R/L/U/K/W and Alt+B/F, directly and through tmux on Linux and over SSH to macOS. Ctrl+L was checked for preserving the input line. |
 
 ### Terminal compatibility
@@ -72,16 +73,18 @@ Karabiner. It does not show that the host forwarded the physical key.
 | Area | Observed | Still to check |
 |---|---|---|
 | Finder file actions | VM Finder reported AXList in icon, column and gallery views and AXOutline in list view. Open worked on a selected scratch folder. Delete Immediately showed the item and Cancel button. Escape preserved the folder. The engine tested positive and missing role conditions. | Physical Finder shortcuts with role delivery from the live Karabiner service. |
-| Browser navigation | An isolated Chrome profile passed back, forward, zoom, reset, address focus, tab selection, tab movement, source, downloads and history. | Check tab and history navigation in Safari, Brave and Firefox on configured profiles. |
-| Native editing | 22 AppKit checks and 18 WebKit checks passed, including paragraph selection and AppKit wrapping. A global Command+Up/Down override broke WebKit document boundaries and was removed. | TextEdit paste formatting and paragraph behavior in Chrome and Firefox. |
+| Browser navigation | Chrome, Chrome Beta, Brave and Firefox also passed tab movement, source, downloads and history. Firefox Ctrl+H focused History search in the sidebar. Safari opened History and toggled its Downloads popover after a disposable download request. | Safari source viewing with developer features enabled. |
+| Native editing | 22 AppKit checks and 18 WebKit checks passed, including paragraph selection and AppKit wrapping. A global Command+Up/Down override broke WebKit document boundaries and was removed. | Wrapped paragraphs in live browser fields. |
 | Terminal automation | GNU nano 7.2 on Linux and 9.4 on macOS passed the 23-shortcut PTY check in Bash and zsh, locally and via SSH, with and without tmux. Linux SSH used localhost. The checks also verified foreground interrupt and prompt editing after exit. The automatic receiver accepted 38 simulated inputs and rejected a mismatch in a pseudo-terminal. | Physical clipboard checks, Kitty on supported graphics hardware and custom terminal configurations. |
-| Desktop | Mappings for minimize, Fill, full screen, screenshots and Force Quit are covered by portable checks. | Inspect output safely before using system actions. No screenshots were taken. Test Rectangle with two displays. |
-| Installation | A temporary home passed preview, two installs, custom settings, selection checks and uninstall. Failed live writes, ownership conflicts and local overrides have regression tests. | Live upgrades with Karabiner running, persistent permissions and real VM client bundle IDs. |
+| Desktop | Finder, TextEdit, Chrome and Brave minimized, filled the usable area, restored their previous frames within one point and entered and exited full screen. The engine tested both function-key modes including Terminal, VS Code and VSCodium. Portable checks cover screenshots and Force Quit. | Inspect output safely before using system actions. No screenshots were taken. Test Rectangle with two displays. |
+| Installation | A temporary home passed preview, two installs, custom settings, selection checks and uninstall. A live upgrade with Karabiner running preserved the UTM selection, unrelated settings, startup files and options. Two repeat installs left the managed files unchanged. macOS still reported Control+arrow and input-source conflicts on the VM. Failed writes, ownership conflicts and local overrides have regression tests. | Persistent permissions and real VM client bundle IDs. |
 
 ### Decisions and remaining gaps
 
-- Finder uses copy then explicit **move here**. A sticky cut flag could act
-  on a different clipboard. No reopen-tab command was verified in Finder.
+- The default Finder workflow uses copy then **move here**. The optional
+  helper checks both clipboard generation and file URLs. The VM tested
+  the event handler in an approved test app. Confirm Accessibility for
+  the separately installed app and test with your clipboard manager.
 - The physical keyboard and UTM layer still need real input. Offline
   HID reports cannot establish how a host handles Globe, how a PC keyboard
   reports its modifiers or whether Caps Lock changes synthesized text.
@@ -90,8 +93,14 @@ Karabiner. It does not show that the host forwarded the physical key.
   Test command-click with user cursor settings and language services.
 - Separate-window Alt+Tab, moving windows across Spaces, Alt+drag and
   primary-selection paste need window or selection management outside
-  the key table. Global mouse buttons remain untouched. Clipboard history
-  uses the native two-step shortcut to avoid timing-dependent keystrokes.
+  the key table. Global mouse buttons remain untouched.
+- The optional Super+V helper targets only Spotlight. On macOS 26.6.2
+  four separate launches opened its clipboard setup screen. History
+  remained disabled. Check with an enabled history and other OS versions.
+- The VM switched from a temporary full-screen Space to the desktop and
+  back with Command+Option+arrows. The original bindings were restored
+  and verified. The engine tested Ctrl+Alt+arrows, optional Super+Page
+  keys, compact equivalents and external Right Control passthrough.
 - Keep the system permission screens, manual Mission Control assignments
   and tiling adjustments visible to the user. The verifier reads settings
   and reports conflicts. It does not silently change them.
@@ -102,7 +111,7 @@ Karabiner. It does not show that the host forwarded the physical key.
 |---|---|---|
 | Modifiers, editing, word movement, selection and tabs | Physical shortcut check passed 19 of 20 prompts. The host intercepted Globe+F3. | Verify F3 outside UTM under P3. |
 | Native Home/End and word operations | TextEdit and a local Notes scratch note each passed 18 checks, including multiline selection, paragraph movement and word deletion. Finder passed 10 rename checks after relaunch. The Notes check ran separately on the VM. The repository helper covers Finder and TextEdit. | Verify wrapped lines in TextEdit and physical input. |
-| Browser editing | Chrome 159, Chrome Beta 161, Firefox 162 and Safari 26.6.2 each passed 28 field checks and two page scroll checks. The VM reported AXTextField, AXTextArea and AXWebArea. Safari scrolled with Command+Up/Down. Chrome and Firefox scrolled with native Home/End. | Verify physical input and focus delivery in Karabiner, including contenteditable fields. |
+| Browser editing | Chrome 159, Chrome Beta 161, Brave 1.101.67, Firefox 162 and Safari 26.6.2 each passed 32 field checks including paragraph movement and selection, plus two page scroll checks. The VM reported AXTextField, AXTextArea and AXWebArea. Safari scrolled with Command+Up/Down. Chrome and Firefox scrolled with native Home/End. | Verify physical input and focus delivery in Karabiner, including contenteditable fields. |
 | Terminal bytes | Apple Terminal passed 36 physical checks across multiple runs with temporary macOS shortcut changes. iTerm2 3.7.10 and the VS Code 1.151.1 integrated terminal returned identical bytes and passed eight physical checks (interrupt, forward word deletion, Home/End and four arrows). | Repeat the unified arrow checks in Apple Terminal. The other 30 inputs still need a physical run in iTerm2 and VS Code. Alt+B/F also need a physical run in Apple Terminal. |
 | Terminal copy and paste | Physical Ctrl+Shift+C and Ctrl+Shift+V passed in Apple Terminal, iTerm2 and the VS Code integrated terminal on the VM. In a separate VM test, both integrated terminals copied a selected token and pasted it byte for byte. Automated tests also reject an unexpected paste. | Repeat physically in VSCodium. |
 | Bash, Readline and zsh | Interactive pseudo-terminal tests for history prefix search, word boundaries, deletion and line navigation on Linux and macOS | Repeat with custom shell frameworks. |
@@ -141,7 +150,7 @@ result for any mismatch. Keep personal clipboard text out of reports.
 | Area | Automated evidence | Physical checks still needed |
 |---|---|---|
 | Finder | Engine checks cover back/forward, parent, home, Go to Folder, Get Info, new folder, hidden files and rename. Finder passed parent, back, forward, Home, Get Info on a selected folder, new folder creation and opening and dismissing the Go to Folder sheet on the VM. The hidden-file toggle changed the visibility of a temporary dot folder and restored it. Return opened the selected folder’s name for editing and confirmed the rename, verified on disk. | Confirm each action with a selected item and while editing its name. |
-| Browser tabs | Page keys, compact equivalents and reopen-tab output tested for Firefox, Chrome, Brave and Safari. Chrome passed repeated runs in an isolated VM profile (tabs 1 → 2 → 3 → 2, close tab 2, reopen tab 2). | Repeat with physical keys in each browser. |
+| Browser tabs | Page keys, compact equivalents and reopen-tab output tested for Firefox, Chrome, Chrome Beta, Brave and Safari. All five passed VM checks with local pages. | Repeat with physical keys in each browser. |
 | Desktop | Engine checks cover Show Desktop, Spotlight, Activity Monitor and UTM passthrough. The VM showed and restored the desktop, opened and closed Spotlight, and launched Activity Monitor using the configured command. | Toggle the desktop, search and launch Activity Monitor on a Mac. |
 | Windows | Engine checks cover switching apps, cycling windows, closing tabs, tiling, fill and restore. Finder filled the usable screen and restored its previous frame within one point. Finder tiled left and right twice with the documented Halves bindings. The VM’s original bindings were restored after each run. Two runs also switched between Finder and Chrome, cycled Chrome windows in both directions and closed the second window. | Verify workspace navigation and terminal arrows together. |
 

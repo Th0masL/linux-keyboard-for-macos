@@ -23,7 +23,7 @@ PYTHON_TOOLS = [
     "scripts/manage-appkit-keybindings",
     "scripts/manage-editor-keybindings",
 ]
-BASH_SCRIPTS = ["scripts/check-karabiner-engine", "scripts/check-desktop",
+BASH_SCRIPTS = ["scripts/check-karabiner-engine", "scripts/check-desktop", "scripts/install-finder-cut", "scripts/install-macos-helper",
                  "config/bashrc-snippet.bash", "config/terminal-keys.bash",
                  "install-karabiner-config.sh", "verify-macos-setup.sh"]
 SH_SCRIPTS = ["generate-karabiner.sh"]

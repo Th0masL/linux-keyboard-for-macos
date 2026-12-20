@@ -62,10 +62,20 @@ suggest_nano_options() {
   echo "Keep linux_terminal_keys and linux_editor_terminal_keys off until the test passes."
 }
 
+preview_install() {
+  "$PROFILE_MANAGER" preview "$1"
+  "$APPKIT_BINDINGS" preview
+  "$EDITOR_BINDINGS" preview
+  if [[ -f "$HOME/.config/linux-keyboard-for-macos/shell-bindings.json" ]]; then
+    "$SHELL_MANAGER" preview
+  fi
+}
+
 case "${1:-}" in
   --preview)
     "$GENERATOR" --check
-    exec "$PROFILE_MANAGER" preview "${2:-Linux}"
+    preview_install "${2:-Linux}"
+    exit 0
     ;;
   --install-shell-bindings|--check-shell-bindings|--uninstall-shell-bindings)
     action="${1#--}"
@@ -198,12 +208,19 @@ echo
 #-----------------------------------------------------------------------------#
 # 3. merge the profile into the live config
 #-----------------------------------------------------------------------------#
+# Check every managed component before writing the first file.
+preview_install "$PROFILE" >/dev/null
 suggest_nano_options
+if [[ -f "$HOME/.config/linux-keyboard-for-macos/shell-bindings.json" ]]; then
+  "$SHELL_MANAGER" refresh
+fi
 "$PROFILE_MANAGER" install "$PROFILE"
 
 PROFILE="$("$PROFILE_MANAGER" active)"
-sleep 2
-"$CLI" --select-profile "$PROFILE"
+if [[ "$("$CLI" --show-current-profile-name)" != "$PROFILE" ]]; then
+  sleep 2
+  "$CLI" --select-profile "$PROFILE"
+fi
 echo "Active profile: $("$CLI" --show-current-profile-name)"
 echo
 "$APPKIT_BINDINGS" install

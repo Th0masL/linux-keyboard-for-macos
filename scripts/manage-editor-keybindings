@@ -269,7 +269,30 @@ def reference_bindings() -> list[dict[str, Any]]:
     return bindings
 
 
-def install() -> int:
+def conflict_keys(bindings: list[dict[str, Any]], reference: list[dict[str, Any]]) -> list[str]:
+    """Report different actions in the same scope or across a global shortcut."""
+    def chord(binding: dict[str, Any]) -> str:
+        # Modifier order and case vary between the editor UI and hand edits.
+        key = str(binding.get("key", "")).lower()
+        return " ".join("+".join(sorted(part.split("+"))) for part in key.split())
+
+    keys = set()
+    for existing in bindings:
+        command = existing.get("command")
+        if not isinstance(command, str) or command.startswith("-") or existing in reference:
+            continue
+        scope = str(existing.get("when") or "").strip()
+        for managed in reference:
+            if chord(existing) != chord(managed):
+                continue
+            if scope and scope != managed.get("when"):
+                continue
+            if any(existing.get(k) != managed.get(k) for k in ("command", "args")):
+                keys.add(managed["key"])
+    return sorted(keys)
+
+
+def install(preview: bool = False) -> int:
     reference_text = REFERENCE.read_text(encoding="utf-8")
     reference = reference_bindings()
     state = read_state()
@@ -278,18 +301,20 @@ def install() -> int:
         print("No VS Code or VSCodium user configuration directories found; skipped.")
         return 0
 
-    changes: list[tuple[str, Path, str, str, dict[str, Any], bool]] = []
+    changes: list[tuple[str, Path, str, str, dict[str, Any] | None, bool]] = []
     for label, path in targets:
         path_key = str(path)
         entry = state["targets"].get(path_key)
         existed = path.exists()
         current = path.read_bytes().decode("utf-8") if existed else EMPTY_DOCUMENT
 
+        previous_block = None
         if entry:
             if not isinstance(entry, dict) or not isinstance(entry.get("installed_block"), str):
                 raise ValueError(f"unrecognized ownership record for {path}")
             old_block = matching_block(current, entry["installed_block"])
             if old_block in current:
+                previous_block = old_block
                 base = remove_block(current, old_block)
             elif marker_present(current):
                 raise ValueError(
@@ -313,28 +338,31 @@ def install() -> int:
 
         base_bindings = parse_bindings(base, path)
         missing = [binding for binding in reference if binding not in base_bindings]
+        conflicts = conflict_keys(base_bindings, reference)
+        if conflicts:
+            print(f"warning: {label} has overlapping custom bindings for {', '.join(conflicts)}. "
+                  f"Review the order and when clauses in {path}")
         if not missing:
-            if entry and path_key in state["targets"]:
-                state["targets"].pop(path_key, None)
-            print(f"Confirmed {label} already contains all reference bindings -> {path}")
+            # The user may now provide every binding outside our markers.
+            # Remove only the obsolete block before relinquishing ownership.
+            if path_key in state["targets"]:
+                changes.append((label, path, current, base, None, existed))
+            else:
+                print(f"Confirmed {label} already contains all reference bindings -> {path}")
             continue
-
-        conflicts = sum(
-            1
-            for managed in missing
-            for existing in base_bindings
-            if existing.get("key") == managed.get("key")
-            and existing.get("when") == managed.get("when")
-            and existing != managed
-        )
-        closing = root_closing_bracket(base, path)
-        block = make_block(
-            missing,
-            needs_separator(base, closing, bool(base_bindings)),
-        )
+        if previous_block:
+            # VS Code gives later bindings priority. Keep user overrides after
+            # the block and retain the original comma and surrounding comments.
+            block = make_block(missing, previous_block.startswith(","))
+        else:
+            closing = root_closing_bracket(base, path)
+            block = make_block(missing, needs_separator(base, closing, bool(base_bindings)))
         if "\r\n" in base:
             block = block.replace("\n", "\r\n")
-        updated = base[:closing] + block + base[closing:]
+        if previous_block:
+            updated = current.replace(previous_block, block, 1)
+        else:
+            updated = base[:closing] + block + base[closing:]
         parse_bindings(updated, path)
         new_entry = {
             "installed_block": block.replace("\r\n", "\n"),
@@ -344,19 +372,40 @@ def install() -> int:
             print(f"Confirmed {label} installer-managed keybindings -> {path}")
             continue
         changes.append((label, path, current, updated, new_entry, existed))
-        if conflicts:
-            print(
-                f"warning: {label} has {conflicts} earlier binding(s) with the same key "
-                "and scope; the managed bindings take precedence"
-            )
+
+    if preview:
+        for label, path, *_ in changes:
+            print(f"Would update {label} bindings in {path}")
+        return 0
 
     for label, path, current, updated, entry, existed in changes:
-        if existed:
+        if path.exists() != existed or (existed and path.read_bytes().decode("utf-8") != current):
+            raise ValueError(f"{path} changed during installation. Rerun the installer.")
+        if existed and current != updated:
             destination = backup(path)
             print(f"Backed up {label} keybindings -> {destination}")
+        if entry is None:
+            if current != updated:
+                atomic_write_text(path, updated)
+            state["targets"].pop(str(path))
+            write_state(state)
+            print(f"Kept {label} user bindings and released the managed block -> {path}")
+            continue
+        previous = state["targets"].get(str(path))
         state["targets"][str(path)] = entry
         write_state(state)
-        atomic_write_text(path, updated)
+        try:
+            atomic_write_text(path, updated)
+        except OSError:
+            if previous is None:
+                state["targets"].pop(str(path))
+            else:
+                state["targets"][str(path)] = previous
+            if state["targets"]:
+                write_state(state)
+            else:
+                STATE.unlink()
+            raise
         print(f"Installed {label} Linux keybindings -> {path}")
 
     if not state["targets"] and STATE.exists():
@@ -459,6 +508,8 @@ def audit(path: Path) -> int:
                 f'MISSING\t{item.get("key")} -> {item.get("command")} '
                 "(including args and when clause)"
             )
+    for key in conflict_keys(bindings, reference):
+        print(f"CONFLICT\t{key}")
     for binding in bindings:
         if "when" not in binding:
             print(f'LEAK\t{binding.get("key", "<unknown>")}')
@@ -472,10 +523,12 @@ def main() -> int:
         except (OSError, ValueError, plistlib.InvalidFileException) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
-    if len(sys.argv) != 2 or sys.argv[1] not in {"install", "uninstall", "check"}:
-        print(f"usage: {Path(sys.argv[0]).name} install|uninstall|check|audit PATH", file=sys.stderr)
+    if len(sys.argv) != 2 or sys.argv[1] not in {"install", "uninstall", "check", "preview"}:
+        print(f"usage: {Path(sys.argv[0]).name} install|uninstall|check|preview|audit PATH", file=sys.stderr)
         return 2
     try:
+        if sys.argv[1] == "preview":
+            return install(preview=True)
         return {"install": install, "uninstall": uninstall, "check": check}[sys.argv[1]]()
     except (OSError, ValueError, plistlib.InvalidFileException) as error:
         print(f"error: {error}", file=sys.stderr)

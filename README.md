@@ -149,8 +149,10 @@ the Karabiner-Elements menu bar icon whenever you change guests.
 | `Linux (except UTM)` | Pass physical modifiers through | Full remapping |
 
 Use the second profile when a guest already remaps its own keyboard. It
-reverses the five modifier swaps and skips this project's other Karabiner
-rules for all UTM windows (`com.utmapp.UTM`), including settings. Release
+reverses the five positional mappings. It also distinguishes a physical
+Right Control on extended keyboards from a remapped Right Option. Both
+keys reach the guest with their original identities. This applies to all
+UTM windows (`com.utmapp.UTM`), including settings. Release
 held keys before switching. macOS and UTM can still intercept shortcuts.
 
 To upgrade, rerun `./install-karabiner-config.sh` with the original base
@@ -180,6 +182,8 @@ All settings are optional. Save a JSON object in
   "linux_terminal_apps": [],
   "linux_remote_keys": false,
   "rectangle_displays": false,
+  "workspace_page_keys": false,
+  "spotlight_clipboard": false,
   "disable_groups": []
 }
 ```
@@ -192,6 +196,9 @@ All settings are optional. Save a JSON object in
   are independent of Dock order. `terminal` sets the Ctrl+Alt+T target.
 - `tap_super` opens Spotlight when you tap and release Left Option by itself
   within 250 ms. Holding it for another shortcut keeps its Super role.
+- `workspace_page_keys` adds Super+PageUp/PageDown for adjacent Spaces.
+  Set the two Mission Control shortcuts described below first.
+- `spotlight_clipboard` assigns Left Super+V to the [optional clipboard helper](#spotlight-clipboard-history).
 - `rectangle_displays` uses [Rectangle's URL actions](https://github.com/rxhanson/Rectangle#url-actions)
   for Super+Shift+Left/Right to move to the previous/next display.
   Enable this only if you already use Rectangle.
@@ -205,8 +212,10 @@ All settings are optional. Save a JSON object in
   Modifier rotation, overlapping general rules, optional local actions,
   editor bindings and AppKit settings are independent of those switches.
 
-Run `./install-karabiner-config.sh --preview Linux` to validate the profile
-changes without writing them. The preview covers Karabiner only. Then
+Run `./install-karabiner-config.sh --preview Linux` to check Karabiner, AppKit,
+detected editor bindings and previously managed shell files without changing
+them. The preview uses your current options. It skips interactive suggestions
+and the post-install system checks. Then
 run `./install-karabiner-config.sh Linux` to apply them. Substitute your
 original base name if needed. Remove an option and reinstall to go back
 to its default. Local settings leave the generated repository file alone.
@@ -445,8 +454,45 @@ as `AXList` or `AXOutline`. Without it the keys keep their native behavior.
 Return still confirms a rename or a path. Shift+Delete requests Finder’s
 Delete Immediately dialog. **Confirming bypasses the Trash.** Never use
 real files to test it. Move uses Finder’s explicit Move Item Here command.
-There is no pending Ctrl+X flag that could affect a later paste.
 Ctrl+Shift+T has no dedicated Finder reopen action here.
+
+#### Optional Finder Cut app
+
+For **Ctrl+X then Ctrl+V** on files, build the free companion on your Mac
+with the Swift compiler from Apple's Command Line Tools. The normal
+Karabiner installer leaves this app alone.
+
+```sh
+./scripts/install-finder-cut
+open "$HOME/Applications/Linux Keyboard Finder Cut.app"
+```
+
+Allow **Linux Keyboard Finder Cut** under System Settings → Privacy &
+Security → Accessibility, then reopen it. The scissors menu shows its
+status and lets you quit. To start it automatically, add it to Login Items.
+Avoid running another Finder cut utility at the same time.
+
+The helper receives keyboard events directed to Finder only. It sees
+macOS Command+X and Command+V after Karabiner translates the physical
+keys. It also works with native Command shortcuts outside these profiles.
+It leaves text editing alone and uses Finder's own Copy and Move Item Here
+actions. It keeps selected file paths in memory and checks the clipboard
+version and file URLs before moving anything. It does not write a file list
+to disk. Copying replaces your clipboard, which a VM may share with its host.
+
+Try a disposable file first. Cut it, open a different folder and paste.
+The source stays in place until the move. Escape in Finder cancels the
+move. Copying again, changing the clipboard or waiting five minutes also
+cancels it. A later paste uses Finder's normal behavior. If Finder cannot
+report the selection promptly or a clipboard manager rewrites it, use
+Ctrl+C followed by Ctrl+Shift+V. Check the destination before removing
+any original.
+
+To uninstall, quit from the scissors menu, remove the app from Login
+Items and Accessibility if present, and move it to Trash. Do the same
+before rebuilding. The installer refuses to overwrite an existing app.
+A rebuild may require granting access again. For a stable signature you
+can set `FINDER_CUT_IDENTITY` to an existing code-signing identity.
 
 ### Browser navigation and tabs
 
@@ -472,7 +518,10 @@ it may appear under the standard name and bundle ID.
 | Reload from origin | Ctrl+Shift+R | Left Control + Shift + R |
 | Browsing data dialog in Chromium or Firefox | Ctrl+Shift+Delete | Left Control + Shift + Forward Delete or Globe + Backspace with both modifiers |
 
-The browsing data rule sends only the opening shortcut. Dismiss with Escape.
+In Firefox, Ctrl+H toggles the searchable History sidebar. Safari can
+disable Show Downloads until you start a download. The browsing data
+shortcut opens the dialog and leaves the decision to you. Press Escape
+to dismiss it.
 Bookmark bar visibility uses the browser's own Command+Shift+B action
 where supported. Safari source viewing can require developer features,
 and digit shortcuts depend on tab settings. See the [Chrome](https://support.google.com/chrome/answer/157179?hl=en),
@@ -508,7 +557,7 @@ rebind by hand.
 |---|---|---|---|
 | App switcher | `Alt+Tab` | `Cmd+Tab` | `[3]+Tab` or `[4]+Tab` |
 | Cycle windows of current app | `Alt+Backtick` | `Cmd+Backtick` | `[3]+Backtick` or `[4]+Backtick` |
-| Close current tab/window | `Alt+F4` | `Cmd+W` | `[3]+F4` or `[4]+F4` |
+| Close browser or editor window | `Alt+F4` | `Cmd+Shift+W` in browsers, dedicated binding in VS Code and VSCodium | `[3]+F4` or `[4]+F4` |
 | Show desktop | `Super+D` | `F11` | `[2]+D` or `[5]+D` |
 | Spotlight search | `Super+Space` | `Cmd+Space` | `[2]+Space` or `[5]+Space` |
 | Activity Monitor | `Ctrl+Shift+Esc` | Open Activity Monitor | `[1]+Shift+Esc` |
@@ -523,9 +572,9 @@ rebind by hand.
 | Force Quit dialog | Ctrl+Alt+Delete | Cmd+Option+Esc | Left Control + either Command + Forward Delete (Globe + Backspace on compact keyboards) |
 | Full screen / region capture | PrtSc / Shift+PrtSc | Cmd+Shift+3 / 4 | Print Screen or Shift+Print Screen, or `[1]+Shift+3/4` |
 | Copy capture to clipboard | Ctrl+PrtSc / Ctrl+Shift+PrtSc | Control+Cmd+Shift+3 / 4 | Left Control + Print Screen, add Shift for region |
-| Switch workspace | `Ctrl+Alt+←/→` | `Ctrl+←/→` | `[1]+[3]+←/→` or `[1]+[4]+←/→` |
-| Overview | `Super` | `Ctrl+↑` | `[1]+[3]+↑` or `[1]+[4]+↑` |
-| All windows of current app | *(varies)* | `Ctrl+↓` | `[1]+[3]+↓` or `[1]+[4]+↓` |
+| Switch workspace | `Ctrl+Alt+←/→` | `Cmd+Option+←/→` after setup | `[1]+[3]+←/→` or `[1]+[4]+←/→` |
+| Overview | `Ctrl+Alt+↑` | `Cmd+Option+↑` after setup | `[1]+[3]+↑` or `[1]+[4]+↑` |
+| All windows of current app | `Ctrl+Alt+↓` | `Cmd+Option+↓` after setup | `[1]+[3]+↓` or `[1]+[4]+↓` |
 
 Either printed Option key acts as Super. In a supported terminal use
 Left Control+D for EOF. Option+D now shows the desktop. Spotlight remains
@@ -549,8 +598,17 @@ omit Globe for these shortcuts and hold Globe for media controls. Run
 [Automatic mode detection](https://karabiner-elements.pqrs.org/docs/help/how-to/function-keys/)
 requires Karabiner-Elements 15.2.3 or later. If the setting is unavailable,
 the rules assume media mode. Super+D sends Fn+F11 in media mode and F11
-in standard mode. For Alt+F4, either printed Command key plus F4 still
-closes the window. Command+Globe+F4 also works in media mode.
+in standard mode. For Alt+F4 use either printed Command key plus F4.
+Command+Globe+F4 also works in media mode.
+
+**Alt+F4 closes the whole window**, including its tabs, in supported
+browsers, VS Code and VSCodium. Ctrl+W still closes a single browser
+or editor tab. Brave can ask before closing a window containing multiple
+tabs. The shortcut leaves that confirmation up to you. The editors need
+the updated keybindings installed.
+They route Cmd+Control+Shift+W to Close Window, including during terminal
+focus. Ctrl+Shift+W still kills just the active integrated terminal.
+Other apps retain Cmd+W, which may close a tab or a document.
 
 | Action | Linux | macOS | Media mode |
 |---|---|---|---|
@@ -570,8 +628,12 @@ third-party Python modules are required.
 The quick-start installer first refuses to install if the generated
 `config/karabiner.json` is stale. It then lists your Karabiner profiles, asks
 which to install into (default `Linux`), and installs the profile pair. Your other
-profiles are left alone and the previous config is backed up. It also safely
-merges Linux-style native editing behavior into
+profiles are left alone and the previous config is backed up before changes.
+Before writing, the installer checks for edits to managed files and blocks.
+Reinstalling also refreshes shell snippets you previously installed. It leaves
+your startup files alone. Open a new terminal if a snippet changed.
+
+The installer merges Linux-style native editing behavior into
 `~/Library/KeyBindings/DefaultKeyBinding.dict` and focus-aware bindings into VS
 Code and VSCodium when their user config directories exist. Finally it runs the
 complete verifier against the installed result. Restart open native
@@ -624,6 +686,12 @@ byte-for-byte, creates a timestamped backup before every change, and refuses to
 delete its block if that block was edited after installation. Older setups made
 by copying this repository's complete reference file are adopted without
 duplicating the reference bindings.
+
+Upgrades keep the managed block in place so custom shortcuts below it
+retain priority. The preview, installer and verifier warn about a different
+command or arguments on the same shortcut with a matching or missing
+`when` clause. Check the named keys in Keyboard Shortcuts. Different
+`when` expressions can still overlap at runtime.
 
 The terminal shortcut opens iTerm2 by default. macOS has no system-wide
 "default terminal" setting, so choose another terminal when generating the
@@ -755,7 +823,70 @@ are indistinguishable to macOS. Left enabled, they silently swallow the
 `Control`+arrow events Karabiner sends to your terminal, breaking word movement
 and history search with no visible cause.
 
+### Switching Spaces
+
+With a Linux profile active, set **Move left a space** and **Move right
+a space** in Keyboard Shortcuts → Mission Control. Record physical Left
+Control + Command + Left/Right. The entries should show Command + Option
++ Left/Right. Run `./verify-macos-setup.sh` to check both. These settings
+also free Control+arrows for terminal apps.
+
+With `workspace_page_keys` enabled, either printed Option + Page Up/Down
+sends the same shortcuts. On compact keyboards use Option + Globe +
+Up/Down. This also takes over Right Control + Page Up/Down because Right
+Control and Right Option both produce the same modifier after rotation.
+Create a second desktop or use a full-screen window to try both directions.
+
+### Spotlight clipboard history
+
+On macOS 26, press either Option + Space, release both, then press Left
+Control + 4. Spotlight may offer to enable [clipboard history](https://support.apple.com/guide/mac-help/mchl40d5b86b/mac).
+That decision is yours. History can include sensitive copied text.
+
+For single-shortcut access with **Left Option + V** (Super+V), install this
+optional helper with Apple's Command Line Tools.
+
+```sh
+./scripts/install-macos-helper spotlight-clipboard
+open -g "$HOME/Applications/Linux Keyboard Clipboard.app"
+```
+
+Grant Accessibility to Linux Keyboard Clipboard and try the open command
+again. Then add `"spotlight_clipboard": true` to your existing options
+and rerun `./install-karabiner-config.sh Linux`. The shortcut leaves
+Left Control + V and Right Control + V alone.
+
+The helper opens Spotlight's Apps view and directs Command+4 only to
+Spotlight. It exits after each invocation and does not read or enable
+clipboard history. It depends on the macOS 26 Spotlight interface. If the
+panel changes or Spotlight is unavailable, use the two-step shortcut.
+To remove it, turn the option off, reinstall the profiles, remove the
+Accessibility entry and move the helper to Trash.
+
 ## Verification and tests
+
+### Short physical check
+
+Use disposable files and a new browser window. The keys below are the
+**printed Apple key labels**. Test on the host outside UTM first. To test
+inside a macOS guest, use `Linux (except UTM)` on the host and `Linux` in
+the guest. Optional helpers must run on the Mac handling the shortcut.
+
+1. Open two blank Chrome tabs. Left Control + W should close one. Reopen
+   it with Left Control + Shift + T. Command + F4 should close the window
+   with both tabs. Add Globe if the keyboard sends a media key.
+2. With Finder Cut running, select a disposable file. Press Left Control
+   + X and then Left Control + V in another folder. Check both folders.
+   Repeat with Escape between cut and paste. The source should remain.
+3. With two desktops, Left Control + Command + Right and then Left should
+   change desktops and return. With the optional page keys, try Option +
+   Globe + Down, then Option + Globe + Up.
+4. With the clipboard option enabled, press Left Option + V in Chrome.
+   Spotlight should show the clipboard view or its setup screen. Dismiss
+   it with Escape and verify the browser tab stayed the same.
+5. In a terminal, Left Control + C should interrupt `sleep 30`. Try Left
+   Control + Left/Right on a line containing two words. The cursor should
+   move between words without changing desktops.
 
 ### Guided terminal check
 
@@ -1015,10 +1146,14 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-desktop textedit
 ./scripts/check-desktop chrome
 ./scripts/check-desktop chrome-beta
+./scripts/check-desktop brave
 ./scripts/check-desktop chrome-editing
 ./scripts/check-desktop chrome-beta-editing
+./scripts/check-desktop brave-editing
 ./scripts/check-desktop safari-editing
 ./scripts/check-desktop firefox-editing
+./scripts/check-desktop safari-tabs
+./scripts/check-desktop firefox-tabs
 ./scripts/check-desktop code
 ./scripts/check-desktop codium
 ./scripts/check-desktop code-daily
@@ -1031,17 +1166,37 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-terminal --desktop-linux-keys
 ```
 
-Use U.S. input and English browser labels for these checks. The `chrome`
-and `chrome-beta` checks open ten local tabs to distinguish Ctrl+9 (last
+Use U.S. input and English browser labels for these checks. The `chrome`,
+`chrome-beta` and `brave` checks open ten local tabs to distinguish Ctrl+9 (last
 tab) from selecting the ninth tab. They also verify new, close, reopen,
-reload, Find, address focus and history navigation.
+reload, Find, address focus, history navigation, tab switching and movement,
+window closing, source, downloads and history. If Brave asks to close all
+tabs, the checker verifies the dialog and cancels it.
 
 The browser editing checks verify the focus role, caret,
-selection and word deletion in single-line and multiline fields, then
-check page scrolling. Chrome and Chrome Beta use temporary profiles with
+selection and word deletion in single-line and multiline fields, paragraph
+movement and selection in multiline fields, then page scrolling.
+Chrome, Chrome Beta and Brave use temporary profiles with
 the apps in `/Applications`. Safari and Firefox open a local test page in
 your browser, which may record it in history. Finish any first-run prompts
-before testing. The checker closes the test tab if it still has focus.
+before testing. The tab checks open two local pages in the same window,
+switch between them, close and reopen the second tab, then test history,
+reload, zoom and address focus. Use a disposable session with default tab
+ordering. The checker closes only test tabs that still have focus.
+
+**Optional formatting check** — This replaces the clipboard, which UTM
+may share with the host. It never saves the previous contents. Append
+`--replace-clipboard` to `textedit` or a browser editing check to test
+formatted paste instead of navigation.
+
+```sh
+./scripts/check-desktop textedit --replace-clipboard
+./scripts/check-desktop chrome-beta-editing --replace-clipboard
+```
+
+The check first verifies that normal paste preserves styled text. It then
+checks that Ctrl+Shift+V inserts the same words in the destination style.
+Keep the test window focused and avoid copying anything during the check.
 
 The TextEdit check opens a temporary text file. The Finder editing check
 uses a temporary folder in list view and cancels the rename. Both check
@@ -1109,10 +1264,6 @@ setup not stored in a file you control.
   Configure it for the Command+Tab output of this profile if you use it.
 * For moving a window between Spaces, use [Mission Control](https://support.apple.com/guide/mac-help/work-in-multiple-spaces-mh14112/mac).
   Ctrl+Alt+Shift+arrows have no built-in move-window rule.
-* On supported macOS versions, use Super+Space followed by Left Control+4
-  for [Spotlight clipboard history](https://support.apple.com/guide/mac-help/mchl40d5b86b/mac).
-  Enabling history is your choice. Super+V is unassigned because a delayed
-  Command+4 could switch tabs in another app if Spotlight did not open.
 * Mouse buttons, middle-click selection paste, Linux primary selection
   and Alt+drag window movement stay native. Emulating primary selection
   would require tracking selections independently of the clipboard.
@@ -1136,6 +1287,7 @@ setup not stored in a file you control.
 | `config/inputrc-snippet` | optional Readline bindings |
 | `scripts/manage-shell-bindings` | manage standalone shell files and check source lines |
 | `scripts/check-terminal` | guided and automatic terminal byte checks |
+| `scripts/install-macos-helper` | build an optional Finder Cut or Spotlight clipboard app |
 | `scripts/check-desktop` | build or run optional macOS GUI checks |
 | `tests/desktop.swift` and `tests/editor_probe.py` | foreground fixtures and isolated terminal receiver |
 | `scripts/check-terminal-sessions` | automatic shell and Vim checks locally, over SSH and inside tmux |

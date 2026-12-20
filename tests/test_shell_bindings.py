@@ -94,6 +94,19 @@ class ShellTests(unittest.TestCase):
                 self.assertEqual(stdin.readline.call_count, len(replies))
                 return check.called
 
+    def test_upgrade_refresh_only_updates_managed_shells(self):
+        self.manage("install", "zsh")
+        (self.directory / "options.json").write_text('{"linux_terminal_keys":true}')
+        refresh = [ROOT / "scripts/manage-shell-bindings", "refresh"]
+        subprocess.run(refresh, env=self.env, check=True, capture_output=True)
+        snippet = self.directory / "zshrc.zsh"
+        self.assertIn("Apple_Terminal", snippet.read_text())
+        self.assertFalse((self.directory / "bashrc.bash").exists())
+        self.assertFalse((self.home / ".zshrc").exists())
+        snippet.write_text("# custom")
+        self.assertNotEqual(subprocess.run(refresh, env=self.env, capture_output=True).returncode, 0)
+        self.assertEqual(snippet.read_text(), "# custom")
+
     def test_suggest_preserves_options_and_refreshes_only_managed_shells(self):
         self.manage("install", "zsh")
         options = self.directory / "options.json"

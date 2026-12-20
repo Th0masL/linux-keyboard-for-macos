@@ -1,0 +1,55 @@
+#!/bin/bash
+# Optional user app. No login item, global keyboard hook or permission changes.
+set -euo pipefail
+umask 077
+here="$(cd "$(dirname "$0")" && pwd)"
+case "${1:-finder-cut}" in
+    finder-cut)
+        name="Linux Keyboard Finder Cut"
+        executable=FinderCut
+        source=finder-cut
+        identity=${FINDER_CUT_IDENTITY:--}
+        ;;
+    spotlight-clipboard)
+        name="Linux Keyboard Clipboard"
+        executable=SpotlightClipboard
+        source=spotlight-clipboard
+        identity=${CLIPBOARD_IDENTITY:--}
+        ;;
+    *) echo "Usage: $0 [finder-cut|spotlight-clipboard]" >&2; exit 2 ;;
+esac
+dest="$HOME/Applications/$name.app"
+identifier=local.linux-keyboard-for-macos.$source
+[[ $(uname -s) == Darwin ]] || { echo "$name requires macOS." >&2; exit 1; }
+if [[ -e "$dest" || -L "$dest" ]]; then
+    echo "Quit $name, then move the existing $dest to Trash before reinstalling." >&2
+    exit 1
+fi
+mkdir -p "$HOME/Applications"
+work=$(mktemp -d "$HOME/Applications/.keyboard-app.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+bundle="$work/$name.app"
+mkdir -p "$bundle/Contents/MacOS"
+cat > "$bundle/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>$executable</string>
+<key>CFBundleIdentifier</key><string>$identifier</string>
+<key>CFBundleName</key><string>$name</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+PLIST
+swiftc "$here/$source.swift" -o "$bundle/Contents/MacOS/$executable"
+codesign --force --sign "$identity" "$bundle"
+codesign --verify --strict "$bundle"
+mv "$bundle" "$dest"
+echo "Installed $dest"
+echo "Open $name and allow Accessibility when prompted. Reopen after granting access."
+if [[ $source == finder-cut ]]; then
+    echo "Quit from the scissors menu before removing the app."
+else
+    echo "Set spotlight_clipboard to true in options.json and reinstall the Karabiner profiles."
+fi

@@ -46,11 +46,14 @@ class InstallationTests(unittest.TestCase):
             # select a profile through a real Karabiner service on macOS.
             def settings():
                 # macOS command line tools may populate Library/Caches.
-                return {p: p.read_bytes() for base in (home / ".config", home / "Library/Application Support")
+                folders = (home / ".config", home / "Library/Application Support", home / "Library/KeyBindings")
+                return {p: p.read_bytes() for base in folders
                         for p in base.rglob("*") if p.is_file()}
 
             before = settings()
-            run("install-karabiner-config.sh", "--preview", "Linux")
+            preview = run("install-karabiner-config.sh", "--preview", "Linux")
+            for component in ("AppKit", "VS Code", "VSCodium"):
+                self.assertIn("Would update " + component, preview)
             self.assertEqual(before, settings())
             for index in range(2):
                 run(manager, "install", "Linux")
@@ -66,11 +69,15 @@ class InstallationTests(unittest.TestCase):
                     for profile in content["profiles"]:
                         profile["selected"] = profile["name"] == "Linux (except UTM)"
                     live.write_text(json.dumps(content))
-                    settings = json.loads(example)
-                    settings["tap_super"] = True
-                    settings["linux_terminal_keys"] = True
-                    settings["linux_editor_terminal_keys"] = True
-                    options.write_text(json.dumps(settings))
+                    new_options = json.loads(example)
+                    new_options["tap_super"] = True
+                    new_options["linux_terminal_keys"] = True
+                    new_options["linux_editor_terminal_keys"] = True
+                    options.write_text(json.dumps(new_options))
+                    unchanged = {path: path.read_bytes() for path in options.parent.iterdir()}
+                    preview = run("install-karabiner-config.sh", "--preview", "Linux")
+                    self.assertIn("Would refresh", preview)
+                    self.assertEqual(unchanged, {path: path.read_bytes() for path in options.parent.iterdir()})
             self.assertIn("Apple_Terminal", (options.parent / "bashrc.bash").read_text())
             self.assertIn("Apple_Terminal", (options.parent / "zshrc.zsh").read_text())
             self.assertIn("Apple_Terminal:*|vscode:*", (options.parent / "zshrc.zsh").read_text())
@@ -79,6 +86,16 @@ class InstallationTests(unittest.TestCase):
                     self.assertTrue(any("terminal: Linux word deletion" in rule["description"]
                                         for rule in profile["complex_modifications"]["rules"]))
             self.assertEqual(run(manager, "active"), "Linux (except UTM)")
+            # A user edit to an owned block must be caught before a real install.
+            normal = files[0].read_text()
+            files[0].write_text(normal.replace("terminalFocus", "customFocus", 1))
+            before = settings()
+            result = subprocess.run([ROOT / "install-karabiner-config.sh", "--preview", "Linux"],
+                                    env=env, text=True, capture_output=True, timeout=20)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("was edited", result.stderr)
+            self.assertEqual(before, settings())
+            files[0].write_text(normal)
             run(manager, "uninstall")
             for tool in bindings:
                 run(tool, "uninstall")

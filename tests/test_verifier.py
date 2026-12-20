@@ -72,5 +72,14 @@ chmod +x "$3"
         self.assertIn("uses Control+Left (conflicts with terminal arrows)", report)
         self.assertIn("Windows > Halves > Right is bound to Control+Option+Command+Right", report)
 
+    def test_input_sources_follow_assigned_keys(self):
+        report = self.report("com.apple.keylayout.US", "",
+                             "60\t1\t49\t0x0c0000\n61\t1\t40\t0x040000")
+        self.assertIn("input-source switching is enabled on Control+Option+Space", report)
+        self.assertIn("input-source switching does not use Control+Space", report)
+        report = self.report("com.apple.keylayout.US", "",
+                             "60\t0\t49\t0x040000\n61\t1\t49\t0x120000")
+        self.assertNotIn("input-source switching is enabled", report)
+
     def test_missing_source(self):
         self.assertIn("keyboard input source could not be determined", self.report("", "", ""))

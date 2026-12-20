@@ -149,14 +149,16 @@ if [[ -n "$DUMP" ]]; then
         "rebind Mission Control and Windows > Halves > Left and Right as described in README.md. Disable Top and Bottom to free terminal arrows"
   fi
 
-  for id in 60 61; do
-    st="$(awk -F'\t' -v i="$id" '$1==i {print $2}' <<< "$DUMP")"
-    lbl=$([[ $id == 60 ]] && echo "[2]+Space" || echo "[2]+[3]+Space")
-    if [[ "$st" == "1" ]]; then
+  # Input-source shortcuts can be reassigned. Check the actual chord
+  # even if the two rows have been swapped or moved to other keys.
+  for mods in 0x040000 0x0c0000; do
+    if [[ "$mods" == 0x040000 ]]; then lbl="Control+Space"; else lbl="Control+Option+Space"; fi
+    if awk -v flags="$mods" '($1==60 || $1==61) && $2==1 && $3==49 && $4==flags {found=1}
+                              END {exit !found}' <<< "$DUMP"; then
       bad "input-source switching is enabled on $lbl" \
-          "untick both rows in Keyboard Shortcuts > Input Sources"
-    elif [[ -n "$st" ]]; then
-      ok "input-source switching disabled ($lbl is free)"
+          "disable or reassign $lbl in Keyboard Shortcuts > Input Sources"
+    elif awk '$1==60 || $1==61 {found=1} END {exit !found}' <<< "$DUMP"; then
+      ok "input-source switching does not use $lbl"
     fi
   done
 
@@ -231,6 +233,9 @@ echo "[2/6] Modifier Keys at the macOS level"
 # assuming the mapping appears in a plist filename.
 
 KARABINER_ROT=0
+EXPECTED_ROT=5
+# Passthrough distinguishes a physical Right Control from Right Option.
+if [[ "$PROFILE" == *" (except UTM)" ]]; then EXPECTED_ROT=6; fi
 if [[ -f "$LIVE" ]] && [[ -x "$PROFILE_MANAGER" ]]; then
   KARABINER_ROT="$("$PROFILE_MANAGER" rotation "$PROFILE" 2>/dev/null)"
   KARABINER_ROT="${KARABINER_ROT:-0}"
@@ -295,13 +300,13 @@ if [[ "$MACOS_REMAP" == "1" && "$KARABINER_ROT" != "0" ]]; then
 elif [[ "$MACOS_REMAP" == "1" ]]; then
   warn "the rotation looks like it is done at the macOS level, not in Karabiner" \
        "supported, but not what this repo ships. The rules assume [1]=Command, [2]/[5]=Control, [3]/[4]=Option"
-elif [[ "$KARABINER_ROT" == "5" ]]; then
+elif [[ "$KARABINER_ROT" == "$EXPECTED_ROT" ]]; then
   ok "the five-position remapping is done in Karabiner only, as intended"
 elif [[ "$KARABINER_ROT" == "0" ]]; then
   warn "no modifier rotation found in either place" \
        "without it [1] is still Control and almost nothing in this layout works"
 else
-  warn "Karabiner has $KARABINER_ROT modifier remappings, expected 5" \
+  warn "Karabiner has $KARABINER_ROT modifier remappings, expected $EXPECTED_ROT" \
        "a partial rotation behaves unpredictably"
 fi
 echo
@@ -444,6 +449,13 @@ check_code_bindings() {
     done <<< "$MISSING"
     bad "$label is missing some reference bindings (listed above)" \
         "run ./scripts/manage-editor-keybindings install"
+  fi
+
+  local conflicts
+  conflicts="$(awk -F'\t' '$1 == "CONFLICT" {printf "%s%s", separator, $2; separator=", "}' <<< "$audit_output")"
+  if [[ -n "$conflicts" ]]; then
+    warn "$label has overlapping custom bindings for $conflicts" \
+         "review the order and when clauses in $config"
   fi
 
   # A binding with no "when" applies in the terminal too, which would break

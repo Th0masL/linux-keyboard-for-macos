@@ -313,7 +313,7 @@ def manage(action: str, selected: str) -> int:
             for name in entry:
                 print(f"Previous inline installation in {name}. Leave personal settings intact "
                       "and remove the old project block manually if still present.")
-            if action in ("check", "refresh"):
+            if action in ("check", "refresh", "preview"):
                 raise ValueError(f"run --install-shell-bindings {shell} to upgrade")
             entry = None
         if entry is not None and set(entry["files"]) != set(FILES[shell]):
@@ -345,6 +345,13 @@ def manage(action: str, selected: str) -> int:
     if action == "check":
         return int(not all([guidance(shell, action) for shell in shells]))
 
+    if action == "preview":
+        for dest, _, _ in changes:
+            print(f"Would refresh {dest}")
+        if not changes:
+            print("Managed shell files are up to date.")
+        return 0
+
     # Keep the original contents in memory until all writes succeed.
     completed = []
     try:
@@ -374,13 +381,14 @@ def manage(action: str, selected: str) -> int:
     if action != "refresh":
         for shell in shells:
             guidance(shell, action)
-    print("Open a new shell for changes to take effect.")
+    if completed or action != "refresh":
+        print("Open a new shell for changes to take effect.")
     return 0
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install", "check", "uninstall", "suggest"])
+    parser.add_argument("action", choices=["install", "check", "uninstall", "suggest", "refresh", "preview"])
     parser.add_argument("shell", choices=["bash", "zsh", "both"], nargs="?", default="both")
     parser.add_argument("--shell-only", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()

@@ -114,7 +114,7 @@ def linux_terminal_rule(bundles: list[str]) -> dict[str, Any]:
 
 def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) -> None:
     """Apply local choices to a fresh copy. Keep the repository portable."""
-    known = {"exclude", "pinned", "tap_super", "disable_groups", "terminal", "rectangle_displays",
+    known = {"spotlight_clipboard", "workspace_page_keys", "exclude", "pinned", "tap_super", "disable_groups", "terminal", "rectangle_displays",
              "linux_terminal_keys", "linux_editor_terminal_keys", "linux_terminal_apps", "linux_remote_keys"}
     unknown = settings.keys() - known
     if unknown:
@@ -168,6 +168,28 @@ def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) 
                 for target in m["to"]:
                     if target.get("shell_command", "").startswith("open -b "):
                         target["shell_command"] = "/usr/bin/open -b " + terminal
+    for key in ("spotlight_clipboard", "workspace_page_keys"):
+        if not isinstance(settings.get(key, False), bool):
+            raise ValueError(f"{key} must be a boolean")
+    clipboard = settings.get("spotlight_clipboard", False)
+    pages = settings.get("workspace_page_keys", False)
+    if clipboard:
+        # Left only. Right Control also emits right_control after rotation.
+        rules.append({"description": "local: Super+V opens Spotlight clipboard history", "manipulators": [{
+            "type": "basic",
+            "from": {"key_code": "v", "modifiers": {"mandatory": ["left_control"], "optional": ["caps_lock"]}},
+            "to": [{"shell_command": '/usr/bin/open -g "$HOME/Applications/Linux Keyboard Clipboard.app"'}],
+        }]})
+    if pages:
+        actions = []
+        for direction, arrow in (("up", "left_arrow"), ("down", "right_arrow")):
+            for source, mods in (("page_" + direction, ["control"]), (direction + "_arrow", ["control", "fn"])):
+                actions.append({
+                    "type": "basic",
+                    "from": {"key_code": source, "modifiers": {"mandatory": mods, "optional": ["caps_lock"]}},
+                    "to": [{"key_code": arrow, "modifiers": ["left_command", "left_option"], "repeat": False}],
+                })
+        rules.append({"description": "local: Super+PageUp/PageDown switches Spaces", "manipulators": actions})
     if rectangle:
         actions = []
         for arrow, display in (("left_arrow", "previous"), ("right_arrow", "next")):
@@ -195,7 +217,7 @@ def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) 
             "to_if_alone": [{"key_code": "spacebar", "modifiers": ["left_command"]}],
             "parameters": {"basic.to_if_alone_timeout_milliseconds": 250},
         }]})
-    if variant and (exclusions or pinned or tap or rectangle or selected):
+    if variant and (exclusions or pinned or tap or rectangle or selected or clipboard or pages):
         passthrough = rules[0]
         if not passthrough["description"].startswith("UTM:"):
             raise ValueError("expected the UTM passthrough rule first")
@@ -259,9 +281,12 @@ def install(name: str, preview: bool = False) -> int:
     if name.endswith(UTM_SUFFIX):
         raise ValueError(f"choose the base profile name {name[:-len(UTM_SUFFIX)]!r} to install both profiles")
     live = read_json(LIVE) if LIVE.exists() else {}
-    original = copy.deepcopy(live)
     payload = reference_profile(name)
     companion = reference_profile(name + UTM_SUFFIX)
+    if OPTIONS.exists() and read_json(OPTIONS).get("spotlight_clipboard"):
+        helper = Path.home() / "Applications/Linux Keyboard Clipboard.app/Contents/MacOS/SpotlightClipboard"
+        if not os.access(helper, os.X_OK):
+            print("Warning: Super+V needs ./scripts/install-macos-helper spotlight-clipboard")
     existing = find_profile(live, name)
 
     if STATE.exists():
@@ -288,11 +313,22 @@ def install(name: str, preview: bool = False) -> int:
         snapshot = state.get("installed_profile")
         if not isinstance(snapshot, dict) or existing is None or comparable(existing) != comparable(snapshot):
             raise ValueError(f"profile {name!r} is missing or changed after installation")
+    up_to_date = False
     if state["version"] == 2:
         validate_companion(live, state)
-        if find_profile(live, companion["name"]).get("selected"):
+        current_companion = find_profile(live, companion["name"])
+        if current_companion.get("selected"):
             payload["selected"] = False
             companion["selected"] = True
+        # The CLI sorts simple modifications and omits false selected flags.
+        # A profile switch alone should never require a new backup or snapshot.
+        selected_names = [p.get("name") for p in profiles(live) if p.get("selected")]
+        up_to_date = (
+            selected_names == [companion["name"] if companion["selected"] else name]
+            and any(p.get("name") == "Default" for p in profiles(live))
+            and comparable(existing) == comparable(payload)
+            and comparable(current_companion) == comparable(companion)
+        )
     elif find_profile(live, companion["name"]) is not None:
         raise ValueError(f'profile {companion["name"]!r} already exists. Rename it before installing.')
     state["version"] = 2
@@ -312,7 +348,7 @@ def install(name: str, preview: bool = False) -> int:
         if existing and not previous_state:
             print("The existing base profile would be replaced. Uninstall restores custom settings.")
         return 0
-    if original == live and previous_state == state:
+    if up_to_date:
         print("Karabiner profiles are already up to date.")
         return 0
     backup = backup_live()

@@ -48,19 +48,20 @@ class GeneratorTests(unittest.TestCase):
         committed = json.loads(generator.OUT.read_text(encoding="utf-8"))
         self.assertEqual(generator.build(), committed)
 
-    def test_utm_only_reverses_the_five_physical_modifiers(self) -> None:
+    def test_utm_reverses_all_six_physical_modifiers(self) -> None:
         _, standard, profile = generator.build()["profiles"]
         self.assertEqual(standard["name"], "Linux")
         self.assertTrue(standard["selected"])
         self.assertNotIn("utmapp", json.dumps(standard))
         self.assertEqual(profile["name"], "Linux (except UTM)")
         self.assertFalse(profile["selected"])
-        self.assertEqual(profile["simple_modifications"], standard["simple_modifications"])
+        extra = {"from": {"key_code": "right_control"}, "to": [{"key_code": "right_command"}]}
+        self.assertEqual(profile["simple_modifications"], standard["simple_modifications"] + [extra])
         rules = profile["complex_modifications"]["rules"]
 
         active = [m for rule in rules for m in rule["manipulators"]
                   if applies(m, "com.utmapp.UTM")]
-        self.assertEqual(len(active), 5)
+        self.assertEqual(len(active), 6)
         for m in active:
             self.assertFalse(applies(m, "com.apple.finder"))
             self.assertFalse(applies(m, "com.utmapp.UTM-Remote"))
@@ -270,6 +271,13 @@ class GeneratorTests(unittest.TestCase):
             rotate = {m["from"]["key_code"]: m["to"][0]["key_code"]
                       for m in profile["simple_modifications"]}
             rules = profile["complex_modifications"]["rules"]
+            # Apply the companion's external keyboard correction before
+            # comparing the effective held modifiers outside guest apps.
+            if variant:
+                restore, = rules[1]["manipulators"]
+                self.assertEqual(restore["from"]["key_code"], rotate["right_control"])
+                self.assertTrue(applies(restore, "com.apple.TextEdit"))
+                rotate["right_control"] = restore["to"][0]["key_code"]
             by_key = {}
             for rule in rules:
                 for m in rule["manipulators"]:

@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,29 @@ class AppKitKeybindingManagerTests(unittest.TestCase):
 
     def read_target(self) -> dict[str, str]:
         return manager.read_plist(manager.TARGET)
+
+    def test_preview_and_noop_install_never_write_files(self):
+        with mock.patch.object(manager, "write_plist") as write:
+            manager.install(preview=True)
+            write.assert_not_called()
+        manager.install()
+        with mock.patch.object(manager, "write_plist") as write:
+            manager.install()
+            write.assert_not_called()
+
+    def test_failed_first_install_restores_ownership(self):
+        self.write_target({"^x": "userAction:"})
+        write = manager.write_plist
+
+        def fail_target(path, data):
+            if path == manager.TARGET:
+                raise OSError("test failure")
+            write(path, data)
+
+        with mock.patch.object(manager, "write_plist", fail_target), self.assertRaises(OSError):
+            manager.install()
+        self.assertFalse(manager.STATE.exists())
+        self.assertEqual(self.read_target(), {"^x": "userAction:"})
 
     def test_reinstall_refuses_user_edits_without_changing_state(self) -> None:
         manager.install()

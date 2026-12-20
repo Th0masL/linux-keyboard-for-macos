@@ -73,7 +73,9 @@ def base_cases(passthrough):
     yield "com.apple.TextEdit", "left_control+c,@com.apple.Terminal,c", "left_command+c left_control+c"
     yield "com.apple.Terminal", "left_control+c,@com.apple.TextEdit,c", "left_control+c left_command+c"
     yield "com.apple.TextEdit", "right_shift+left_control+left_arrow", "left_option+left_shift+left_arrow"
-    yield "com.apple.TextEdit", "right_control+a", "right_control+a"
+    for app in ("com.apple.TextEdit", "com.apple.Terminal", UTM):
+        for key in ("a", "v", "left_shift+c"):
+            yield app, "right_control+" + key, "right_control+" + key
     for key in ("keypad_1", "keypad_0", "keypad_plus", "keypad_enter"):
         yield "com.apple.TextEdit", key, key
     for app in TERMINALS:
@@ -151,7 +153,8 @@ def base_cases(passthrough):
         yield app, "left_control+spacebar", "left_command+left_option+left_shift+spacebar"
         for key in ("f2", "f5", "f12"):
             yield app, key, key, "US", True
-    for app in ("com.apple.TextEdit", "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox"):
+    for app in ("com.apple.TextEdit", "com.apple.Safari", "com.google.Chrome", "com.brave.Browser",
+                "org.mozilla.firefox", "org.mozilla.nightly"):
         for key in ("up_arrow", "down_arrow", "left_shift+up_arrow", "left_shift+down_arrow"):
             yield app, "left_control+" + key, "left_option+" + key
     for role in ("AXTextArea", "AXTextField", "AXOutline", None):
@@ -301,9 +304,6 @@ def base_cases(passthrough):
             yield expected(side + "option+e", 'shell:/usr/bin/open -a Finder "$HOME"')
             for key in ("left_arrow", "right_arrow"):
                 yield expected(side + "option+" + key, "left_control+left_option+left_command+" + key)
-            yield expected(side + "option+up_arrow", "left_control+fn+f")
-            yield expected(side + "option+down_arrow", "left_control+fn+r")
-        yield expected("left_option+m", "left_command+m")
         for key in ("delete_forward", "fn+delete_or_backspace", "fn+delete_forward"):
             yield expected("left_control+left_command+" + key, "left_command+left_option+escape")
         for ctrl in ("", "left_control+"):
@@ -321,6 +321,25 @@ def base_cases(passthrough):
         bundle = os.environ.get("TERMINAL_BUNDLE_ID", "com.googlecode.iterm2")
         yield expected("left_control+left_command+t", "shell:open -b " + bundle)
 
+    for app in ("com.google.Chrome", "com.google.chrome", "com.brave.Browser",
+                "com.apple.Safari", "org.mozilla.firefox", "org.mozilla.nightly",
+                "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium"):
+        editor = app.startswith("com.microsoft.VSCode") or app == "com.vscodium"
+        close = "left_command+left_control+left_shift+w" if editor else "left_command+left_shift+w"
+        for side in ("left_", "right_"):
+            for standard in (False, True):
+                yield app, side + "command+f4", close, "US", standard
+                fn = side + "option+fn+f4" if standard else close
+                yield app, side + "command+fn+f4", fn, "US", standard
+
+    # macOS handles these chords after modifier rotation.
+    for app in ("com.apple.Terminal", "com.google.Chrome", "com.microsoft.VSCode", UTM):
+        for side in ("left_", "right_"):
+            for arrow in ARROWS:
+                chord = "left_control+" + side + "command+" + arrow
+                output = "left_command+" + side + "option+" + arrow
+                yield app, chord, chord if passthrough and app == UTM else output
+
     # Replay the preference event the Karabiner daemon sends on a mode change.
     for app, key, mapped in [
         ("com.apple.TextEdit", "f1", "left_command+left_shift+slash"),
@@ -333,13 +352,28 @@ def base_cases(passthrough):
         for standard in (False, True):
             yield app, key, mapped if standard else key, "US", standard
             yield app, "fn+" + key, "fn+" + key if standard else mapped, "US", standard
+    # Match the window checks across native apps, browsers and editor/terminal
+    # focus. Both physical Command keys should support both function-key modes.
+    for app in (FINDER, "com.apple.TextEdit", "com.google.Chrome", "com.brave.Browser",
+                "org.mozilla.firefox", "com.apple.Safari", "com.apple.Terminal",
+                "com.microsoft.VSCode", "com.vscodium", UTM):
+        for side in ("left_", "right_"):
+            for key, output in (("m", "left_command+m"), ("up_arrow", "left_control+fn+f"),
+                                ("down_arrow", "left_control+fn+r")):
+                chord = side + "option+" + key
+                yield app, chord, chord if passthrough and app == UTM else output
+            for standard in (False, True):
+                for key, output in (("f10", "left_control+fn+f"), ("f11", "left_command+left_control+f")):
+                    chord = side + "command+" + ("" if standard else "fn+") + key
+                    yield app, chord, chord if passthrough and app == UTM else output, "US", standard
+
     for app in ("com.apple.TextEdit", UTM):
         for standard in (False, True):
             for side in ("left_", "right_"):
+                unhandled = "fn+f11" if standard else "f10"
                 for chord, mapped in [
+                    (side + "command+" + unhandled, side + "option+" + unhandled),
                     (side + "option+d", "f11" if standard else "fn+f11"),
-                    (side + "command+f10", "left_control+fn+f" if standard else side + "option+f10"),
-                    (side + "command+fn+f11", side + "option+fn+f11" if standard else "left_command+left_control+f"),
                     (side + "command+f4", "left_command+w"),
                     (side + "command+fn+f4", side + "option+fn+f4" if standard else "left_command+w"),
                 ]:
@@ -452,6 +486,15 @@ def desktop_options(passthrough):
         skip = passthrough and app != "com.apple.TextEdit"
         yield app, "left_option", "" if skip else "left_command+spacebar"
         yield app, "left_option+c", "left_option+c" if skip else "left_control+c"
+        command = 'shell:/usr/bin/open -g "$HOME/Applications/Linux Keyboard Clipboard.app"'
+        yield app, "left_option+v", "left_option+v" if skip else command
+        yield app, "right_control+v", "right_control+v"
+        yield app, "left_control+v", "left_control+v" if skip else "left_command+v"
+        for side in ("left_", "right_"):
+            for direction, arrow in (("up", "left_arrow"), ("down", "right_arrow")):
+                for key in ("page_" + direction, "fn+" + direction + "_arrow"):
+                    chord = side + "option+" + key
+                    yield app, chord, chord if skip else "left_command+left_option+" + arrow
         yield app, "left_option+m", "left_option+m" if skip else "left_command+m"
         yield app, "left_option+1", "left_option+1" if skip else "shell:/usr/bin/open -b com.apple.Terminal"
         history = "left_command+y" if app == "com.google.Chrome" else "left_command+h"
@@ -505,7 +548,7 @@ def main():
     profiles = json.loads(CONFIG.read_text())["profiles"]
     failures = 0
     customize = runpy.run_path(str(CONFIG.parents[1] / "scripts/manage-karabiner-profile"))["customize"]
-    settings = {"exclude": ["com.google.Chrome", "com.vmware.fusion"], "tap_super": True,
+    settings = {"exclude": ["com.google.Chrome", "com.vmware.fusion"], "tap_super": True, "spotlight_clipboard": True, "workspace_page_keys": True,
                 "pinned": {"1": "com.apple.Terminal"}, "rectangle_displays": True,
                 "linux_terminal_keys": True, "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty"]}
     for name in ("Linux", "Linux (except UTM)"):

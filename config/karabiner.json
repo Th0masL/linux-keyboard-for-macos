@@ -7935,10 +7935,191 @@
             ]
           },
           {
-            "description": "window: [3]/[4]+F4 closes the current tab/window",
+            "description": "window: Alt+F4 closes browser and editor windows, Cmd+W elsewhere",
             "manipulators": [
               {
                 "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_control",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_control",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_unless",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$",
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  }
+                ],
                 "from": {
                   "key_code": "f4",
                   "modifiers": {
@@ -7955,13 +8136,31 @@
                     "key_code": "w",
                     "modifiers": [
                       "left_command"
-                    ]
+                    ],
+                    "repeat": false
                   }
                 ]
               },
               {
                 "type": "basic",
                 "conditions": [
+                  {
+                    "type": "frontmost_application_unless",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$",
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
                   {
                     "type": "variable_unless",
                     "name": "system.use_fkeys_as_standard_function_keys",
@@ -7985,7 +8184,8 @@
                     "key_code": "w",
                     "modifiers": [
                       "left_command"
-                    ]
+                    ],
+                    "repeat": false
                   }
                 ]
               }
@@ -9669,6 +9869,16 @@
               "key_code": "right_control"
             }
           ]
+        },
+        {
+          "from": {
+            "key_code": "right_control"
+          },
+          "to": [
+            {
+              "key_code": "right_command"
+            }
+          ]
         }
       ],
       "complex_modifications": {
@@ -9790,6 +10000,59 @@
                 "conditions": [
                   {
                     "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.utmapp\\.UTM$"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "from": {
+                  "key_code": "right_command",
+                  "modifiers": {
+                    "optional": [
+                      "any"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_control"
+                  }
+                ],
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.utmapp\\.UTM$"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "UTM: restore external Right Control outside guest apps",
+            "manipulators": [
+              {
+                "type": "basic",
+                "from": {
+                  "key_code": "right_command",
+                  "modifiers": {
+                    "optional": [
+                      "any"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_control"
+                  }
+                ],
+                "conditions": [
+                  {
+                    "type": "frontmost_application_unless",
                     "bundle_identifiers": [
                       "^com\\.utmapp\\.UTM$"
                     ]
@@ -17707,14 +17970,188 @@
             ]
           },
           {
-            "description": "window: [3]/[4]+F4 closes the current tab/window",
+            "description": "window: Alt+F4 closes browser and editor windows, Cmd+W elsewhere",
             "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_control",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f4",
+                  "modifiers": {
+                    "mandatory": [
+                      "option",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "w",
+                    "modifiers": [
+                      "left_command",
+                      "left_control",
+                      "left_shift"
+                    ],
+                    "repeat": false
+                  }
+                ]
+              },
               {
                 "type": "basic",
                 "conditions": [
                   {
                     "type": "frontmost_application_unless",
                     "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$",
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
                     ]
                   }
@@ -17735,7 +18172,8 @@
                     "key_code": "w",
                     "modifiers": [
                       "left_command"
-                    ]
+                    ],
+                    "repeat": false
                   }
                 ]
               },
@@ -17745,6 +18183,18 @@
                   {
                     "type": "frontmost_application_unless",
                     "bundle_identifiers": [
+                      "^com\\.google\\.Chrome$",
+                      "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
+                      "^com\\.google\\.chrome$",
+                      "^com\\.brave\\.Browser$",
+                      "^org\\.mozilla\\.firefox$",
+                      "^org\\.mozilla\\.nightly$",
+                      "^com\\.apple\\.Safari$",
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
                     ]
                   },
@@ -17771,7 +18221,8 @@
                     "key_code": "w",
                     "modifiers": [
                       "left_command"
-                    ]
+                    ],
+                    "repeat": false
                   }
                 ]
               }
