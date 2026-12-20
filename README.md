@@ -612,7 +612,7 @@ to each selected shell's startup file. Answer `y` or `yes` to append the
 line at the end or create the file. Existing files are backed up alongside
 the original. Press Enter to skip. If input or output is redirected, the
 installer only prints the instructions. Check and uninstall never edit your
-startup files. Bash login profile changes remain manual.
+startup files.
 Choose `bash`, `zsh` or `both` (the default). This also works on remote Linux
 accounts with Bash and Python 3.9+.
 
@@ -629,7 +629,9 @@ scan reads `.bashrc`, `.bash_profile`, `.bash_login`, `.profile`, `.inputrc` and
 any exported `$INPUTRC` file. Warnings show file paths, line numbers and
 matching terms such as `bindkey`, `bind`, `WORDCHARS` or `^W`. Review the
 matches before removing anything. Some may be unrelated or in an inactive
-login file. The scan does not execute startup code or follow plugin imports.
+login file. A `zstyle` command alone no longer triggers a warning. The scan
+still flags ZLE and word-boundary settings. It does not execute startup code
+or follow plugin imports.
 
 For `~/.bashrc` use
 
@@ -645,8 +647,11 @@ For `~/.zshrc` (or `$ZDOTDIR/.zshrc` when exported) use
 
 Bash login shells may also need to load `~/.bashrc`. The installer checks the
 first existing login file in Bash's search order (`.bash_profile`, `.bash_login`,
-`.profile`) and prints a suggestion if needed. Review your existing setup before
-adding it. The installer recognizes common literal `source` and `.` commands.
+`.profile`). If none exists and `.bashrc` loads the project bindings, the
+installer asks separately before creating `~/.bash_profile` to load
+`.bashrc` in interactive Bash login shells. Press Enter to decline. If a
+login file exists, the installer only suggests a line to add manually when
+needed. The installer recognizes common literal `source` and `.` commands.
 Indirect or conditional loading can make detection inaccurate.
 
 If upgrading from inline bindings, review and remove the old block marked

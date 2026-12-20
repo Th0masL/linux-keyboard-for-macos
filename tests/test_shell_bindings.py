@@ -69,14 +69,52 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(next(self.home.glob(".zshrc.backup.*")).read_bytes(), original)
         self.assertFalse(bash.exists())
         self.assertFalse((self.home / ".bash_profile").exists())
-        output = self.interactive("install", "Y\n")
-        self.assertEqual(output.count("[y/N]"), 1)
+        output = self.interactive("install", "Y\nyes\n")
+        self.assertEqual(output.count("[y/N]"), 2)
+        self.assertIn('then . "$HOME/.bashrc"', (self.home / ".bash_profile").read_text())
         self.assertIn("bashrc.bash", bash.read_text())
         self.assertNotIn("[y/N]", self.interactive("install", "yes\n"))
         self.assertEqual(zsh.read_text().count("&& . "), 1)
         self.manage("check")
         self.manage("uninstall")
         self.assertTrue(bash.exists())
+
+    def test_existing_bashrc_offers_login_profile_separately(self):
+        rc = self.home / ".bashrc"
+        rc.write_text("source ~/.config/linux-keyboard-for-macos/bashrc.bash\n")
+        login = self.home / ".bash_profile"
+        output = self.interactive("install", "\n", "bash")
+        self.assertIn(f"Create {login}", output)
+        self.assertFalse(login.exists())
+        self.interactive("install", "y\n", "bash")
+        self.assertNotIn("login shell", self.manage("check", "bash"))
+        self.assertNotIn("[y/N]", self.interactive("install", "", "bash"))
+        # A noninteractive login should leave interactive startup code alone.
+        rc.write_text("echo loaded\n")
+        result = subprocess.run(["bash", "--noprofile", "-c", '. "$HOME/.bash_profile"'],
+                                env=self.env, capture_output=True, check=True)
+        self.assertEqual(result.stdout, b"")
+
+    def test_existing_login_files_remain_manual(self):
+        (self.home / ".bashrc").write_text("source ~/.config/linux-keyboard-for-macos/bashrc.bash\n")
+        for name in (".profile", ".bash_login", ".bash_profile"):
+            with self.subTest(name=name):
+                login = self.home / name
+                login.write_text("# existing\n")
+                output = self.interactive("install", "", "bash")
+                self.assertIn(f"add this to {login}", output)
+                self.assertNotIn("[y/N]", output)
+                self.assertEqual(login.read_text(), "# existing\n")
+                login.unlink()
+                self.assertFalse((self.home / ".bash_profile").exists())
+
+    def test_ignore_unrelated_styles(self):
+        rc = self.home / ".zshrc"
+        rc.write_text("zstyle ':vcs_info:git:*' formats '%b '\n"
+                      "zstyle ':completion:*' menu select\n")
+        self.assertNotIn("Warning:", self.manage("install", "zsh"))
+        rc.write_text("zstyle '*' word-style standard\n")
+        self.assertIn(".zshrc:1  zstyle", self.manage("install", "zsh"))
 
     def test_decline_and_preserve_symlink(self):
         target = self.home / "dotfile"
@@ -272,7 +310,7 @@ class ShellTests(unittest.TestCase):
             command = ":"
         else:
             output = self.manage("install", shell)
-            lines = [line.strip() for line in output.splitlines() if line.startswith("  [")]
+            lines = [line.strip() for line in output.splitlines() if line.startswith(("  [", "  if ["))]
             (self.home / f".{shell}rc").write_text(lines[0] + "\n")
             if startup == ".bash_profile":
                 (self.home / startup).write_text(lines[1] + "\n")

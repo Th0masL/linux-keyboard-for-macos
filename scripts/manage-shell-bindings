@@ -26,10 +26,11 @@ FILES = {
 
 
 KEYWORDS = re.compile(
-    r"\b(?:bindkey|zle|zstyle|WORDCHARS|bind|readline|INPUTRC|backward-word|"
+    r"\b(?:bindkey|zle|WORDCHARS|bind|readline|INPUTRC|backward-word|"
     r"forward-word|kill-word|unix-word-rubout|delete-char|history-search|linux-keyboard)\b",
     re.IGNORECASE,
 )
+WORD_STYLE = re.compile(r"\bzstyle\b.*\b(?:word-style|word-chars|skip-whitespace-first)\b")
 KEYS = re.compile(
     r"(?:\^\[|\\[eE]|\\033|\\x1[bB]|\x1b)(?:\[1;5[ABCD]|\[3~|d)"
     r"|(?:\^|\\[cC]-)[wWaAeElLrR](?!\w)"
@@ -69,6 +70,8 @@ def scan_bindings(files: dict[Path, str], command: re.Pattern) -> None:
             if not code or re.fullmatch(r"\$include\s+.*/linux-keyboard-for-macos/inputrc", code):
                 continue
             terms = KEYWORDS.findall(code) + KEYS.findall(code)
+            if WORD_STYLE.search(code):
+                terms.insert(0, "zstyle")
             if command.match(code) or re.fullmatch(r"\[.*?/linux-keyboard-for-macos/\S+.*?\]\s*&&\s*\\?", code):
                 terms = [term for term in terms if term.lower() != "linux-keyboard"]
             if not terms:
@@ -143,6 +146,7 @@ def guidance(shell: str, action: str) -> bool:
             if custom not in contents and custom != DIRECTORY / "inputrc":
                 contents[custom] = startup_text(custom)
     scan_bindings(contents, command)
+    interactive = action == "install" and sys.stdin.isatty() and sys.stdout.isatty()
     if linked:
         for file in linked:
             print(f"Found {shell} source line in {file}")
@@ -150,13 +154,17 @@ def guidance(shell: str, action: str) -> bool:
         print(f"Add this line to {rc} after shell frameworks and before any personal overrides:")
         line = f'[ -r {path} ] && . {path}'
         print(f"  {line}")
-        if action == "install" and sys.stdin.isatty() and sys.stdout.isatty():
+        if interactive:
             print("Adding it at the end can override earlier key bindings.")
             if offer_source(rc, line, contents[rc]):
                 linked.append(rc)
     if login and login not in linked and not sources(contents[login], source_command(".bashrc")):
         print(f"If your Bash login shell does not already load .bashrc, add this to {login}:")
-        print('  [ -n "${BASH_VERSION:-}" ] && [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"')
+        line = ('if [ -n "${BASH_VERSION:-}" ] && [ -n "${PS1:-}" ] && [ -r "$HOME/.bashrc" ]; '
+                'then . "$HOME/.bashrc"; fi')
+        print(f"  {line}")
+        if interactive and rc in linked and not os.path.lexists(login):
+            offer_source(login, line, contents[login])
     return bool(linked) and not legacy
 
 
