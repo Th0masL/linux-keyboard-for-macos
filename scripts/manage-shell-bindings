@@ -174,30 +174,35 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def terminal_patterns(settings: dict) -> list[str]:
+    programs = []
+    if settings.get("linux_terminal_keys") is True and "terminal" not in settings.get("disable_groups", []):
+        programs.append("Apple_Terminal")
+    if settings.get("linux_editor_terminal_keys") is True:
+        programs.append("vscode")
+    names = {"iterm2": "iTerm.app", "ghostty": "ghostty", "wezterm": "WezTerm", "kitty": "kitty"}
+    apps = settings.get("linux_terminal_apps", [])
+    if not isinstance(apps, list) or not all(isinstance(a, str) and a in names for a in apps):
+        raise ValueError("invalid linux_terminal_apps")
+    if "terminal" not in settings.get("disable_groups", []):
+        programs.extend(names[a] for a in dict.fromkeys(apps))
+    # SSH and tmux may replace TERM_PROGRAM. Only match these contexts
+    # when the user explicitly enables the extra shell bindings.
+    patterns = [name + ":*" for name in programs]
+    if "kitty" in programs:
+        patterns.append("*:kitty:*")
+    if not isinstance(settings.get("linux_remote_keys", False), bool):
+        raise ValueError("linux_remote_keys must be a boolean")
+    if settings.get("linux_remote_keys"):
+        patterns.extend(["*:*:ssh:*", "*:*:*:tmux"])
+    return patterns
+
+
 def binding_data(shell: str, source: str) -> bytes:
     data = (CONFIG / source).read_bytes()
     if source != "inputrc-snippet" and OPTIONS.is_file():
         settings = json.loads(OPTIONS.read_bytes())
-        programs = []
-        if settings.get("linux_terminal_keys") is True and "terminal" not in settings.get("disable_groups", []):
-            programs.append("Apple_Terminal")
-        if settings.get("linux_editor_terminal_keys") is True:
-            programs.append("vscode")
-        names = {"iterm2": "iTerm.app", "ghostty": "ghostty", "wezterm": "WezTerm", "kitty": "kitty"}
-        apps = settings.get("linux_terminal_apps", [])
-        if not isinstance(apps, list) or not all(isinstance(a, str) and a in names for a in apps):
-            raise ValueError("invalid linux_terminal_apps")
-        if "terminal" not in settings.get("disable_groups", []):
-            programs.extend(names[a] for a in dict.fromkeys(apps))
-        # SSH and tmux may replace TERM_PROGRAM. Only match these contexts
-        # when the user explicitly enables the extra shell bindings.
-        patterns = [name + ":*" for name in programs]
-        if "kitty" in programs:
-            patterns.append("*:kitty:*")
-        if not isinstance(settings.get("linux_remote_keys", False), bool):
-            raise ValueError("linux_remote_keys must be a boolean")
-        if settings.get("linux_remote_keys"):
-            patterns.extend(["*:*:ssh:*", "*:*:*:tmux"])
+        patterns = terminal_patterns(settings)
         if patterns:
             selector = '${TERM_PROGRAM:-}:${KITTY_WINDOW_ID:+kitty}:${SSH_TTY:+ssh}:${TMUX:+tmux}'
             data += f'\ncase "{selector}" in\n'.encode() + "|".join(patterns).encode() + b")\n"

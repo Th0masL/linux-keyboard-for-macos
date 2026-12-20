@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Read-only checks for the installed profile and fresh interactive shells."""
+import argparse
+from collections import Counter, defaultdict
+import fnmatch
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shlex
+import shutil
+import subprocess
+import sys
+import uuid
+
+HERE = Path(__file__).resolve().parent
+
+
+def report(level, message, fix=""):
+    print("\t".join(s.replace("\t", " ").replace("\n", " ") for s in (level, message, fix)))
+
+
+def expected_bindings(shell, manager):
+    # Use the same terminal selector as the generated snippets.
+    base = (manager["CONFIG"] / f"{shell}rc-snippet.{shell}").read_text()
+    if manager["OPTIONS"].is_file():
+        patterns = manager["terminal_patterns"](json.loads(manager["OPTIONS"].read_bytes()))
+        context = ":".join([os.getenv("TERM_PROGRAM", ""), *(
+            tag if os.getenv(var) else "" for var, tag in
+            (("KITTY_WINDOW_ID", "kitty"), ("SSH_TTY", "ssh"), ("TMUX", "tmux")))])
+        if any(fnmatch.fnmatchcase(context, p) for p in patterns):
+            base += (manager["CONFIG"] / f"terminal-keys.{shell}").read_text()
+    if shell == "bash":
+        return dict(re.findall(r"""bind '"([^"]+)": ([\w-]+)'""", base))
+    return dict(re.findall(r"bindkey '([^']+)' ([\w-]+)", base))
+
+
+def probe(shell, login, expected):
+    executable = shutil.which(shell)
+    if not executable:
+        raise ValueError(f"{shell} is unavailable")
+    marker = uuid.uuid4().hex
+    query = "builtin bind -p" if shell == "bash" else "builtin bindkey"
+    command = f"builtin printf '\\n{marker}\\n'; {query}; builtin printf '\\n{marker}\\n'"
+    result = subprocess.run([executable, "-lic" if login else "-ic", command], timeout=8,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            env=dict(os.environ, HISTFILE="/dev/null", SHELL_SESSION_HISTORY="0"))
+    sections = result.stdout.decode(errors="replace").split("\n" + marker + "\n")
+    if len(sections) != 3:
+        raise ValueError("startup did not reach the binding check")
+    # Ignore startup output, arbitrary macros and commands. Only compare named functions.
+    found = dict(re.findall(r'^"([^"]+)":? ([\w-]+)$', sections[1], re.MULTILINE))
+    return [key for key, action in expected.items() if found.get(key) != action]
+
+
+def shells():
+    manager = runpy.run_path(str(HERE / "manage-shell-bindings"))
+    state = manager["STATE"]
+    managed = json.loads(state.read_bytes()) if state.exists() else {}
+    for shell in ("bash", "zsh"):
+        if shell not in managed:
+            report("INFO", f"{shell} bindings are optional and unmanaged",
+                   f"./install-karabiner-config.sh --install-shell-bindings {shell}")
+            continue
+        expected = expected_bindings(shell, manager)
+        for login in (False, True):
+            label = shell + (" login" if login else " interactive")
+            try:
+                missing = probe(shell, login, expected)
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                reason = "startup timed out" if isinstance(error, subprocess.TimeoutExpired) else str(error)
+                report("WARN", f"{label} check unavailable ({reason})", f"Check startup with {shell} -{'l' if login else ''}i")
+                continue
+            if missing:
+                details = ", ".join(f"{key} -> {expected[key]}" for key in missing[:6])
+                if len(missing) > 6:
+                    details += f" and {len(missing) - 6} more"
+                startup = ".bash_profile or .bashrc" if shell == "bash" and login else "." + shell + "rc"
+                report("WARN", f"{label} missing or overridden bindings: {details}",
+                       f"Check {startup} source order and later overrides. To refresh, run ./install-karabiner-config.sh --install-shell-bindings {shell}")
+            else:
+                report("PASS", f"{label} loads all {len(expected)} expected bindings")
+
+
+def scoped(m, bundle):
+    positive = False
+    for condition in m.get("conditions", []):
+        kind = condition["type"]
+        if kind not in ("frontmost_application_if", "frontmost_application_unless"):
+            continue
+        matches = any(re.search(p, bundle) for p in condition.get("bundle_identifiers", []))
+        if matches != (kind == "frontmost_application_if"):
+            return False
+        positive |= matches
+    return positive
+
+
+def inspect_rules(profile, reference, apps):
+    simple = {m["from"]["key_code"]: m["to"] for m in reference["simple_modifications"]}
+    for key, targets in simple.items():
+        actual = [m.get("to") for m in profile.get("simple_modifications", [])
+                  if m.get("from", {}).get("key_code") == key]
+        if actual != [targets]:
+            report("WARN", f"Missing, duplicate or changed modifier mapping for {key}",
+                   f"Review Karabiner-Elements > Simple Modifications. Expected {targets[0]['key_code']}")
+    rules = profile.get("complex_modifications", {}).get("rules", [])
+    expected = reference["complex_modifications"]["rules"]
+    by_name = {r["description"]: r for r in expected}
+    changed = [r for r in expected if r not in rules]
+    if changed:
+        report("INFO", f"{len(changed)} missing or changed rules. First affected rules",
+               " / ".join(r["description"] for r in changed[:3]))
+    for group, bundle in apps:
+        def mappings(items):
+            # Compare the bindings applicable to this bundle. An unrelated
+            # browser added to an application's allowlist is not a mismatch.
+            result = Counter()
+            for rule in items:
+                if not rule.get("description", "").startswith(group + ":"):
+                    continue
+                for m in rule.get("manipulators", []):
+                    if scoped(m, bundle):
+                        conditions = [c for c in m.get("conditions", [])
+                                      if not c["type"].startswith("frontmost_application_")]
+                        result[json.dumps(dict(m, conditions=conditions), sort_keys=True)] += 1
+            return result
+        required = mappings(expected)
+        wanted = sum(required.values())
+        actual = sum((required & mappings(rules)).values())
+        if wanted and actual < wanted:
+            report("WARN", f"{bundle} has {actual}/{wanted} expected {group} mappings",
+                   "Review ./install-karabiner-config.sh --preview before updating")
+        elif wanted:
+            report("INFO", f"{bundle} matches {group} rules ({actual} scoped mappings)")
+        else:
+            report("INFO", f"{bundle} has no dedicated {group} rules in the chosen configuration",
+                   "Check the bundle ID, disable_groups and app exclusions in options.json")
+    # Compare identical triggers and unconditional copies, avoiding speculative
+    # claims about arbitrary regex intersections or device-specific conditions.
+    triggers = defaultdict(list)
+    for rule in expected:
+        for m in rule["manipulators"]:
+            triggers[signature(m)].append((rule["description"], m))
+    seen = set()
+    for i, rule in enumerate(rules, 1):
+        for m in rule.get("manipulators", []):
+            if m in by_name.get(rule.get("description"), {}).get("manipulators", []):
+                continue
+            for name, other in triggers[signature(m)]:
+                if m.get("conditions") and m["conditions"] != other.get("conditions"):
+                    continue
+                if m.get("to") == other.get("to") or (i, name) in seen:
+                    continue
+                seen.add((i, name))
+                report("WARN", f"Karabiner rule {i} overlaps {name}",
+                       "Review rule order in Karabiner-Elements > Complex Modifications")
+
+
+def signature(m):
+    source = m.get("from", {})
+    mods = source.get("modifiers", {})
+    return source.get("key_code"), tuple(sorted(mods.get("mandatory", [])))
+
+
+def profiles(name, apps):
+    manager = runpy.run_path(str(HERE / "manage-karabiner-profile"))
+    config = manager["read_json"](manager["LIVE"])
+    suffix = manager["UTM_SUFFIX"]
+    base = name[:-len(suffix)] if name.endswith(suffix) else name
+    other = base if name != base else base + suffix
+    for label in (name, other):
+        profile = manager["find_profile"](config, label)
+        expected = manager["reference_profile"](label)
+        if label == name and profile:
+            inspect_rules(profile, expected, [entry.split("=", 1) for entry in apps])
+        elif label == other and (not profile or manager["comparable"](profile) != manager["comparable"](expected)):
+            report("WARN", f"Paired profile {label!r} is missing or outdated",
+                   "./install-karabiner-config.sh --preview " + shlex.quote(base))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["shells", "profiles"])
+    parser.add_argument("profile", nargs="?", default="Linux")
+    parser.add_argument("apps", nargs="*")
+    args = parser.parse_args()
+    try:
+        if args.mode == "shells":
+            shells()
+        else:
+            profiles(args.profile, args.apps)
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, re.error) as error:
+        print(f"Could not inspect {args.mode}: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

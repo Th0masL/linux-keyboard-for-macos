@@ -1376,11 +1376,26 @@ shortcuts are informational. Enable them only if you want Option+Left/Right
 to tile windows. Active shortcuts that intercept Control+arrow still fail
 verification.
 
-Read-only checks across macOS shortcuts, Karabiner, AppKit, shell bindings, VS Code and
-VSCodium. Run it whenever something stops working. The usual cause is
-**Restore Defaults** in
-Keyboard Shortcuts, which resets every pane at once and is the only part of this
-setup not stored in a file you control.
+The report compares the selected Linux profile and its paired profile with
+the repository and your local options. It identifies changed rules, checks
+common overlapping Karabiner triggers, and reports dedicated browser and
+terminal mappings for apps found in the standard installation folders.
+Matching rules indicate configuration coverage. Use Desktop Check to verify
+behavior in an application.
+
+For each installer-managed shell, the verifier starts fresh interactive
+and login sessions with your normal startup files. This also runs commands
+in those files. It compares effective Bash and zsh bindings with the project
+snippets in the current terminal environment. Each probe times out after
+eight seconds. The report lists expected actions for mismatches and omits
+shell startup output. Run it inside the terminal where you see a problem.
+Startup code that requires a real TTY can behave differently in the probe.
+
+The editor audit identifies overlapping entries by their position in
+`keybindings.json` and the affected project focus condition. It recognizes
+common conjunctions such as `terminalFocus && terminalTextSelected`.
+Complex expressions, extension defaults and arbitrary Karabiner conditions
+still need manual review. A warning indicates a potential conflict.
 
 ## Limitations
 

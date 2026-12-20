@@ -36,10 +36,9 @@ chmod +x "$3"
 """,
             }
             args = []
-            script = VERIFY
+            script = home / VERIFY.name
             if pending is not None:
                 args.append("--after-install")
-                script = home / VERIFY.name
                 (home / "scripts").mkdir()
                 commands["uname"] = "echo Darwin"
                 commands["scripts/manage-macos-shortcuts"] = 'cat >/dev/null; echo "' + pending + '"'

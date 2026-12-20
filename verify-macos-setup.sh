@@ -29,7 +29,8 @@ PROFILE_MANAGER="$HERE/scripts/manage-karabiner-profile"
 PROFILE="${1:-Linux}"
 if [[ -z "${1:-}" && -x "$PROFILE_MANAGER" ]]; then
   active="$("$PROFILE_MANAGER" active 2>/dev/null || true)"
-  if [[ -n "$active" ]] && "$PROFILE_MANAGER" check "$active" >/dev/null 2>&1; then
+  if [[ "$active" == Linux || "$active" == "Linux (except UTM)" ]] ||
+     { [[ -n "$active" ]] && "$PROFILE_MANAGER" check "$active" >/dev/null 2>&1; }; then
     PROFILE="$active"
   fi
 fi
@@ -106,7 +107,8 @@ case "$layout" in
   "") warn "keyboard input source could not be determined" "check the input menu in the menu bar" ;;
   *) warn "$origin is $layout" "terminal arrows fall back to Control+arrows. Check Mission Control and Windows shortcuts." ;;
 esac
-for app in "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Visual Studio Code" \
+APPS=()
+for app in "Hyper" "Firefox Nightly" "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Visual Studio Code" \
            "VSCodium" "IntelliJ IDEA" "PyCharm" "WebStorm" "PhpStorm" "GoLand" "Sublime Text" \
            "Safari" "Google Chrome" "Google Chrome Beta" "Google Chrome Dev" \
            "Google Chrome Canary" "Chromium" "Firefox" "Brave Browser" "UTM" "VMware Fusion" \
@@ -116,6 +118,10 @@ for app in "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Visual St
     [[ -f "$plist" ]] || continue
     bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" 2>/dev/null || true)"
     printf '  %s (%s)\n' "$app" "$bundle"
+    case "$app" in
+      Terminal|iTerm|Ghostty|Alacritty|kitty|WezTerm|Hyper) APPS+=("terminal=$bundle") ;;
+      Safari|Google*|Chromium|Firefox*|"Brave Browser") APPS+=("browser=$bundle") ;;
+    esac
     break
   done
 done
@@ -138,14 +144,15 @@ if [[ -n "$DUMP" ]]; then
   # Keep standalone verification strict. During installation distinguish
   # confirmed saved fixes from unresolved conflicts in the current session.
   PENDING=""
-  if [[ "${2:-}" == --after-install && "$(uname -s)" == Darwin ]]; then
-    PENDING="$("$HERE/scripts/manage-macos-shortcuts" --pending <<< "$DUMP")" || PENDING=""
+  if [[ "$(uname -s)" == Darwin && -x "$HERE/scripts/manage-macos-shortcuts" ]]; then
+    PENDING="$("$HERE/scripts/manage-macos-shortcuts" --pending <<< "$DUMP" 2>/dev/null)" || PENDING=""
   fi
   pending() { [[ " $PENDING " == *" $1 "* ]]; }
   if [[ -n "$PENDING" ]]; then
     warn "Saved shortcuts awaiting activation ($PENDING)" \
          "Sign out and back in, then run ./verify-macos-setup.sh to check active shortcuts."
   fi
+  if [[ "${2:-}" != --after-install ]]; then PENDING=""; fi
   # THE CRITICAL CHECK. Inside terminals Karabiner turns [1]+arrow into
   # Control+arrow. If any macOS shortcut owns a plain Control+arrow, the
   # WindowServer eats Karabiner's own output and terminal word movement and
@@ -338,6 +345,20 @@ else
        "a partial rotation behaves unpredictably"
 fi
 echo
+diagnose() {
+  local data status message hint
+  if ! data="$("$HERE/scripts/diagnose-bindings" "$@" 2>&1)"; then
+    warn "Could not complete the $1 diagnostic" "$data"
+    return
+  fi
+  while IFS=$'\t' read -r status message hint; do
+    case "$status" in
+      PASS) ok "$message" ;;
+      WARN) warn "$message" "$hint" ;;
+      INFO) printf '  INFO  %s%s\n' "$message" "${hint:+ — $hint}" ;;
+    esac
+  done <<< "$data"
+}
 echo "[3/6] Karabiner-Elements"
 CLI="/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli"
 if [[ ! -x "$CLI" ]]; then
@@ -375,15 +396,18 @@ else
   if [[ "$cur" == "$PROFILE" ]]; then
     ok "active profile is '$PROFILE'"
   else
-    warn "active profile is '$cur'" "expected '$PROFILE'"
+    printf -v select_cmd '%q --select-profile %q' "$CLI" "$PROFILE"
+    warn "active profile is '$cur'" "to switch to '$PROFILE', run $select_cmd"
   fi
 fi
 if [[ -f "$LIVE" ]] && [[ -x "$PROFILE_MANAGER" ]]; then
+  diagnose profiles "$PROFILE" ${APPS[@]+"${APPS[@]}"}
   if REPOSITORY_STATUS="$("$PROFILE_MANAGER" repository-check "$PROFILE" 2>&1)"; then
     IFS=$'\t' read -r rot nrules <<< "$REPOSITORY_STATUS"
     ok "profile '$PROFILE' matches the repository and local options ($rot modifier mappings, $nrules rules)"
   else
-    bad "$REPOSITORY_STATUS" "run ./install-karabiner-config.sh --preview and review any local edits before upgrading"
+    printf -v base_name '%q' "${PROFILE% (except UTM)}"
+    bad "$REPOSITORY_STATUS" "run ./install-karabiner-config.sh --preview $base_name and review local edits before upgrading"
   fi
 else
   warn "could not inspect the live Karabiner config" "is $LIVE valid JSON and is $PROFILE_MANAGER executable?"
@@ -416,29 +440,10 @@ if [[ -f "$HOME/.config/linux-keyboard-for-macos/shell-bindings.json" ]]; then
   if shell_status="$("$HERE/scripts/manage-shell-bindings" check 2>&1)"; then
     ok "$shell_status"
   else
-    bad "$shell_status" "review the managed files and source lines shown above"
+    bad "$shell_status" "review startup overrides and run ./scripts/manage-shell-bindings preview to see which managed files need refreshing"
   fi
 fi
-BOUND="$(zsh -ic '
-  bindkey "^[[1;5A"
-  bindkey "^[[1;5B"
-  bindkey "^[[1;5C"
-  bindkey "^[[1;5D"' 2>/dev/null)"
-check_zsh_binding() {
-  local sequence="$1" label="$2" widget_pattern="$3"
-  if grep -F "$sequence" <<< "$BOUND" | grep -Eq "$widget_pattern"; then
-    ok "$label is bound"
-  else
-    warn "$label is not correctly bound in zsh" \
-         "for zsh, run ./install-karabiner-config.sh --install-shell-bindings zsh and follow the printed instructions"
-  fi
-}
-check_zsh_binding '"^[[1;5A"' "[1]+Up history prefix search" \
-                  'history-beginning-search-backward(-end)?$'
-check_zsh_binding '"^[[1;5B"' "[1]+Down history prefix search" \
-                  'history-beginning-search-forward(-end)?$'
-check_zsh_binding '"^[[1;5C"' "[1]+Right word movement" 'forward-word$'
-check_zsh_binding '"^[[1;5D"' "[1]+Left word movement" 'backward-word$'
+diagnose shells
 
 echo
 echo "[6/6] VS Code and VSCodium"
@@ -451,7 +456,10 @@ EDITOR_MANAGER="$HERE/scripts/manage-editor-keybindings"
 
 check_code_bindings() {
   local label="$1" config="$2" audit_output n MISSING leak
-  if [[ ! -f "$config" ]]; then
+  if [[ ! -d "${config%/*}" ]]; then
+    echo "  INFO  No $label user directory detected. Skipping editor checks."
+    return
+  elif [[ ! -f "$config" ]]; then
     warn "no $label keybindings.json" \
          "run ./scripts/manage-editor-keybindings install (skip if you do not use $label)"
     return
@@ -503,10 +511,14 @@ check_code_bindings "VSCodium" \
   "$HOME/Library/Application Support/VSCodium/User/keybindings.json"
 
 if [[ -x "$EDITOR_MANAGER" ]]; then
-  if "$EDITOR_MANAGER" check >/dev/null 2>&1; then
-    ok "editor keybindings are installer-managed"
+  if editor_status="$("$EDITOR_MANAGER" check 2>&1)"; then
+    if [[ "$editor_status" == "No VS Code"* ]]; then
+      echo "  INFO  No managed editors to check."
+    else
+      ok "$editor_status"
+    fi
   else
-    warn "editor keybindings are present but not installer-managed" \
+    warn "$editor_status" \
          "run ./install-karabiner-config.sh to adopt them safely"
   fi
 fi
@@ -516,8 +528,8 @@ printf '=== %d passed, %d warnings, %d failures ===\n' "$PASS" "$WARN" "$FAIL"
 if [[ $FAIL -gt 0 ]]; then
   cat <<'EOM'
 
-Most failures come from pressing "Restore Defaults" in System Settings >
-Keyboard > Keyboard Shortcuts, which resets every pane at once.
+Review each FAIL above before changing settings. Restore Defaults in
+Keyboard Shortcuts resets every pane, including unrelated shortcuts.
 EOM
 fi
 echo

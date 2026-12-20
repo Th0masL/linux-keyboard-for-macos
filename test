@@ -15,6 +15,7 @@ PYTHON_TOOLS = [
     "scripts/generate-karabiner",
     "scripts/check-terminal",
     "scripts/explain-shortcut",
+    "scripts/diagnose-bindings",
     "scripts/manage-macos-shortcuts",
     "scripts/check-terminal-sessions",
     "tests/karabiner_engine.py",

@@ -275,15 +275,32 @@ def reference_bindings() -> list[dict[str, Any]]:
     return bindings
 
 
-def conflict_keys(bindings: list[dict[str, Any]], reference: list[dict[str, Any]]) -> list[str]:
-    """Report different actions in the same scope or across a global shortcut."""
+def overlaps(scope: str, expected: str) -> bool:
+    """Recognize common focus clauses without trying to evaluate all VS Code expressions."""
+    if not scope or scope == expected:
+        return True
+    if "||" in scope or "||" in expected:
+        return False
+
+    def terms(clause):
+        return {part.strip() for part in clause.split("&&")}
+
+    left, right = terms(scope), terms(expected)
+    combined = left | right
+    if any("!" + term in combined for term in combined):
+        return False
+    if {"editorTextFocus", "terminalFocus"} <= combined:
+        return False
+    return bool(left & right & {"editorTextFocus", "terminalFocus", "isMac"})
+
+
+def conflicts(bindings: list[dict[str, Any]], reference: list[dict[str, Any]]):
     def chord(binding: dict[str, Any]) -> str:
         # Modifier order and case vary between the editor UI and hand edits.
         key = str(binding.get("key", "")).lower()
         return " ".join("+".join(sorted(part.split("+"))) for part in key.split())
 
-    keys = set()
-    for existing in bindings:
+    for index, existing in enumerate(bindings, 1):
         command = existing.get("command")
         if not isinstance(command, str) or command.startswith("-") or existing in reference:
             continue
@@ -291,11 +308,14 @@ def conflict_keys(bindings: list[dict[str, Any]], reference: list[dict[str, Any]
         for managed in reference:
             if chord(existing) != chord(managed):
                 continue
-            if scope and scope != managed.get("when"):
+            if not overlaps(scope, managed.get("when", "")):
                 continue
             if any(existing.get(k) != managed.get(k) for k in ("command", "args")):
-                keys.add(managed["key"])
-    return sorted(keys)
+                yield managed["key"], index, managed.get("when", "global")
+
+
+def conflict_keys(bindings: list[dict[str, Any]], reference: list[dict[str, Any]]) -> list[str]:
+    return sorted({key for key, _, _ in conflicts(bindings, reference)})
 
 
 def install(preview: bool = False) -> int:
@@ -514,10 +534,10 @@ def audit(path: Path) -> int:
                 f'MISSING\t{item.get("key")} -> {item.get("command")} '
                 "(including args and when clause)"
             )
-    for key in conflict_keys(bindings, reference):
-        print(f"CONFLICT\t{key}")
+    for key, index, scope in conflicts(bindings, reference):
+        print(f"CONFLICT\t{key} (entry {index}, overlaps {scope})")
     for binding in bindings:
-        if "when" not in binding:
+        if not str(binding.get("when") or "").strip() and not str(binding.get("command", "")).startswith("-"):
             print(f'LEAK\t{binding.get("key", "<unknown>")}')
     return 0
 
