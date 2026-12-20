@@ -607,7 +607,12 @@ running the installer, `./test` or `./generate-karabiner --check` in a new shell
 
 Shell bindings are optional. The following command creates standalone files
 under `~/.config/linux-keyboard-for-macos/` and prints any missing setup lines.
-It leaves your startup files untouched, even during upgrades and removal.
+In an interactive terminal, it asks separately before adding a missing line
+to each selected shell's startup file. Answer `y` or `yes` to append the
+line at the end or create the file. Existing files are backed up alongside
+the original. Press Enter to skip. If input or output is redirected, the
+installer only prints the instructions. Check and uninstall never edit your
+startup files. Bash login profile changes remain manual.
 Choose `bash`, `zsh` or `both` (the default). This also works on remote Linux
 accounts with Bash and Python 3.9+.
 
@@ -615,7 +620,7 @@ accounts with Bash and Python 3.9+.
 ./install-karabiner-config.sh --install-shell-bindings both
 ```
 
-Add the lines printed for your shell after any shell framework. Place personal
+If adding lines manually, place them after any shell framework. Place personal
 bindings that should take precedence **after** the project line.
 
 Install and check warn about possible conflicts in the selected shell's files.

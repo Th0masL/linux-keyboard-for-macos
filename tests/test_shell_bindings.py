@@ -27,9 +27,68 @@ class ShellTests(unittest.TestCase):
 
     def manage(self, action, *shell, success=True):
         result = subprocess.run([INSTALL, f"--{action}-shell-bindings", *shell],
-                                env=self.env, text=True, capture_output=True)
+                                env=self.env, text=True, capture_output=True, stdin=subprocess.DEVNULL)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
         return result.stdout
+
+    def interactive(self, action, answers, shell="both"):
+        master, slave = pty.openpty()
+        try:
+            proc = subprocess.Popen([INSTALL, f"--{action}-shell-bindings", shell],
+                                    env=self.env, stdin=slave, stdout=slave, stderr=slave)
+            self.addCleanup(proc.wait)
+            self.addCleanup(proc.kill)
+            replies = iter(answers.splitlines())
+            sent = 0
+            deadline = time.monotonic() + 10
+            output = b""
+            while time.monotonic() < deadline:
+                if select.select([master], [], [], 0.1)[0]:
+                    output += os.read(master, 4096)
+                    if output.count(b"[y/N]") > sent:
+                        os.write(master, next(replies).encode() + b"\n")
+                        sent += 1
+                elif proc.poll() is not None:
+                    break
+            self.assertEqual(proc.poll(), 0, output)
+            return output.decode()
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_confirm_separately_and_skip_existing(self):
+        zsh = self.home / ".zshrc"
+        bash = self.home / ".bashrc"
+        original = b"# existing without newline"
+        zsh.write_bytes(original)
+        zsh.chmod(0o640)
+        output = self.interactive("install", "yes\n\n")
+        self.assertEqual(output.count("[y/N]"), 2)
+        self.assertTrue(zsh.read_bytes().startswith(original + b"\n"))
+        self.assertEqual(zsh.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(next(self.home.glob(".zshrc.backup.*")).read_bytes(), original)
+        self.assertFalse(bash.exists())
+        self.assertFalse((self.home / ".bash_profile").exists())
+        output = self.interactive("install", "Y\n")
+        self.assertEqual(output.count("[y/N]"), 1)
+        self.assertIn("bashrc.bash", bash.read_text())
+        self.assertNotIn("[y/N]", self.interactive("install", "yes\n"))
+        self.assertEqual(zsh.read_text().count("&& . "), 1)
+        self.manage("check")
+        self.manage("uninstall")
+        self.assertTrue(bash.exists())
+
+    def test_decline_and_preserve_symlink(self):
+        target = self.home / "dotfile"
+        target.write_text("# custom\n")
+        rc = self.home / ".zshrc"
+        rc.symlink_to(target)
+        self.interactive("install", "n\n", "zsh")
+        self.assertEqual(target.read_text(), "# custom\n")
+        self.assertFalse(list(self.home.glob("*.backup.*")))
+        self.interactive("install", "y\n", "zsh")
+        self.assertTrue(rc.is_symlink())
+        self.assertIn("zshrc.zsh", target.read_text())
 
     @property
     def directory(self):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install standalone bindings. Only read shell startup files for setup hints."""
+"""Install standalone bindings and offer to append missing source lines."""
 
 from __future__ import annotations
 
@@ -81,6 +81,37 @@ def scan_bindings(files: dict[Path, str], command: re.Pattern) -> None:
             print(f"  {file}:{number}  {labels}")
 
 
+def offer_source(rc: Path, line: str, inspected: str) -> bool:
+    """Confirm one specific edit and keep a private copy of the original."""
+    dest = rc.resolve(strict=rc.is_symlink())
+    if dest.exists() and not dest.is_file():
+        raise ValueError(f"invalid startup file: {rc}")
+    original = dest.read_bytes() if dest.exists() else None
+    if startup_text(rc) != inspected:
+        raise ValueError(f"{rc} changed during inspection. Rerun the installer.")
+    if dest != rc:
+        print(f"Resolved path: {dest}")
+    prompt = "Create" if original is None else "Append to"
+    print(f"{prompt} {rc} with the line above? [y/N] ", end="", flush=True)
+    answer = sys.stdin.readline()
+    if answer.strip().lower() not in ("y", "yes"):
+        print(f"Left {rc} unchanged.")
+        return False
+    if rc.resolve() != dest or (dest.read_bytes() if dest.exists() else None) != original:
+        raise ValueError(f"{rc} changed during confirmation. Rerun the installer.")
+    if original is not None:
+        fd, backup = tempfile.mkstemp(dir=dest.parent, prefix=f"{dest.name}.backup.")
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(original)
+        print(f"Backup: {backup}")
+    data = original or b""
+    if data and not data.endswith(b"\n"):
+        data += b"\n"
+    write(dest, data + line.encode() + b"\n")
+    print(f"Added source line to {rc}")
+    return True
+
+
 def guidance(shell: str, action: str) -> bool:
     rc = (Path(os.environ.get("ZDOTDIR") or HOME).absolute() / ".zshrc"
           if shell == "zsh" else HOME / ".bashrc")
@@ -117,7 +148,12 @@ def guidance(shell: str, action: str) -> bool:
             print(f"Found {shell} source line in {file}")
     else:
         print(f"Add this line to {rc} after shell frameworks and before any personal overrides:")
-        print(f'  [ -r {path} ] && . {path}')
+        line = f'[ -r {path} ] && . {path}'
+        print(f"  {line}")
+        if action == "install" and sys.stdin.isatty() and sys.stdout.isatty():
+            print("Adding it at the end can override earlier key bindings.")
+            if offer_source(rc, line, contents[rc]):
+                linked.append(rc)
     if login and login not in linked and not sources(contents[login], source_command(".bashrc")):
         print(f"If your Bash login shell does not already load .bashrc, add this to {login}:")
         print('  [ -n "${BASH_VERSION:-}" ] && [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"')
