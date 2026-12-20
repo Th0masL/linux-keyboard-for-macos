@@ -75,12 +75,17 @@ class GeneratorTests(unittest.TestCase):
             rules = profile["complex_modifications"]["rules"]
             mappings = [m for rule in rules for m in rule["manipulators"]]
             for standard in (False, True):
-                rename, = [m for m in mappings if m["from"]["key_code"] == "f2"
-                           and applies(m, "com.apple.finder", standard=standard)]
-                self.assertEqual(rename["from"].get("modifiers", {}).get("mandatory", []),
-                                 [] if standard else ["fn"])
-                self.assertFalse(applies(rename, "com.apple.TextEdit", standard=standard))
-                self.assertEqual(rename["to"], [{"key_code": "return_or_enter"}])
+                for role in ("AXList", "AXOutline", "AXTextField", "AXSheet", "AXButton", None):
+                    matches = [m for m in mappings if m["from"]["key_code"] == "f2"
+                               and applies(m, "com.apple.finder", standard=standard, role=role)]
+                    if role not in ("AXList", "AXOutline"):
+                        self.assertEqual(matches, [])
+                        continue
+                    rename, = matches
+                    self.assertEqual(rename["from"]["modifiers"].get("mandatory", []),
+                                     [] if standard else ["fn"])
+                    self.assertFalse(applies(rename, "com.apple.TextEdit", standard=standard, role=role))
+                    self.assertEqual(rename["to"], [{"key_code": "return_or_enter", "repeat": False}])
             home, = [m for m in mappings if m["from"] == {
                 "key_code": "e", "modifiers": {"mandatory": ["control"], "optional": ["caps_lock"]},
             }]

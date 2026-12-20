@@ -500,15 +500,14 @@ def layout(except_utm: bool) -> dict[str, Any]:
          shell_man("t", "command+option", f"open -b {TERMINAL_BUNDLE_ID}", global_scope))
     rule("fkeys: F1 opens the Help menu",
          *function_key("f1", "slash", "left_command+left_shift", unless_term_editor))
-    rule("finder: F2 renames the selected item",
-         *function_key("f2", "return_or_enter", "", IF_FINDER + [
-             {"type": "variable_unless", "name": ROLE, "value": "AXTextField"}]))
     # Fail closed without a positive file-view role. Never latch a cut
     # flag across clipboard changes or synthesize Empty Trash.
     for role in ("AXList", "AXOutline"):
         view = IF_FINDER + [{"type": "variable_if", "name": ROLE, "value": role}]
         actions = [man(k, "", "o", "left_command", view)
                    for k in ("return_or_enter", "keypad_enter")]
+        # Return can accept a dialog. Only synthesize it in the file view.
+        actions.extend(function_key("f2", "return_or_enter", "", view))
         actions.append(man("v", "command+shift", "v", "left_command+left_option", view))
         for key, prefix in (("delete_forward", ""), ("delete_or_backspace", "fn+"),
                             ("delete_forward", "fn+")):
@@ -517,7 +516,7 @@ def layout(except_utm: bool) -> dict[str, Any]:
                                    "left_command" + extra, view))
         for action in actions:
             action["to"][0]["repeat"] = False
-        rule(f"finder: {role} open, move here, Trash or confirm deletion", *actions)
+        rule(f"finder: {role} open, rename, move here, Trash or confirm deletion", *actions)
     rule("fkeys: F3 finds next",
          *function_key("f3", "g", "left_command", unless_term_editor))
     rule("fkeys: F5 reloads the page",

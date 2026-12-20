@@ -8905,83 +8905,7 @@
             ]
           },
           {
-            "description": "finder: F2 renames the selected item",
-            "manipulators": [
-              {
-                "type": "basic",
-                "conditions": [
-                  {
-                    "type": "frontmost_application_if",
-                    "bundle_identifiers": [
-                      "^com\\.apple\\.finder$"
-                    ]
-                  },
-                  {
-                    "type": "variable_unless",
-                    "name": "accessibility.focused_ui_element.role_string",
-                    "value": "AXTextField"
-                  },
-                  {
-                    "type": "variable_unless",
-                    "name": "system.use_fkeys_as_standard_function_keys",
-                    "value": true
-                  }
-                ],
-                "from": {
-                  "key_code": "f2",
-                  "modifiers": {
-                    "mandatory": [
-                      "fn"
-                    ],
-                    "optional": [
-                      "caps_lock"
-                    ]
-                  }
-                },
-                "to": [
-                  {
-                    "key_code": "return_or_enter"
-                  }
-                ]
-              },
-              {
-                "type": "basic",
-                "conditions": [
-                  {
-                    "type": "frontmost_application_if",
-                    "bundle_identifiers": [
-                      "^com\\.apple\\.finder$"
-                    ]
-                  },
-                  {
-                    "type": "variable_unless",
-                    "name": "accessibility.focused_ui_element.role_string",
-                    "value": "AXTextField"
-                  },
-                  {
-                    "type": "variable_if",
-                    "name": "system.use_fkeys_as_standard_function_keys",
-                    "value": true
-                  }
-                ],
-                "from": {
-                  "key_code": "f2",
-                  "modifiers": {
-                    "optional": [
-                      "caps_lock"
-                    ]
-                  }
-                },
-                "to": [
-                  {
-                    "key_code": "return_or_enter"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "description": "finder: AXList open, move here, Trash or confirm deletion",
+            "description": "finder: AXList open, rename, move here, Trash or confirm deletion",
             "manipulators": [
               {
                 "type": "basic",
@@ -9045,6 +8969,79 @@
                     "modifiers": [
                       "left_command"
                     ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXList"
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXList"
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
                     "repeat": false
                   }
                 ]
@@ -9308,7 +9305,7 @@
             ]
           },
           {
-            "description": "finder: AXOutline open, move here, Trash or confirm deletion",
+            "description": "finder: AXOutline open, rename, move here, Trash or confirm deletion",
             "manipulators": [
               {
                 "type": "basic",
@@ -9372,6 +9369,79 @@
                     "modifiers": [
                       "left_command"
                     ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXOutline"
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXOutline"
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
                     "repeat": false
                   }
                 ]
@@ -19122,83 +19192,7 @@
             ]
           },
           {
-            "description": "finder: F2 renames the selected item",
-            "manipulators": [
-              {
-                "type": "basic",
-                "conditions": [
-                  {
-                    "type": "frontmost_application_if",
-                    "bundle_identifiers": [
-                      "^com\\.apple\\.finder$"
-                    ]
-                  },
-                  {
-                    "type": "variable_unless",
-                    "name": "accessibility.focused_ui_element.role_string",
-                    "value": "AXTextField"
-                  },
-                  {
-                    "type": "variable_unless",
-                    "name": "system.use_fkeys_as_standard_function_keys",
-                    "value": true
-                  }
-                ],
-                "from": {
-                  "key_code": "f2",
-                  "modifiers": {
-                    "mandatory": [
-                      "fn"
-                    ],
-                    "optional": [
-                      "caps_lock"
-                    ]
-                  }
-                },
-                "to": [
-                  {
-                    "key_code": "return_or_enter"
-                  }
-                ]
-              },
-              {
-                "type": "basic",
-                "conditions": [
-                  {
-                    "type": "frontmost_application_if",
-                    "bundle_identifiers": [
-                      "^com\\.apple\\.finder$"
-                    ]
-                  },
-                  {
-                    "type": "variable_unless",
-                    "name": "accessibility.focused_ui_element.role_string",
-                    "value": "AXTextField"
-                  },
-                  {
-                    "type": "variable_if",
-                    "name": "system.use_fkeys_as_standard_function_keys",
-                    "value": true
-                  }
-                ],
-                "from": {
-                  "key_code": "f2",
-                  "modifiers": {
-                    "optional": [
-                      "caps_lock"
-                    ]
-                  }
-                },
-                "to": [
-                  {
-                    "key_code": "return_or_enter"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "description": "finder: AXList open, move here, Trash or confirm deletion",
+            "description": "finder: AXList open, rename, move here, Trash or confirm deletion",
             "manipulators": [
               {
                 "type": "basic",
@@ -19262,6 +19256,79 @@
                     "modifiers": [
                       "left_command"
                     ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXList"
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXList"
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
                     "repeat": false
                   }
                 ]
@@ -19525,7 +19592,7 @@
             ]
           },
           {
-            "description": "finder: AXOutline open, move here, Trash or confirm deletion",
+            "description": "finder: AXOutline open, rename, move here, Trash or confirm deletion",
             "manipulators": [
               {
                 "type": "basic",
@@ -19589,6 +19656,79 @@
                     "modifiers": [
                       "left_command"
                     ],
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXOutline"
+                  },
+                  {
+                    "type": "variable_unless",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "mandatory": [
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
+                    "repeat": false
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.apple\\.finder$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXOutline"
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "system.use_fkeys_as_standard_function_keys",
+                    "value": true
+                  }
+                ],
+                "from": {
+                  "key_code": "f2",
+                  "modifiers": {
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "return_or_enter",
                     "repeat": false
                   }
                 ]

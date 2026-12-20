@@ -68,6 +68,125 @@ struct Target {
     }
 }
 
+// Finder exposes URLs on images or on filename fields inside rows.
+func finderItem(_ element: AXUIElement, matching path: String, depth: Int = 4) -> AXUIElement? {
+    if let url = attr(element, "AXURL") as? URL, url.isFileURL,
+       url.resolvingSymlinksInPath().path == path { return element }
+    guard depth > 0 else { return nil }
+    for child in attr(element, "AXChildren") as? [AXUIElement] ?? [] {
+        if let item = finderItem(child, matching: path, depth: depth - 1) { return item }
+    }
+    return nil
+}
+
+func finderSelected(_ app: AXUIElement, _ files: [URL]) -> Bool {
+    guard let focus = attr(app, "AXFocusedUIElement") else { return false }
+    let view = focus as! AXUIElement
+    guard let selected = (attr(view, "AXSelectedRows") ?? attr(view, "AXSelectedChildren"))
+        as? [AXUIElement], selected.count == files.count else { return false }
+    return files.allSatisfy { file in
+        let path = file.resolvingSymlinksInPath().path
+        return selected.contains { finderItem($0, matching: path) != nil }
+    }
+}
+
+let finderModes: [(String, CGKeyCode)] = [("icon", 18), ("list", 19), ("column", 20), ("gallery", 21)]
+
+// Run each view in its own folder so view preferences stay with the fixture.
+func finderViews() throws {
+    guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        else { throw Failure() }
+    let f = Target(pid: finder.processIdentifier)
+    let app = AXUIElementCreateApplication(f.pid)
+    for (name, shortcut) in finderModes {
+        let folder = root.appendingPathComponent(id + "-" + name)
+        let original = folder.appendingPathComponent(id + " child")
+        let child = folder.appendingPathComponent(id + " childx")
+        try fm.createDirectory(at: original, withIntermediateDirectories: true)
+        let marker = original.appendingPathComponent(id + "-inside.txt")
+        try Data(id.utf8).write(to: marker)
+        let title = folder.lastPathComponent
+        NSWorkspace.shared.open(folder)
+        try check(name + " scratch window") { f.title() == title }
+        defer {
+            if [title, original.lastPathComponent, child.lastPathComponent].contains(f.title()) { try? f.key(id, 13) }
+        }
+        try f.key(title, shortcut)
+        pauseFor(0.6)
+        func role() -> String {
+            guard let item = attr(app, "AXFocusedUIElement") else { return "" }
+            return attr(item as! AXUIElement, "AXRole") as? String ?? ""
+        }
+        let expected = name == "list" ? "AXOutline" : "AXList"
+        // In column view selecting a folder immediately changes the title.
+        let selected = name == "column" ? original.lastPathComponent : title
+        let renamed = name == "column" ? child.lastPathComponent : title
+        NSWorkspace.shared.activateFileViewerSelecting([original])
+        pauseFor(0.65)
+        try check(name + " file view and selection") {
+            f.title() == selected && role() == expected && finderSelected(app, [original])
+        }
+        try f.key(selected, 36, [])
+        func editing(_ name: String) -> Bool {
+            guard f.renameFocused(), let item = attr(app, "AXFocusedUIElement") else { return false }
+            return attr(item as! AXUIElement, "AXValue") as? String == name
+        }
+        try check(name + " F2 starts rename") { editing(original.lastPathComponent) }
+        try f.key(id, 124, [.maskNumericPad, .maskSecondaryFn], rename: true)
+        try f.key(id, 7, [], rename: true)
+        try check(name + " edit name") { editing(child.lastPathComponent) }
+        try f.key(id, 36, [], rename: true)
+        try check(name + " Return commits rename") {
+            f.title() == renamed && role() == expected && fm.fileExists(atPath: child.path)
+                && !fm.fileExists(atPath: original.path)
+        }
+        try f.key(renamed, 31)
+        if name == "column" {
+            // Open leaves focus on the folder. Right enters its preview column.
+            try check("column Enter keeps folder selected") {
+                f.title() == renamed && finderSelected(app, [child])
+            }
+            try f.key(renamed, 124, [.maskNumericPad, .maskSecondaryFn])
+            try check("column Right selects child item") {
+                f.title() == renamed && finderSelected(app, [child.appendingPathComponent(marker.lastPathComponent)])
+            }
+        } else {
+            try check(name + " Enter opens folder") { f.title() == child.lastPathComponent }
+        }
+        try f.key(child.lastPathComponent, 126, [.maskCommand, .maskNumericPad, .maskSecondaryFn])
+        try check(name + " Alt+Up") { f.title() == title }
+        try f.key(title, 33)
+        try check(name + " Alt+Left") { f.title() == child.lastPathComponent }
+        try f.key(child.lastPathComponent, 30)
+        try check(name + " Alt+Right") { f.title() == title }
+        guard let window = attr(app, "AXFocusedWindow") else { throw Failure() }
+        func sheet() -> Bool {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == f.pid,
+                  let active = attr(app, "AXFocusedWindow") else { return false }
+            let children = attr(window as! AXUIElement, "AXChildren") as? [AXUIElement] ?? []
+            return children.contains { attr($0, "AXRole") as? String == "AXSheet" &&
+                (CFEqual(active, window) || CFEqual(active, $0)) }
+        }
+        try f.key(title, 5, [.maskCommand, .maskShift])
+        try check(name + " Ctrl+L opens Go to Folder") { sheet() }
+        for down in [true, false] {
+            guard sheet() || !down,
+                  let event = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)
+                else { throw Failure() }
+            event.flags = []
+            event.postToPid(f.pid)
+        }
+        try check(name + " Escape closes Go to Folder") { f.title() == title && !sheet() }
+        try f.key(title, 45, [.maskCommand, .maskShift])
+        try check(name + " Ctrl+Shift+N") {
+            guard let files = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil,
+                                                         options: .skipsHiddenFiles) else { return false }
+            return files.count == 2 && files.allSatisfy { $0.hasDirectoryPath }
+        }
+        if f.title() == title && role() == "AXTextField" { try f.key(title, 53, []) }
+    }
+}
+
 func finder() throws {
     let child = id + "-child"
     let path = root.appendingPathComponent(child)
@@ -296,47 +415,35 @@ func center(_ pos: CFTypeRef, _ size: CFTypeRef) throws -> CGPoint {
 }
 
 func finderClicks() throws {
-    let names = ["-A", "-B", "-C"].map { id + $0 }
-    let folders = names.map { root.appendingPathComponent($0) }
-    for folder in folders { try fm.createDirectory(at: folder, withIntermediateDirectories: false) }
-    NSWorkspace.shared.activateFileViewerSelecting([folders[0]])
     guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
         else { throw Failure() }
     let f = Target(pid: finder.processIdentifier)
-    try check("scratch folder") { f.title() == id }
-    try f.key(id, 19) // list view
     let app = AXUIElementCreateApplication(f.pid)
-    func rows() -> [String: (AXUIElement, AXUIElement)] {
-        var items = [String: (AXUIElement, AXUIElement)]()
-        func visit(_ node: AXUIElement, _ row: AXUIElement?, _ depth: Int) {
-            guard depth > 0 else { return }
-            let role = attr(node, "AXRole") as? String
-            if let row = row, let name = attr(node, "AXValue") as? String, names.contains(name) {
-                items[name] = (row, node)
-            }
-            for child in attr(node, "AXChildren") as? [AXUIElement] ?? [] {
-                visit(child, role == "AXRow" ? node : row, depth - 1)
-            }
+    for (name, shortcut) in finderModes {
+        let folder = root.appendingPathComponent(id + "-" + name)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        let files = ["a.txt", "b.txt", "c.txt"].map { folder.appendingPathComponent($0) }
+        for file in files { try Data(id.utf8).write(to: file) }
+        let title = folder.lastPathComponent
+        NSWorkspace.shared.activateFileViewerSelecting([files[0]])
+        try check(name + " scratch window") { f.title() == title }
+        defer { if f.title() == title { try? f.key(title, 13) } }
+        try f.key(title, shortcut)
+        pauseFor(0.7)
+        try check(name + " initial selection") { f.title() == title && finderSelected(app, [files[0]]) }
+        func select(_ flags: CGEventFlags, _ expected: [URL], _ label: String) throws {
+            guard f.title() == title, let focus = attr(app, "AXFocusedUIElement"),
+                  let item = finderItem(focus as! AXUIElement, matching: files[2].resolvingSymlinksInPath().path),
+                  let pos = attr(item, "AXPosition"), let size = attr(item, "AXSize") else { throw Failure() }
+            try click(f, title, try center(pos, size), flags)
+            try check(name + " " + label) { f.title() == title && finderSelected(app, expected) }
         }
-        if f.title() == id, let window = attr(app, "AXFocusedWindow") {
-            visit(window as! AXUIElement, nil, 14)
-        }
-        return items
+        let endpoints = [files[0], files[2]]
+        try select(.maskCommand, endpoints, "Ctrl+click adds one item")
+        try select(.maskCommand, [files[0]], "Ctrl+click removes one item")
+        try select(.maskShift, name == "icon" ? endpoints : files,
+                   name == "icon" ? "Shift+click adds one item" : "Shift+click selects a range")
     }
-    try check("three disposable rows") { rows().count == 3 }
-    func select(_ index: Int, _ flags: CGEventFlags, _ expected: [Int], _ label: String) throws {
-        guard let (_, item) = rows()[names[index]], let pos = attr(item, "AXPosition"),
-              let size = attr(item, "AXSize") else { throw Failure() }
-        try click(f, id, try center(pos, size), flags)
-        try check(label) {
-            let selected = rows().filter { (attr($0.value.0, "AXSelected") as? Bool) == true }
-            return Set(selected.keys) == Set(expected.map { names[$0] })
-        }
-    }
-    try select(2, .maskCommand, [0, 2], "Ctrl+click adds a separate row")
-    try select(0, [], [0], "single selection")
-    try select(2, .maskShift, [0, 1, 2], "Shift+click selects a range")
-    try f.key(id, 13)
 }
 
 func editorClicks(_ target: Target, _ original: String, _ save: (String, String) throws -> Void) throws {
@@ -1365,7 +1472,7 @@ func run() throws {
     let args = CommandLine.arguments
     let pasteModes = ["textedit", "chrome-editing", "chrome-beta-editing", "brave-editing",
                       "safari-editing", "firefox-editing"]
-    let modes = pasteModes + ["finder-clicks", "code-clicks", "codium-clicks",
+    let modes = pasteModes + ["finder-views", "finder-clicks", "code-clicks", "codium-clicks",
                               "chrome-clicks", "chrome-beta-clicks", "brave-clicks",
                               "safari-tabs", "firefox-tabs", "finder", "finder-editing",
                               "chrome", "chrome-beta", "brave", "terminal", "terminal-linux",
@@ -1384,6 +1491,7 @@ func run() throws {
     switch args[1] {
     case "firefox-tabs", "safari-tabs": try browserTabs(safari: args[1] == "safari-tabs")
     case "finder": try finder()
+    case "finder-views": try finderViews()
     case "finder-clicks": try finderClicks()
     case "code-clicks", "codium-clicks": try editor(args[1] == "codium-clicks", daily: true, clicks: true)
     case "textedit" where paste: try textEditPaste()

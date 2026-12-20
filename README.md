@@ -265,7 +265,8 @@ already turn it into Command, so the pointer needs no separate remapping.
 | Control+Shift+click on a browser link | Open a foreground tab |
 | Shift+click on a browser link | Open a window |
 | Control+click in Finder | Toggle one item in the selection |
-| Shift+click in Finder list view | Extend the selection to that row |
+| Shift+click in Finder list, column or gallery view | Extend the selection to that item |
+| Shift+click in Finder icon view | Add a separate item to the selection |
 | Control+click on a symbol in VS Code or VSCodium | Go to definition if the language service supports it |
 
 Custom mouse settings can change these actions. With `Linux (except UTM)`,
@@ -492,11 +493,15 @@ Delete Line could delete a selected file in the project tree.
 | Move a copied item here | Ctrl+C then Ctrl+Shift+V | Left Control + C then Left Control + Shift + V |
 | Copy, paste a copy, select all, Quick Look | Ctrl+C, Ctrl+V, Ctrl+A, Space | Left Control + C/V/A or Space |
 
-The open, delete and move shortcuts require a Finder file view. Karabiner
+In column view, selecting a folder already shows its contents. Enter
+leaves the folder selected. Press Right to select the first item inside.
+
+The open, rename, delete and move shortcuts require a Finder file view. Karabiner
 must report [the focused role](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/conditions/variable/)
 as `AXList` or `AXOutline`. Without it the keys keep their native behavior.
-Return still confirms a rename or a path. Shift+Delete requests Finder’s
-Delete Immediately dialog. **Confirming bypasses the Trash.** Never use
+Holding F2 sends Return only once in a file view. In a dialog, F2 keeps
+its native behavior. Return still confirms a rename or a path.
+Shift+Delete requests Finder’s Delete Immediately dialog. **Confirming bypasses the Trash.** Never use
 real files to test it. Move uses Finder’s explicit Move Item Here command.
 Ctrl+Shift+T has no dedicated Finder reopen action here.
 
@@ -1285,6 +1290,7 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-desktop build
 # Allow Linux Keyboard Check in Privacy & Security → Accessibility.
 ./scripts/check-desktop finder
+./scripts/check-desktop finder-views
 ./scripts/check-desktop finder-editing
 ./scripts/check-desktop textedit
 ./scripts/check-desktop chrome
@@ -1324,7 +1330,10 @@ reload, Find, address focus, history navigation, tab switching and movement,
 window closing, source, downloads and history. If Brave asks to close all
 tabs, the checker verifies the dialog and cancels it.
 
-The `-clicks` checks use temporary links, folders or a JavaScript file.
+The `-clicks` checks use temporary links, files or folders.
+`finder-clicks` checks adding and removing one file with Ctrl+click and
+compares Shift+click selections in all four Finder views. Use name sorting
+with grouping off so the three files appear in order.
 These checks move the pointer and send clicks through the macOS session.
 The checker verifies the active fixture title and the app under the pointer
 before clicking. Use a disposable session and leave the mouse and keyboard
@@ -1358,6 +1367,12 @@ formatted paste instead of navigation.
 The check first verifies that normal paste preserves styled text. It then
 checks that Ctrl+Shift+V inserts the same words in the destination style.
 Keep the test window focused and avoid copying anything during the check.
+
+The `finder-views` check opens separate temporary folders in icon, list,
+column and gallery view. It verifies the focused role and selected item,
+renames a scratch folder and checks Enter in each view, including Right
+in column view. It also navigates up, back and forward, opens and dismisses
+Go to Folder and creates a folder. It leaves the clipboard and Trash alone.
 
 The TextEdit check opens a temporary text file. The Finder editing check
 uses a temporary folder in list view and cancels the rename. Both check

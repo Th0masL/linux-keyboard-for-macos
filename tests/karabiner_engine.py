@@ -266,7 +266,6 @@ def base_cases(passthrough):
                     "delete_or_backspace", "delete_forward"):
             yield app, "left_control+" + key, "left_option+" + key, "US", None, role
     yield FINDER, "spacebar", "spacebar"
-    yield FINDER, "fn+f2", "fn+f2", "US", False, "AXTextField"
     yield FINDER, "left_control+left_shift+n", "left_command+left_shift+n"
     yield FINDER, "left_control+l", "left_command+left_shift+g"
     for side in ("left_", "right_"):
@@ -278,8 +277,22 @@ def base_cases(passthrough):
     yield FINDER, "left_command+left_arrow", "left_command+open_bracket"
     yield FINDER, "left_command+right_arrow", "left_command+close_bracket"
     yield FINDER, "left_command+up_arrow", "left_command+up_arrow"
-    for role in ("AXTextField", "AXList", "AXOutline", "AXUnknown"):
+    for role in ("AXTextField", "AXList", "AXOutline", "AXUnknown", "AXComboBox", "AXButton", "AXSheet", None):
         view = role in ("AXList", "AXOutline")
+        if view:
+            for key in ("x", "c", "v", "z", "a"):
+                yield FINDER, "left_control+" + key, "left_command+" + key, "US", None, role
+            for source, target in (("left_control+l", "left_command+left_shift+g"),
+                                   ("left_control+h", "left_command+left_shift+period"),
+                                   ("left_control+left_shift+n", "left_command+left_shift+n"),
+                                   ("right_command+left_arrow", "left_command+open_bracket"),
+                                   ("right_command+right_arrow", "left_command+close_bracket"),
+                                   ("right_command+up_arrow", "left_command+up_arrow")):
+                yield FINDER, source, target, "US", None, role
+        for standard in (False, True):
+            for source in ("f2", "fn+f2"):
+                rename = view and (source == "f2") == standard
+                yield FINDER, source, "return_or_enter" if rename else source, "US", standard, role
         for key, target in (("return_or_enter", "left_command+o"), ("keypad_enter", "left_command+o"),
                             ("delete_forward", "left_command+delete_or_backspace"),
                             ("fn+delete_or_backspace", "left_command+delete_or_backspace"),
@@ -289,7 +302,6 @@ def base_cases(passthrough):
                             ("left_shift+fn+delete_or_backspace", "left_command+left_option+delete_or_backspace"),
                             ("left_control+left_shift+v", "left_command+left_option+v")):
             yield FINDER, key, target if view else key.replace("left_control", "left_command"), "US", None, role
-    yield FINDER, "fn+f2", "return_or_enter"
 
     for app in (FINDER, UTM, "com.apple.TextEdit"):
         def expected(physical, mapped):
@@ -348,7 +360,6 @@ def base_cases(passthrough):
     # Replay the preference event the Karabiner daemon sends on a mode change.
     for app, key, mapped in [
         ("com.apple.TextEdit", "f1", "left_command+left_shift+slash"),
-        (FINDER, "f2", "return_or_enter"),
         ("com.apple.TextEdit", "f3", "left_command+g"),
         ("com.apple.Safari", "f5", "left_command+r"),
         ("com.google.Chrome", "f6", "left_command+l"),

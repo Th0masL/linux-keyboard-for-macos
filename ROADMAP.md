@@ -10,7 +10,7 @@ and still need a physical test.
   focus clauses in the generated configuration.
 - **Engine** tests replay physical key events through Karabiner 17.0.0
   with simulated application and input-source changes. The macOS VM passed
-  3,314 cases per profile, including terminal sequences, Finder, navigation,
+  3,398 cases per profile, including terminal sequences, Finder, navigation,
   window shortcuts and UTM passthrough. These checks end at the output queue.
 - **Behavior** tests send events to a real text component or bytes to a
   shell and check the resulting selection, text or command line.
@@ -24,7 +24,7 @@ and still need a physical test.
 
 ## Latest validation boundary
 
-The VM passed **3,314 default cases and 149 custom cases per profile** in
+The VM passed **3,398 default cases and 149 custom cases per profile** in
 the Karabiner engine. Local choices include Super taps, app pins,
 display actions and VM exclusions. Rectangle actions are verified as commands only.
 
@@ -115,7 +115,8 @@ tests with simulated keys. They do not measure host or guest key forwarding.
 
 | Area | Observed | Still to check |
 |---|---|---|
-| Finder file actions | VM Finder reported AXList in icon, column and gallery views and AXOutline in list view. Open worked on a selected scratch folder. Delete Immediately showed the item and Cancel button. Escape preserved the folder. The engine tested positive and missing role conditions. | Physical Finder shortcuts with role delivery from the live Karabiner service. |
+| Finder file actions | Finder exposed AXList in icon, column and gallery views and AXOutline in list view. All four passed rename, navigation, Go to Folder, new folder, hidden file visibility and selection checks. In column view Enter kept the folder selected and Right selected the file inside. | Physical shortcuts and focus reporting from the live Karabiner service. |
+| Finder moves and deletion | All four views passed Ctrl+C then Ctrl+Shift+V and the optional Cut helper. Undo restored the trashed test file. Delete Immediately identified the file and Cancel preserved it. The engine tested F2, Return, move and deletion with file views, text fields, combo boxes, buttons, sheets and missing or unknown focus. | Physical modifier and function key delivery. |
 | Browser navigation | Chrome, Chrome Beta, Brave and Firefox also passed tab movement, source, downloads and history. Firefox Ctrl+H focused History search in the sidebar. Safari opened History and toggled its Downloads popover after a disposable download request. | Safari source viewing with developer features enabled. |
 | Native editing | 22 AppKit checks and 72 WebKit checks passed, including wrapped paragraphs and rich-text selection and deletion. A global Command+Up/Down override broke WebKit document boundaries and was removed. | Editors that intercept shortcuts in JavaScript. |
 | Terminal automation | GNU nano 7.2 on Linux and 9.4 on macOS passed the 23-shortcut PTY check in Bash and zsh, locally and via SSH, with and without tmux. Linux SSH used localhost. The checks also verified foreground interrupt and prompt editing after exit. The automatic receiver accepted 38 simulated inputs and rejected a mismatch in a pseudo-terminal. | Physical clipboard checks, Kitty on supported graphics hardware and custom terminal configurations. |
