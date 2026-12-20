@@ -324,6 +324,7 @@ def install(name: str, preview: bool = False) -> int:
             "target_existed": existing is not None and not legacy_owned,
             "previous_profile": copy.deepcopy(existing) if existing and not legacy_owned else None,
             "previous_selected_profile": selected,
+            "previous_index": profiles(live).index(existing) if existing else None,
         }
 
     if previous_state:
@@ -342,7 +343,6 @@ def install(name: str, preview: bool = False) -> int:
         selected_names = [p.get("name") for p in profiles(live) if p.get("selected")]
         up_to_date = (
             selected_names == [companion["name"] if companion["selected"] else name]
-            and any(p.get("name") == "Default" for p in profiles(live))
             and comparable(existing) == comparable(payload)
             and comparable(current_companion) == comparable(companion)
         )
@@ -354,8 +354,11 @@ def install(name: str, preview: bool = False) -> int:
 
     kept = [copy.deepcopy(p) for p in profiles(live) if p.get("name") not in (name, companion["name"])]
     for item in kept:
-        item["selected"] = False
-    if name != "Default" and not any(item.get("name") == "Default" for item in kept):
+        if item.get("selected"):
+            item["selected"] = False
+    # A fresh configuration needs a plain fallback. Keep a user's
+    # existing profile list intact even if none is named Default.
+    if name != "Default" and not kept and not state.get("target_existed"):
         kept.insert(0, {"name": "Default", "virtual_hid_keyboard": {"keyboard_type_v2": "ansi"}})
     live["profiles"] = kept + [payload, companion]
     active = payload if payload["selected"] else companion
@@ -422,7 +425,11 @@ def uninstall(requested_name: Optional[str] = None) -> int:
     restored = state.get("previous_profile") if state and state.get("target_existed") else None
     remaining = [copy.deepcopy(p) for p in profiles(live) if p.get("name") not in remove]
     if isinstance(restored, dict):
-        remaining.append(copy.deepcopy(restored))
+        # Snapshots from earlier releases did not record the position.
+        index = state.get("previous_index")
+        if not isinstance(index, int) or index < 0:
+            index = len(remaining)
+        remaining.insert(index, copy.deepcopy(restored))
     if not remaining:
         remaining = [{"name": "Default", "virtual_hid_keyboard": {"keyboard_type_v2": "ansi"}}]
 
@@ -430,7 +437,8 @@ def uninstall(requested_name: Optional[str] = None) -> int:
     selected = next((p for p in remaining if p.get("name") == wanted), None)
     selected = selected or next((p for p in remaining if p.get("name") == "Default"), remaining[0])
     for item in remaining:
-        item["selected"] = item is selected
+        if item is selected or "selected" in item:
+            item["selected"] = item is selected
     live["profiles"] = remaining
 
     backup = backup_live()

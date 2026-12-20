@@ -2,6 +2,7 @@
 
 import json
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -107,3 +108,73 @@ class InstallationTests(unittest.TestCase):
             for path in files:
                 self.assertEqual(path.read_text(), previous)
             self.assertTrue(json.loads(options.read_text())["tap_super"])
+
+    def test_installer_round_trip(self):
+        # Exercise the entry point with real file managers but no contact
+        # with the current desktop, Karabiner service or system preferences.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            home = root / "home"
+            home.mkdir()
+            env = dict(HOME=str(home), CFFIXED_USER_HOME=str(home), PATH=os.environ["PATH"],
+                       PYTHONDONTWRITEBYTECODE="1")
+            for item in ("config", "scripts", "generate-karabiner"):
+                (root / item).symlink_to(ROOT / item)
+            installer = (ROOT / "install-karabiner-config.sh").read_text()
+            start = installer.index('CLI="/Applications/')
+            end = installer.index("DEFAULT_PROFILE=", start)
+            installer = installer[:start] + 'CLI="$HERE/cli"\n' + installer[end:]
+            installer = installer.replace('$(uname -s)', "test-platform")
+            self.assertNotIn("karabiner_cli", installer.split("DEFAULT_PROFILE=")[0])
+            for name, script in {
+                "install": installer,
+                "cli": '#!/bin/sh\necho Linux\n',
+                "verify-macos-setup.sh": '#!/bin/sh\nexit 0\n',
+            }.items():
+                (root / name).write_text(script)
+                (root / name).chmod(0o700)
+
+            def run(*args):
+                result = subprocess.run([root / "install", *args], env=env, input="", text=True,
+                                        capture_output=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            live = home / ".config/karabiner/karabiner.json"
+            native = home / "Library/KeyBindings/DefaultKeyBinding.dict"
+            shell = home / ".config/linux-keyboard-for-macos"
+            editor = home / "Library/Application Support/Code/User/keybindings.json"
+            editor.parent.mkdir(parents=True)
+            run("--install-shell-bindings", "both")
+            run("Linux")
+            files = [live, native, editor, shell / "bashrc.bash", shell / "zshrc.zsh", shell / "inputrc"]
+            installed = {f: f.read_bytes() for f in files}
+            self.assertEqual([p["name"] for p in json.loads(live.read_bytes())["profiles"]],
+                             ["Default", "Linux", "Linux (except UTM)"])
+            run("Linux")
+            self.assertEqual(installed, {f: f.read_bytes() for f in files})
+            run("--uninstall")
+            self.assertEqual([p["name"] for p in json.loads(live.read_bytes())["profiles"]], ["Default"])
+            for path in files[1:]:
+                self.assertFalse(path.exists(), path)
+
+            # A second installation must preserve existing profile order,
+            # missing optional flags, custom shortcuts and shell startup files.
+            original = {"global": {"show_in_menu_bar": True}, "profiles": [
+                {"name": "Linux", "custom": True}, {"name": "Work", "selected": True},
+                {"name": "Travel", "devices": []}]}
+            live.write_text(json.dumps(original))
+            old = '// personal shortcut\n[{"key":"alt+t","command":"unrelated"}]\n'
+            editor.write_text(old)
+            native.parent.mkdir(parents=True, exist_ok=True)
+            original_native = {"\uf729": "scrollToBeginningOfDocument:", "~a": "custom:"}
+            native.write_bytes(plistlib.dumps(original_native))
+            rc = home / ".zshrc"
+            rc.write_text("# existing settings\n")
+            run("--install-shell-bindings", "both")
+            run("Linux")
+            run("Linux")
+            run("--uninstall", "Linux")
+            self.assertEqual(json.loads(live.read_bytes()), original)
+            self.assertEqual(editor.read_text(), old)
+            self.assertEqual(plistlib.loads(native.read_bytes()), original_native)
+            self.assertEqual(rc.read_text(), "# existing settings\n")

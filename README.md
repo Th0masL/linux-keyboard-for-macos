@@ -2,68 +2,52 @@
 
 [![Test](https://github.com/Th0masL/linux-keyboard-for-macos/actions/workflows/test.yml/badge.svg)](https://github.com/Th0masL/linux-keyboard-for-macos/actions/workflows/test.yml)
 
-Bring Linux keyboard muscle memory to macOS by mapping **physical key
-positions**, not misleading keycap labels.
-
-`Ctrl+C` copies in Finder and interrupts in a terminal. `Ctrl+←/→` moves by
-word. `Alt+Tab` switches applications. `Ctrl+Alt+←/→` changes workspaces.
-
-This is more than a Karabiner preset: it combines Karabiner-Elements, native
-AppKit bindings, terminal behavior, VS Code/VSCodium integration, verification,
-tests, and a reversible installer.
-
-## Highlights
-
-| | |
-|---|---|
-| Linux muscle memory | Copy, paste, save, find, tabs, word movement, terminal controls and window shortcuts use familiar physical positions. |
-| Context-aware behavior | `[1]+C` copies in applications but sends an interrupt in terminals, including integrated terminals. |
-| Compact keyboard support | Provides Linux-style Home, End, Delete, document navigation and selection without dedicated keys. |
-| Safe installation | Preserves unrelated Karabiner profiles and editor bindings, creates backups, detects drift and supports uninstall. |
-| Dependency-free tooling | Uses executable standard-library Python scripts; no Homebrew packages or Python modules are required. |
-
-See the [compatibility roadmap](ROADMAP.md) for what has been tested with
-physical keys, what automated tests cover and which apps still need checks.
+Use familiar Linux shortcuts on a Mac. Press the physical Control key with C
+to copy in Finder or interrupt a command in a terminal. Control with Left or
+Right moves by word. The key next to the space bar (Command on a Mac)
+acts as Linux Alt for application switching.
 
 ## Quick start
 
-Install [Karabiner-Elements](https://karabiner-elements.pqrs.org), then:
+Install [Karabiner-Elements](https://karabiner-elements.pqrs.org) and make sure
+`python3` is available. Apple's Command Line Tools include Python 3.
+The base setup requires no Homebrew packages or third-party Python modules.
 
 ```sh
 git clone https://github.com/Th0masL/linux-keyboard-for-macos.git
 cd linux-keyboard-for-macos
-./install-karabiner-config.sh --install-shell-bindings zsh  # optional, follow printed setup steps
-./install-karabiner-config.sh
+./install-karabiner-config.sh --preview Linux
 ```
 
-The installer offers to fix conflicting macOS shortcuts. Press Enter to
-keep a group unchanged. If you accept any fixes, save the printed restore
-command and sign out of macOS and back in. Follow the remaining manual
-instructions, open a new terminal and verify the setup.
+Review the preview. The installer backs up and replaces an existing profile
+named `Linux`. To keep using that profile separately, choose another base
+name for both preview and installation.
 
 ```sh
-./verify-macos-setup.sh
+./install-karabiner-config.sh Linux
 ```
 
-To remove every installer-managed component:
+1. Press Enter to skip any optional changes. If you accept macOS shortcut
+   changes, save the printed restore command and sign out and back in.
+2. Restart open native apps such as TextEdit. Review any remaining
+   [macOS settings](#manual-macos-settings) flagged by the installer.
+3. Run `./verify-macos-setup.sh` to check the result.
 
-```sh
-./install-karabiner-config.sh --uninstall
-```
+Use **Linux** for everyday use. If a macOS guest has its own remapping,
+select **Linux (except UTM)** from the host's Karabiner menu.
+[See how both profiles work](#using-utm-on-a-mac-host).
 
-The uninstall command preserves unrelated configuration and reminds you about
-the shell and macOS settings that were changed manually.
+### Common tasks
 
-## Contents
-
-- [Key positions](#key-positions-1-2-3-4-5)
-- [How it works](#how-it-works)
-- [Complete mapping](#the-full-mapping)
-- [Installation and configuration](#installation-and-configuration)
-- [Manual macOS settings](#manual-macos-settings)
-- [Verification and tests](#verification-and-tests)
-- [Limitations](#limitations)
-- [Project structure](#project-structure)
+| Goal | Where to start |
+|---|---|
+| Update or remove the layout | [Installation and configuration](#installation-and-configuration) |
+| Look up a shortcut | [Key positions](#key-positions-1-2-3-4-5) and [full mapping](#the-full-mapping) |
+| Choose a terminal or exclude another VM client | [Local settings](#local-settings-and-additional-vm-clients) |
+| Set up Bash or Zsh | [Shell bindings](#shell-bindings) |
+| Use GNU nano | [Apple Terminal](#optional-gnu-nano-shortcuts-in-apple-terminal) or [VS Code and VSCodium](#gnu-nano-in-vs-code-and-vscodium) |
+| Troubleshoot a shortcut | [Verification and tests](#verification-and-tests), [limitations](#limitations) and [compatibility roadmap](ROADMAP.md) |
+| Explore the implementation | [How it works](#how-it-works) and [project structure](#project-structure) |
 
 ## Key positions: [1] [2] [3] [4] [5]
 
@@ -169,8 +153,14 @@ for restoration on uninstall.
 
 ### Local settings and additional VM clients
 
-All settings are optional. Save a JSON object in
-`~/.config/linux-keyboard-for-macos/options.json` on the Mac. For example,
+Set only the options you need in `~/.config/linux-keyboard-for-macos/options.json`.
+For example, Ctrl+Alt+T opens iTerm2 by default. To open Apple Terminal,
+use `{"terminal": "com.apple.Terminal"}` or add that field to your existing
+JSON object. For Ghostty use `com.mitchellh.ghostty`. Find other bundle IDs
+in Karabiner-EventViewer's *Frontmost Application* tab.
+
+<details>
+<summary>Example with every option, including additional VM clients</summary>
 
 ```json
 {
@@ -190,6 +180,8 @@ All settings are optional. Save a JSON object in
   "disable_groups": []
 }
 ```
+
+</details>
 
 - `exclude` extends **only** the companion profile. Use exact, case-sensitive
   bundle IDs from EventViewer's Frontmost Application tab, especially for
@@ -678,97 +670,61 @@ Other apps retain Cmd+W, which may close a tab or a document.
 
 ## Installation and configuration
 
-Requires [Karabiner-Elements](https://karabiner-elements.pqrs.org) and Python 3,
-which is provided by Xcode Command Line Tools on macOS. No Homebrew packages or
-third-party Python modules are required.
+### Upgrade an existing installation
 
-The quick-start installer first refuses to install if the generated
-`config/karabiner.json` is stale. It then lists your Karabiner profiles, asks
-which to install into (default `Linux`), and installs the profile pair. Your other
-profiles are left alone and the previous config is backed up before changes.
-Before writing, the installer checks for edits to managed files and blocks.
-Reinstalling also refreshes shell snippets you previously installed. It leaves
-your startup files alone. Open a new terminal if a snippet changed.
+From your checkout, use the same base profile name as before, even if the
+UTM companion is active. The installer keeps that selection.
 
-The installer merges Linux-style native editing behavior into
-`~/Library/KeyBindings/DefaultKeyBinding.dict` and focus-aware bindings into VS
-Code and VSCodium when their user config directories exist. Finally it runs the
-complete verifier against the installed result. Restart open native
-apps such as TextEdit and Notes after installing the AppKit bindings.
-Relaunch Finder after file transfers finish if Home and End still scroll
-instead of moving the cursor while renaming. Karabiner, VS Code and
-VSCodium do not need a restart.
+```sh
+git pull --ff-only
+./install-karabiner-config.sh --preview Linux
+./install-karabiner-config.sh Linux
+```
 
-If post-install verification finds a manual macOS setting that still needs
-attention, the installer exits unsuccessfully after reporting it, but does not
-roll back the configuration it already installed.
+The preview checks for edits to managed files and shows eligible macOS
+shortcut changes. Installation also checks that the generated configuration
+is current, backs up the Karabiner configuration and refreshes any previously
+installed shell snippets. Open a new terminal if a snippet changed.
 
-To remove every installer-managed component at once:
+The installer merges native shortcuts into
+`~/Library/KeyBindings/DefaultKeyBinding.dict` and adds a block to VS Code
+and VSCodium when their user configuration directories exist. Restart open
+native apps. If Home and End still scroll while renaming files in Finder,
+wait for file transfers to finish before relaunching Finder.
+
+If final verification fails, the changes are already installed. Address the
+reported settings and rerun `./verify-macos-setup.sh`.
+
+### Remove the layout
 
 ```sh
 ./install-karabiner-config.sh --uninstall
 ```
 
-This removes both managed Karabiner profiles and the AppKit and VS Code/VSCodium
-bindings, plus any installer-managed shell files. Other profiles and bindings are preserved. If installation
-replaced an existing profile with the same name, that original profile and the
-previously active profile are restored. A changed managed profile or editor
-block is not deleted. The command also prints reminders to remove any lines
-copied into `~/.zshrc` or `~/.bashrc` and to restore manually changed macOS
-Keyboard Shortcuts. Pass a custom profile name after `--uninstall` if the
-layout was installed under a name other than `Linux`.
+For a custom base name, append it after `--uninstall`. This removes both
+managed profiles, native and editor bindings, and managed shell files.
+It restores a replaced profile and the previous selection. Follow the
+printed reminders to remove shell startup lines and restore macOS shortcuts
+using the restore command saved during installation.
 
-To remove only the installer-managed AppKit bindings and restore any values
-that existed before installation:
+| To remove only | Run |
+|---|---|
+| Native bindings | `./install-karabiner-config.sh --uninstall-keybindings` |
+| VS Code and VSCodium bindings | `./install-karabiner-config.sh --uninstall-editor-keybindings` |
+| Shell snippets | `./install-karabiner-config.sh --uninstall-shell-bindings` |
 
-```sh
-./install-karabiner-config.sh --uninstall-keybindings
-```
+### Keep personal shortcuts
 
-Other custom bindings in that file are preserved. If you change one of the
-managed bindings after installation, uninstall preserves your newer value too.
-Reinstallation stops if a managed AppKit binding was edited or removed. To
-keep your edits as the values restored by future uninstalls, run
-`./install-karabiner-config.sh --uninstall-keybindings` before reinstalling.
-
-To remove only the installer-managed VS Code/VSCodium block while preserving
-every binding outside it:
-
-```sh
-./install-karabiner-config.sh --uninstall-editor-keybindings
-```
-
-The editor manager keeps existing JSONC comments and unrelated bindings
-byte-for-byte, creates a timestamped backup before every change, and refuses to
-delete its block if that block was edited after installation. Older setups made
-by copying this repository's complete reference file are adopted without
-duplicating the reference bindings.
-
-Upgrades keep the managed block in place so custom shortcuts below it
-retain priority. The preview, installer and verifier warn about a different
-command or arguments on the same shortcut with a matching or missing
-`when` clause. Check the named keys in Keyboard Shortcuts. Different
-`when` expressions can still overlap at runtime.
-
-The terminal shortcut opens iTerm2 by default. macOS has no system-wide
-"default terminal" setting, so choose another terminal when generating the
-configuration by passing its bundle identifier:
-
-```sh
-# Apple Terminal
-export TERMINAL_BUNDLE_ID=com.apple.Terminal
-
-# For Ghostty instead, use the following line in place of the one above
-# export TERMINAL_BUNDLE_ID=com.mitchellh.ghostty
-
-./generate-karabiner
-
-./install-karabiner-config.sh
-```
-
-Use Karabiner-EventViewer's *Frontmost Application* tab to find another
-terminal's bundle identifier. Keep the same variable exported when
-running the installer, `./test` or `./generate-karabiner --check` in a new shell.
+- **Native apps** — Uninstall restores previous values and preserves newer
+  edits. If reinstall detects a changed or missing managed binding, remove
+  the native bindings first to keep your changes as the new baseline.
+- **VS Code and VSCodium** — The installer backs up the file and preserves
+  comments, unrelated bindings and the position of its block. Custom shortcuts
+  below it retain priority. Older copies of the complete reference file are
+  adopted without duplicating entries. Review warnings about conflicting
+  shortcuts in Keyboard Shortcuts. Different `when` expressions can overlap.
+- **Profiles and editor blocks** — If an edit prevents removal, back up your
+  edits and restore the managed content from a known good copy before retrying.
 
 ### Shell bindings
 
