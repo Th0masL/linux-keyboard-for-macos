@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="912" height="174" viewBox="0 0 912 174" role="img" aria-labelledby="title description">
+  <title id="title">Apple keyboard positions and their Linux shortcut roles</title>
+  <desc id="description">Left Control acts as Ctrl, both Option keys act as Super, and both Command keys next to the space bar act as Alt.</desc>
+  <defs>
+    <linearGradient id="panel" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#172637"/><stop offset="1" stop-color="#0e1624"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "DejaVu Sans", sans-serif; font-size: 19px; font-weight: 600; text-anchor: middle; }
+      .label { font-size: 17px; fill: #c3d1e4; text-anchor: start; }
+      .key { fill: #29394e; stroke: #51627b; }
+      .cap { fill: #f5f8ff; }
+      .line { stroke: #657892; stroke-width: 2; }
+    </style>
+  </defs>
+  <rect width="912" height="174" rx="18" fill="url(#panel)"/>
+  <text class="label" x="24" y="58">Mac key</text>
+  <text class="label" x="24" y="133">Linux role</text>
+  <g transform="translate(136 0)">
+    <rect y="27" width="105" height="57" rx="10" fill="#060d18"/>
+    <rect class="key" x="0.5" y="23.5" width="104" height="55" rx="10"/>
+    <text class="cap" x="52.5" y="58">Control</text>
+    <path class="line" d="M52.5 88v14"/>
+    <rect y="105" width="105" height="44" rx="9" fill="#77e4c1"/>
+    <text x="52.5" y="134" fill="#0c1a2a">Ctrl</text>
+  </g>
+  <g transform="translate(251 0)">
+    <rect y="27" width="96" height="57" rx="10" fill="#060d18"/>
+    <rect class="key" x="0.5" y="23.5" width="95" height="55" rx="10"/>
+    <text class="cap" x="48" y="58">Option</text>
+    <path class="line" d="M48 88v14"/>
+    <rect y="105" width="96" height="44" rx="9" fill="#9cc8ff"/>
+    <text x="48" y="134" fill="#0c1a2a">Super</text>
+  </g>
+  <g transform="translate(357 0)">
+    <rect y="27" width="130" height="57" rx="10" fill="#060d18"/>
+    <rect class="key" x="0.5" y="23.5" width="129" height="55" rx="10"/>
+    <text class="cap" x="65" y="58">Command</text>
+    <path class="line" d="M65 88v14"/>
+    <rect y="105" width="130" height="44" rx="9" fill="#ffcb83"/>
+    <text x="65" y="134" fill="#0c1a2a">Alt</text>
+  </g>
+  <g transform="translate(497 0)">
+    <rect y="27" width="146" height="57" rx="10" fill="#060d18"/>
+    <rect class="key" x="0.5" y="23.5" width="145" height="55" rx="10"/>
+    <text class="cap" x="73" y="58">Space</text>
+    <path class="line" d="M73 88v14"/>
+    <rect y="105" width="146" height="44" rx="9" fill="#cad6e5"/>
+    <text x="73" y="134" fill="#0c1a2a">Space</text>
+  </g>
+  <g transform="translate(653 0)">
+    <rect y="27" width="130" height="57" rx="10" fill="#060d18"/>
+    <rect class="key" x="0.5" y="23.5" width="129" height="55" rx="10"/>
+    <text class="cap" x="65" y="58">Command</text>
+    <path class="line" d="M65 88v14"/>
+    <rect y="105" width="130" height="44" rx="9" fill="#ffcb83"/>
+    <text x="65" y="134" fill="#0c1a2a">Alt</text>
+  </g>
+  <g transform="translate(793 0)">
+    <rect y="27" width="96" height="57" rx="10" fill="#060d18"/>
+    <rect class="key" x="0.5" y="23.5" width="95" height="55" rx="10"/>
+    <text class="cap" x="48" y="58">Option</text>
+    <path class="line" d="M48 88v14"/>
+    <rect y="105" width="96" height="44" rx="9" fill="#9cc8ff"/>
+    <text x="48" y="134" fill="#0c1a2a">Super</text>
+  </g>
+</svg>
