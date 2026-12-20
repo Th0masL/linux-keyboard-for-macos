@@ -393,7 +393,7 @@ class ShellTests(unittest.TestCase):
         self.assertEqual([line for line in lines if line.startswith('"')],
                          [line.strip()[6:-1] for line in bash.splitlines() if "bind '" in line])
 
-    def exercise(self, shell, startup, linux_keys=False, settings=None):
+    def exercise(self, shell, startup, linux_keys=False, settings=None, before="", after=""):
         if linux_keys:
             self.directory.mkdir(parents=True)
             program = self.env.setdefault("TERM_PROGRAM", "Apple_Terminal")
@@ -406,10 +406,10 @@ class ShellTests(unittest.TestCase):
         else:
             output = self.manage("install", shell)
             lines = [line.strip() for line in output.splitlines() if line.startswith(("  [", "  if ["))]
-            (self.home / f".{shell}rc").write_text(lines[0] + "\n")
+            (self.home / f".{shell}rc").write_text(before + lines[0] + "\n" + after)
             if startup == ".bash_profile":
                 (self.home / startup).write_text(lines[1] + "\n")
-            self.assertNotIn("Warning:", self.manage("check", shell))
+            self.assertEqual("Warning:" in self.manage("check", shell), bool(before))
             command = f"source ./{startup}"
         init = self.home / "init"
         init.write_text(f"""{command}
@@ -472,6 +472,10 @@ PS1='READY> '
         self.env.update(KITTY_WINDOW_ID="1", TERM_PROGRAM="")
         self.exercise("zsh", ".zshrc", True, {"linux_terminal_apps": ["kitty"]})
 
+    def test_rio(self):
+        self.env["TERM_PROGRAM"] = "rio"
+        self.exercise("bash", ".bashrc", True, {"linux_terminal_apps": ["rio"]})
+
     def test_ssh_keys(self):
         self.env.update(SSH_TTY="/dev/ttys001", TERM_PROGRAM="")
         self.exercise("bash", ".bashrc", True, {"linux_remote_keys": True})
@@ -495,6 +499,24 @@ PS1='READY> '
         for mux in [None] + (["tmux"] if shutil.which("tmux") else []):
             with self.subTest(tmux=mux):
                 SESSIONS["run"]("less", None, mux)
+
+    def test_bash_after_custom_readline(self):
+        self.exercise("bash", ".bashrc", before=r"""set -o emacs
+bind '"\e[1;5D": beginning-of-line'
+bind '"\C-w": backward-kill-word'
+bind '"\C-xw": forward-word'
+""", after=r"""bind -p | grep -Fq '"\C-xw": forward-word' || exit 1
+""")
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh unavailable")
+    def test_zsh_after_custom_widgets(self):
+        self.exercise("zsh", ".zshrc", before=r"""bindkey -e
+WORDCHARS='-_/.'
+bindkey '^[[1;5D' beginning-of-line
+bindkey '^W' backward-kill-word
+bindkey '^Xw' forward-word
+""", after=r"""[[ $WORDCHARS == '-_/.' && $(bindkey '^Xw') == *forward-word ]] || exit 1
+""")
 
     def test_bash(self):
         self.exercise("bash", ".bashrc")

@@ -25,7 +25,7 @@ TERMINALS = [
     r"^com\.googlecode\.iterm2$", r"^com\.apple\.Terminal$",
     GHOSTTY, WEZTERM,
     r"^org\.alacritty$", r"^com\.alacritty$", r"^io\.alacritty$",
-    r"^net\.kovidgoyal\.kitty$", r"^co\.zeit\.hyper$",
+    r"^net\.kovidgoyal\.kitty$", r"^co\.zeit\.hyper$", r"^com\.raphaelamorim\.rio$",
 ]
 EDITORS = [r"^com\.microsoft\.VSCode", r"^com\.vscodium$"]
 FIREFOX = [r"^org\.mozilla\.firefox$", r"^org\.mozilla\.nightly$"]
@@ -432,6 +432,17 @@ def layout(except_utm: bool) -> dict[str, Any]:
          man("tab", "command", "tab", "left_control", unless_term),
          man("tab", "command+shift", "tab", "left_control+left_shift", unless_term))
 
+    # Editor, Search, Settings and Find share AXTextArea. Native Option
+    # editing acts on the focused input. Leave the integrated terminal's
+    # AXTextField and unknown focus to the existing editor keybindings.
+    editor_area = IF_EDITOR + [{"type": "variable_if", "name": ROLE, "value": "AXTextArea"}]
+    rule("VS Code and VSCodium: word editing in focused text areas",
+         *(man(key, source, key, target, editor_area)
+           for key in ("left_arrow", "right_arrow")
+           for source, target in (("command", "left_option"), ("command+shift", "left_option+left_shift"))),
+         *(man(key, "command", key, "left_option", editor_area)
+           for key in ("delete_or_backspace", "delete_forward")),
+         man("delete_or_backspace", "command+fn", "delete_forward", "left_option", editor_area))
     # Keep macOS Command+Backtick for Alt+Backtick window cycling.
     # Both editor and terminal focus use the native Control shortcuts.
     rule("VS Code and VSCodium: Ctrl+Backtick toggles terminal, Shift adds a terminal",

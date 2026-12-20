@@ -216,7 +216,7 @@ class GeneratorTests(unittest.TestCase):
             for key, suffix in zip(["up_arrow", "down_arrow", "right_arrow", "left_arrow"], "abcd"):
                 for app in (terminal, "com.googlecode.iterm2", "com.mitchellh.ghostty",
                             "com.github.wez.wezterm", "org.alacritty", "io.alacritty", "net.kovidgoyal.kitty",
-                            "co.zeit.hyper"):
+                            "co.zeit.hyper", "com.raphaelamorim.rio"):
                     self.assertEqual(output(app, key, "command"), [
                         {"key_code": "escape"}, {"key_code": "open_bracket"},
                         {"key_code": "1"}, {"key_code": "semicolon"}, {"key_code": "5"},
@@ -250,7 +250,7 @@ class GeneratorTests(unittest.TestCase):
 
             for app in (terminal, "com.googlecode.iterm2", "com.mitchellh.ghostty",
                         "com.github.wez.wezterm", "org.alacritty", "io.alacritty", "net.kovidgoyal.kitty",
-                        "co.zeit.hyper"):
+                        "co.zeit.hyper", "com.raphaelamorim.rio"):
                 for key in ("c", "v"):
                     self.assertEqual(output(app, key, "command", "shift"),
                                      [{"key_code": key, "modifiers": ["left_command"]}])

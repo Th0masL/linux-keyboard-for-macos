@@ -14,7 +14,7 @@ import tempfile
 CONFIG = Path(__file__).resolve().parents[1] / "config/karabiner.json"
 TERMINALS = ("com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
              "com.github.wez.wezterm", "org.alacritty", "io.alacritty", "com.alacritty",
-             "net.kovidgoyal.kitty", "co.zeit.hyper")
+             "net.kovidgoyal.kitty", "co.zeit.hyper", "com.raphaelamorim.rio")
 FINDER = "com.apple.finder"
 UTM = "com.utmapp.UTM"
 ARROWS = ("up_arrow", "down_arrow", "right_arrow", "left_arrow")
@@ -131,6 +131,13 @@ def base_cases(passthrough):
             yield app, "left_control+" + key, "left_command+" + key
 
     for app in ("com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium"):
+        for role in ("AXTextArea", "AXTextField", "AXRow", None):
+            for key in ("left_arrow", "right_arrow", "left_shift+left_arrow", "left_shift+right_arrow",
+                        "delete_or_backspace", "delete_forward", "fn+delete_or_backspace"):
+                target = "left_command+" + key
+                if role == "AXTextArea":
+                    target = "left_option+" + ("delete_forward" if key.startswith("fn+") else key)
+                yield app, "left_control+" + key, target, "US", None, role
         for shift in ("", "left_shift+"):
             key = shift + "grave_accent_and_tilde"
             yield app, "left_control+" + key, "left_control+" + key
@@ -483,12 +490,12 @@ OPTIONAL_SETTINGS = {
     "exclude": ["com.google.Chrome", "com.vmware.fusion"], "tap_super": True,
     "spotlight_clipboard": True, "workspace_page_keys": True,
     "pinned": {"1": "com.apple.Terminal"}, "rectangle_displays": True,
-    "terminal_home_end": True, "linux_terminal_keys": True, "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty"],
+    "terminal_home_end": True, "linux_terminal_keys": True, "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty", "rio"],
 }
 
 def optional_cases(passthrough):
     for app in ("com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
-                "com.github.wez.wezterm", "net.kovidgoyal.kitty"):
+                "com.github.wez.wezterm", "net.kovidgoyal.kitty", "com.raphaelamorim.rio"):
         yield from terminal_options(app)
         for key, suffix in (("home", "h"), ("end", "f"), ("fn+left_arrow", "h"), ("fn+right_arrow", "f")):
             yield app, key, "escape left_shift+o left_shift+" + suffix

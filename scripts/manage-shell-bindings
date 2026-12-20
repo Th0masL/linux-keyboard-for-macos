@@ -180,7 +180,7 @@ def terminal_patterns(settings: dict) -> list[str]:
         programs.append("Apple_Terminal")
     if settings.get("linux_editor_terminal_keys") is True:
         programs.append("vscode")
-    names = {"iterm2": "iTerm.app", "ghostty": "ghostty", "wezterm": "WezTerm", "kitty": "kitty"}
+    names = {"iterm2": "iTerm.app", "ghostty": "ghostty", "wezterm": "WezTerm", "kitty": "kitty", "rio": "rio"}
     apps = settings.get("linux_terminal_apps", [])
     if not isinstance(apps, list) or not all(isinstance(a, str) and a in names for a in apps):
         raise ValueError("invalid linux_terminal_apps")

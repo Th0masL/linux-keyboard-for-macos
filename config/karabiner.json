@@ -83,7 +83,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -126,7 +127,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -169,7 +171,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -212,7 +215,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -255,7 +259,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -298,7 +303,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -341,7 +347,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -384,7 +391,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -427,7 +435,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -470,7 +479,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -513,7 +523,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -556,7 +567,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -599,7 +611,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -642,7 +655,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -685,7 +699,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -728,7 +743,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -771,7 +787,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -814,7 +831,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -857,7 +875,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -900,7 +919,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -943,7 +963,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -986,7 +1007,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1028,7 +1050,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1098,7 +1121,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1140,7 +1164,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1210,7 +1235,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1283,7 +1309,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1328,7 +1355,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1368,7 +1396,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1407,7 +1436,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1452,7 +1482,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -1499,7 +1530,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -1551,7 +1583,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -1607,7 +1640,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -1655,7 +1689,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1698,7 +1733,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1742,7 +1778,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -1786,7 +1823,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -1848,7 +1886,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -1910,7 +1949,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -1972,7 +2012,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -2039,7 +2080,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -2085,7 +2127,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -2131,7 +2174,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -2177,7 +2221,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -2228,7 +2273,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2266,7 +2312,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2309,7 +2356,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2348,7 +2396,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2392,7 +2441,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2431,7 +2481,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2476,7 +2527,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2520,7 +2572,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2559,7 +2612,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2603,7 +2657,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2642,7 +2697,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2681,7 +2737,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2720,7 +2777,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2764,7 +2822,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2808,7 +2867,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2846,7 +2906,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2884,7 +2945,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2922,7 +2984,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2960,7 +3023,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -2998,7 +3062,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -3036,7 +3101,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -3074,7 +3140,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -3112,7 +3179,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -4601,7 +4669,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -4640,7 +4709,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -4916,7 +4986,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -4955,7 +5026,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -6689,7 +6761,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -6724,7 +6797,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -6759,7 +6833,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -6797,7 +6872,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -7326,6 +7402,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -7366,6 +7443,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -7411,6 +7489,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -7453,6 +7532,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -7545,6 +7625,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -7585,6 +7666,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -7629,7 +7711,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -7667,7 +7750,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -7689,6 +7773,268 @@
                     "modifiers": [
                       "left_control",
                       "left_shift"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "VS Code and VSCodium: word editing in focused text areas",
+            "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "delete_or_backspace",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "delete_or_backspace",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "delete_forward",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "delete_forward",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "delete_or_backspace",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "delete_forward",
+                    "modifiers": [
+                      "left_option"
                     ]
                   }
                 ]
@@ -8828,6 +9174,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -8874,6 +9221,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -9722,6 +10070,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -9767,6 +10116,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$"
                     ]
@@ -10154,7 +10504,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10197,7 +10548,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10240,7 +10592,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10283,7 +10636,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10326,7 +10680,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10369,7 +10724,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10412,7 +10768,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10455,7 +10812,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10498,7 +10856,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10541,7 +10900,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10584,7 +10944,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10627,7 +10988,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10670,7 +11032,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10713,7 +11076,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10756,7 +11120,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10799,7 +11164,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10842,7 +11208,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10885,7 +11252,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10928,7 +11296,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -10971,7 +11340,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11014,7 +11384,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11057,7 +11428,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11099,7 +11471,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11169,7 +11542,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11211,7 +11585,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11281,7 +11656,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11354,7 +11730,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11399,7 +11776,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11439,7 +11817,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11478,7 +11857,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11523,7 +11903,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -11570,7 +11951,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -11622,7 +12004,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -11678,7 +12061,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -11726,7 +12110,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11769,7 +12154,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11813,7 +12199,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -11857,7 +12244,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -11919,7 +12307,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -11981,7 +12370,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -12043,7 +12433,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -12110,7 +12501,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -12156,7 +12548,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -12202,7 +12595,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -12248,7 +12642,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   },
                   {
@@ -12299,7 +12694,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12337,7 +12733,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12380,7 +12777,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12419,7 +12817,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12463,7 +12862,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12502,7 +12902,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12547,7 +12948,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12591,7 +12993,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12630,7 +13033,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12674,7 +13078,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12713,7 +13118,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12752,7 +13158,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12791,7 +13198,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12835,7 +13243,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12879,7 +13288,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12917,7 +13327,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12955,7 +13366,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -12993,7 +13405,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -13031,7 +13444,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -13069,7 +13483,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -13107,7 +13522,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -13145,7 +13561,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -13183,7 +13600,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -14672,7 +15090,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -14711,7 +15130,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -14987,7 +15407,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -15026,7 +15447,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -16760,7 +17182,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -16795,7 +17218,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -16830,7 +17254,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -16868,7 +17293,8 @@
                       "^com\\.alacritty$",
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
-                      "^co\\.zeit\\.hyper$"
+                      "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$"
                     ]
                   }
                 ],
@@ -17397,6 +17823,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -17438,6 +17865,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -17484,6 +17912,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -17527,6 +17956,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -17620,6 +18050,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -17661,6 +18092,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -17707,6 +18139,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.utmapp\\.UTM$"
                     ]
                   }
@@ -17746,6 +18179,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.utmapp\\.UTM$"
                     ]
                   }
@@ -17768,6 +18202,268 @@
                     "modifiers": [
                       "left_control",
                       "left_shift"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "VS Code and VSCodium: word editing in focused text areas",
+            "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "left_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "right_arrow",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "shift"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "right_arrow",
+                    "modifiers": [
+                      "left_option",
+                      "left_shift"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "delete_or_backspace",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "delete_or_backspace",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "delete_forward",
+                  "modifiers": {
+                    "mandatory": [
+                      "command"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "delete_forward",
+                    "modifiers": [
+                      "left_option"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "frontmost_application_if",
+                    "bundle_identifiers": [
+                      "^com\\.microsoft\\.VSCode",
+                      "^com\\.vscodium$"
+                    ]
+                  },
+                  {
+                    "type": "variable_if",
+                    "name": "accessibility.focused_ui_element.role_string",
+                    "value": "AXTextArea"
+                  }
+                ],
+                "from": {
+                  "key_code": "delete_or_backspace",
+                  "modifiers": {
+                    "mandatory": [
+                      "command",
+                      "fn"
+                    ],
+                    "optional": [
+                      "caps_lock"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "delete_forward",
+                    "modifiers": [
+                      "left_option"
                     ]
                   }
                 ]
@@ -19113,6 +19809,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -19160,6 +19857,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -20009,6 +20707,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"
@@ -20055,6 +20754,7 @@
                       "^io\\.alacritty$",
                       "^net\\.kovidgoyal\\.kitty$",
                       "^co\\.zeit\\.hyper$",
+                      "^com\\.raphaelamorim\\.rio$",
                       "^com\\.microsoft\\.VSCode",
                       "^com\\.vscodium$",
                       "^com\\.utmapp\\.UTM$"

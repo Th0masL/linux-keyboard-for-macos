@@ -274,7 +274,10 @@ func textEditPaste() throws {
 }
 
 func nativeEditing(_ rename: Bool) throws {
-    let text = rename ? id + " alpha beta" : "top\nalpha beta\nend"
+    let prefix = "top\nalpha beta\n"
+    let pair = "alpha beta"
+    let paragraph = String(repeating: pair + " ", count: 100) + pair
+    let text = rename ? id + " " + pair : prefix + paragraph + "\nend"
     let path = root.appendingPathComponent(rename ? text : id + ".txt")
     let bundle = rename ? "com.apple.finder" : "com.apple.TextEdit"
     if rename {
@@ -317,13 +320,13 @@ func nativeEditing(_ rename: Bool) throws {
     let start = rename ? id.count + 1 : 4
     let pos = start + 5
     let end = start + 10
-    func reset() throws {
+    func reset(_ cursor: Int = pos) throws {
         guard let element = field(text) else { throw Failure() }
-        var range = CFRange(location: pos, length: 0)
+        var range = CFRange(location: cursor, length: 0)
         guard let value = AXValueCreate(.cfRange, &range),
               AXUIElementSetAttributeValue(element, "AXSelectedTextRange" as CFString, value) == .success
             else { throw Failure() }
-        try check("reset") { matches(pos, pos) }
+        try check("reset") { matches(cursor, cursor) }
     }
     try check("scratch field") { field(text) != nil }
     let arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
@@ -348,10 +351,45 @@ func nativeEditing(_ rename: Bool) throws {
     for backward in [true, false] {
         try reset()
         try target.key(id, backward ? 51 : 117, backward ? .maskAlternate : [.maskAlternate, .maskSecondaryFn], rename: rename)
-        let expected = text.replacingOccurrences(of: "alpha beta", with: backward ? " beta" : "alpha")
+        let expected = text.replacingOccurrences(of: "alpha beta", with: backward ? " beta" : "alpha",
+            options: .anchored, range: text.index(text.startIndex, offsetBy: start)..<text.endIndex)
         try check(backward ? "Ctrl+Backspace" : "Ctrl+Delete") { field(expected) != nil }
         try target.key(id, 6, rename: rename)
         try check("undo") { field(text) != nil }
+    }
+    if !rename {
+        // Ask TextEdit where it actually wrapped this paragraph at the current width.
+        guard let element = field(text) else { throw Failure() }
+        var result: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(element, "AXRangeForLine" as CFString,
+                3 as NSNumber, &result) == .success, let value = result else { throw Failure() }
+        let start = prefix.count
+        let end = start + paragraph.count
+        var line = CFRange()
+        guard AXValueGetValue(value as! AXValue, .cfRange, &line),
+              line.location > start, line.location + line.length < end else { log("FAIL no interior wrapped line"); throw Failure() }
+        let left = line.location
+        let right = left + line.length
+        // Use the first complete word pair on this visual line.
+        guard let word = stride(from: start, to: end, by: pair.count + 1)
+            .first(where: { $0 >= left && $0 + pair.count <= right }) else { throw Failure() }
+        let cursor = word + "alpha".count
+        let wrapped: [(CGKeyCode, String, Int, CGEventFlags)] = [
+            (115, "Home", left, arrow), (119, "End", right, arrow),
+            (123, "Ctrl+Left", word, arrow.union(.maskAlternate)),
+            (124, "Ctrl+Right", word + pair.count, arrow.union(.maskAlternate)),
+            (126, "Ctrl+Up", start, arrow.union(.maskAlternate)),
+            (125, "Ctrl+Down", end, arrow.union(.maskAlternate))
+        ]
+        for (code, label, edge, flags) in wrapped {
+            for shift in [false, true] {
+                try reset(cursor)
+                try target.key(id, code, shift ? flags.union(.maskShift) : flags)
+                try check("wrapped " + (shift ? "Shift+" : "") + label) {
+                    matches(shift ? cursor : edge, edge)
+                }
+            }
+        }
     }
     if rename {
         try target.key(id, 53, [], rename: true)
@@ -505,6 +543,55 @@ func browserClicks(_ b: Target) throws {
     }
 }
 
+func addressBar(_ b: Target, page: String) throws {
+    let app = AXUIElementCreateApplication(b.pid)
+    func field() -> AXUIElement? {
+        guard b.title().contains(id), let item = attr(app, "AXFocusedUIElement") else { return nil }
+        let element = item as! AXUIElement
+        let role = attr(element, "AXRole") as? String
+        return role == "AXTextField" || role == "AXComboBox" ? element : nil
+    }
+    func query(_ value: String, _ start: Int, _ length: Int = 0) -> Bool {
+        guard let item = field(), attr(item, "AXValue") as? String == value,
+              let selected = attr(item, "AXSelectedTextRange") else { return false }
+        var range = CFRange()
+        return AXValueGetValue(selected as! AXValue, .cfRange, &range)
+            && range.location == start && range.length == length
+    }
+    try b.key(id, 37)
+    try check("Ctrl+L address field") {
+        guard let item = field() else { return false }
+        return (attr(item, "AXValue") as? String ?? "").contains(page)
+    }
+    // Never submit the query. A space separates words without URL punctuation.
+    for code: CGKeyCode in [0, 11, 49, 8, 2] { try b.key(id, code, []) }
+    let text = "ab cd"
+    try check("address text") { query(text, 5) }
+    let arrow: CGEventFlags = [.maskNumericPad, .maskSecondaryFn]
+    let line = arrow.union(.maskCommand)
+    let word = arrow.union(.maskAlternate)
+    try b.key(id, 123, line)
+    try check("address Home") { query(text, 0) }
+    try b.key(id, 124, line)
+    try check("address End") { query(text, 5) }
+    try b.key(id, 123, word)
+    try check("address Ctrl+Left") { query(text, 3) }
+    try b.key(id, 124, word.union(.maskShift))
+    try check("address Ctrl+Shift+Right") { query(text, 3, 2) }
+    try b.key(id, 123, line)
+    try b.key(id, 124, word)
+    try check("address Ctrl+Right") { query(text, 2) }
+    try b.key(id, 123, word.union(.maskShift))
+    try check("address Ctrl+Shift+Left") { query(text, 0, 2) }
+    try b.key(id, 124, line)
+    try b.key(id, 51, .maskAlternate)
+    try check("address Ctrl+Backspace") { query("ab ", 3) }
+    try b.key(id, 123, line)
+    try b.key(id, 117, [.maskAlternate, .maskSecondaryFn])
+    try check("address Ctrl+Delete") { query(" ", 0) }
+    try b.key(id, 53, [])
+}
+
 func chromium(_ mode: String) throws {
     let p = Process()
     let profile = root.appendingPathComponent("profile")
@@ -600,14 +687,7 @@ func chromium(_ mode: String) throws {
     try check("zoom in") { b.title().contains("-zoom") }
     try b.key(id, 29)
     try check("reset zoom") { b.title().contains(id) && !b.title().contains("-zoom") }
-    try b.key(id, 37)
-    try check("address field") {
-        guard let value = attr(AXUIElementCreateApplication(b.pid), "AXFocusedUIElement") else { return false }
-        let field = value as! AXUIElement
-        return attr(field, "AXRole") as? String == "AXTextField"
-            && (attr(field, "AXValue") as? String ?? "").contains("tab1.html")
-    }
-    try b.key(id, 53, [])
+    try addressBar(b, page: "tab1.html")
     try b.key(id, 19)
     let pageMods: CGEventFlags = [.maskControl, .maskShift, .maskSecondaryFn, .maskNumericPad]
     try b.key(id, 116, pageMods)
@@ -758,13 +838,7 @@ func browserTabs(safari: Bool) throws {
     try check("zoom in") { b.title().contains(id) && b.title().contains("-zoom") }
     try b.key(id, 29)
     try check("reset zoom") { b.title().contains(id) && !b.title().contains("-zoom") }
-    try b.key(id, 37)
-    try check("address field") {
-        guard let value = attr(AXUIElementCreateApplication(b.pid), "AXFocusedUIElement") else { return false }
-        let field = value as! AXUIElement
-        return (attr(field, "AXValue") as? String ?? "").contains("tab2.html")
-    }
-    try b.key(id, 53, [])
+    try addressBar(b, page: "tab2.html")
 }
 
 // Measure actual selection offsets and page scroll, independently of
@@ -1012,7 +1086,7 @@ let letters: [CGKeyCode] = [8, 0, 11, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46,
 func terminal(_ token: String, linuxKeys: Bool) throws {
     let allowed = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
                    "com.github.wez.wezterm", "org.alacritty", "io.alacritty", "com.alacritty",
-                   "net.kovidgoyal.kitty", "co.zeit.hyper"]
+                   "net.kovidgoyal.kitty", "co.zeit.hyper", "com.raphaelamorim.rio"]
     try check("foreground terminal") {
         guard let app = NSWorkspace.shared.frontmostApplication,
               allowed.contains(app.bundleIdentifier ?? "") else { return false }
@@ -1108,20 +1182,23 @@ func dailyEditor(_ target: Target, _ file: URL, _ original: String,
     try key(6, cmdShift)
     try save("Ctrl+Shift+Z redo", "x")
     try undo()
-    try top()
-    try key(124, cmdArrow.union(.maskShift))
-    try key(7, [])
-    try save("select next word", "x alpha = 1;\nconst beta = alpha;")
-    try undo()
-    try top()
-    try key(117, [.maskCommand, .maskSecondaryFn])
-    try save("delete next word", " alpha = 1;\nconst beta = alpha;")
-    try undo()
-    try top()
-    try key(124, cmdArrow)
-    try key(51)
-    try save("delete previous word", " alpha = 1;\nconst beta = alpha;")
-    try undo()
+    for modifier in [CGEventFlags.maskAlternate, .maskCommand] {
+        let word = arrow.union(modifier)
+        try top()
+        try key(124, word.union(.maskShift))
+        try key(7, [])
+        try save("select next word", "x alpha = 1;\nconst beta = alpha;")
+        try undo()
+        try top()
+        try key(117, modifier.union(.maskSecondaryFn))
+        try save("delete next word", " alpha = 1;\nconst beta = alpha;")
+        try undo()
+        try top()
+        try key(124, word)
+        try key(51, modifier)
+        try save("delete previous word", " alpha = 1;\nconst beta = alpha;")
+        try undo()
+    }
     try key(45)
     try check("new tab") { target.title().contains("Untitled") }
     try key(116, cmdArrow)
@@ -1253,20 +1330,42 @@ func editorFocus(_ target: Target, _ file: URL, _ original: String) throws {
     func editor(_ label: String) throws {
         try check(label) { focused("AXTextArea", file.lastPathComponent, value: original) }
     }
-    try key(3, cmdShift)
-    try check("Ctrl+Shift+F workspace search") { focused("AXTextArea", "Search") }
-    try key(0)
-    for code: CGKeyCode in [0, 11, 49, 8, 2] { try key(code, []) }
-    try check("query received text") { focused("AXTextArea", "Search", value: "ab cd") }
-    // Printed Command becomes Option in both project profiles.
+    // Search, Settings, Find and the editor all report AXTextArea. Use
+    // Option events here so editor commands cannot edit the file behind a query.
     let word: CGEventFlags = [.maskAlternate, .maskNumericPad, .maskSecondaryFn]
-    try key(123, word)
-    try key(124, word.union(.maskShift))
-    try key(7, [])
-    try check("word selection in search") { focused("AXTextArea", "Search", value: "ab x") }
-    try key(0)
-    try key(7, [])
-    try check("Ctrl+A selects only the query") { focused("AXTextArea", "Search", value: "x") }
+    func query(_ name: String) throws {
+        try check(name + " focused") { focused("AXTextArea", name) }
+        try key(0)
+        for code: CGKeyCode in [0, 11, 49, 8, 2] { try key(code, []) }
+        try check(name + " query") { focused("AXTextArea", name, value: "ab cd") }
+        try key(51, .maskAlternate)
+        try check(name + " Ctrl+Backspace") { focused("AXTextArea", name, value: "ab ") }
+        try key(8, [])
+        try key(2, [])
+        try key(123, word)
+        try key(124, word.union(.maskShift))
+        try key(7, [])
+        try check(name + " Ctrl+Left and Ctrl+Shift+Right") { focused("AXTextArea", name, value: "ab x") }
+        try key(123, word)
+        try key(117, [.maskAlternate, .maskSecondaryFn])
+        try check(name + " Ctrl+Delete") { focused("AXTextArea", name, value: "ab ") }
+        try key(0)
+        try key(7, [])
+        try check(name + " Ctrl+A") { focused("AXTextArea", name, value: "x") }
+    }
+    try key(43)
+    try query("Search settings")
+    try key(13)
+    try editor("close Settings")
+    try key(3)
+    try query("Find")
+    try key(53, [])
+    try key(18)
+    try check("leave Find") { focused("AXTextArea", file.lastPathComponent) }
+    try key(1)
+    try check("Find preserved file") { (try? String(contentsOf: file, encoding: .utf8)) == original }
+    try key(3, cmdShift)
+    try query("Search")
     try key(18)
     try editor("Ctrl+1 from search")
     try key(50, .maskControl)

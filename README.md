@@ -363,7 +363,7 @@ the session. Use a disposable shell for testing.
 
 With U.S., ABC or U.S. International PC input, Karabiner sends the xterm
 Control+arrow sequences directly in Apple Terminal, iTerm2, Ghostty, WezTerm,
-Alacritty, Kitty and Hyper. Tap once per movement. Holding a key does not
+Alacritty, Kitty, Hyper and Rio. Tap once per movement. Holding a key does not
 repeat the final letter. Other layouts use native Control+arrow events to
 avoid typing the wrong punctuation. The terminal determines the resulting
 bytes in that case. VS Code and VSCodium send the same sequences using
@@ -417,9 +417,17 @@ name and press Return to confirm or Escape to cancel. The tree bindings
 leave text inputs alone, so Return still confirms a rename and F2 in a
 source file still renames a symbol.
 
-In the Search field, use **printed Command+Left/Right** to move by word.
-Add Shift to select. Printed Control+Left/Right goes to the line edges
-there. Ctrl+1 returns to the first editor group from Search or the terminal.
+In the editor, workspace Search, Find and Settings search, use **printed
+Control+Left/Right** to move by word and add Shift to select. Control+Backspace
+and Control+Delete remove a word. This requires Karabiner to report
+`AXTextArea` for the focused input. Both profiles send native Option shortcuts
+there so editing a query leaves the file alone.
+
+If focus information is missing, the editor keybindings still handle word
+editing in source files. In a search box, use printed Command+Left/Right
+instead. The integrated terminal reports `AXTextField` in the VM and keeps
+its terminal bindings. Ctrl+1 returns to the first editor group from Search
+or the terminal.
 
 Ctrl+Shift+V pastes plain text in writable editors. Markdown keeps its
 preview shortcut. In an integrated terminal, Ctrl+Shift+C copies selected
@@ -1211,7 +1219,7 @@ and ABC layouts, merge the relevant names into your options file. For example,
 
 ```json
 {
-  "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty"],
+  "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty", "rio"],
   "linux_remote_keys": true
 }
 ```
@@ -1323,7 +1331,11 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-terminal --desktop-linux-keys
 ```
 
-Use U.S. input and English browser labels for these checks. The `chrome`,
+Use U.S. input and English browser labels for these checks.
+The tab tests type `ab cd` in the address bar and check Home, End, word
+movement, selection and deletion. They press Escape without submitting
+a search. Browser suggestions may still send text to a search provider.
+Dismiss startup prompts before running the checks. The `chrome`,
 `chrome-beta` and `brave` checks open ten local tabs to distinguish Ctrl+9 (last
 tab) from selecting the ninth tab. They also verify new, close, reopen,
 reload, Find, address focus, history navigation, tab switching and movement,
@@ -1374,13 +1386,16 @@ renames a scratch folder and checks Enter in each view, including Right
 in column view. It also navigates up, back and forward, opens and dismisses
 Go to Folder and creates a folder. It leaves the clipboard and Trash alone.
 
-The TextEdit check opens a temporary text file. The Finder editing check
+The TextEdit check opens a temporary text file. It measures a wrapped line
+at the current window width and checks Home, End, word and paragraph movement
+with and without Shift. The Finder editing check
 uses a temporary folder in list view and cancels the rename. Both check
 caret position, selection, word deletion and undo. Install the AppKit
 bindings and relaunch the apps before testing.
 
 The `code-focus` and `codium-focus` checks use a temporary project and
-isolated profiles with extensions disabled. They distinguish workspace
+isolated profiles with extensions disabled. They check word selection and
+deletion in Settings search, Find and workspace Search. They distinguish workspace
 Search from terminal Find, check Ctrl+C after dismissing Find, and verify
 opening and renaming a scratch file in Explorer. Use U.S. input and
 English UI labels.

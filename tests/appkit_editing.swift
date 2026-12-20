@@ -66,6 +66,14 @@ if line.location <= 4 || line.location > 12 {
     print("FAIL fixture did not wrap")
     failures += 1
 } else {
+    check("Wrapped End", end, 119, [], line.location, cursor: 7)
+    check("Wrapped Shift+End", end, 119, .shift, 7, line.location - 7, cursor: 7)
+    check("Wrapped Ctrl+Down", down, 125, .option, 14, cursor: 7)
+    check("Wrapped Ctrl+Shift+Down", down, 125, [.option, .shift], 7, 7, cursor: 7)
+    check("Wrapped Ctrl+Right", right, 124, .option, 14)
+    check("Wrapped Ctrl+Shift+Right", right, 124, [.option, .shift], 9, 5)
+    check("Wrapped Ctrl+Left", left, 123, .option, 4, cursor: 10)
+    check("Wrapped Ctrl+Shift+Left", left, 123, [.option, .shift], 4, 6, cursor: 10)
     check("Wrapped Home", home, 115, [], line.location, cursor: 12)
     check("Wrapped Shift+Home", home, 115, .shift, line.location, 12 - line.location, cursor: 12)
     check("Wrapped Ctrl+Up", up, 126, .option, 4, cursor: 12)

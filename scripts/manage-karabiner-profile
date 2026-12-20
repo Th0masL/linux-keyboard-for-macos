@@ -75,6 +75,7 @@ EXTRA_TERMINALS = {
     "ghostty": "com.mitchellh.ghostty",
     "wezterm": "com.github.wez.wezterm",
     "kitty": "net.kovidgoyal.kitty",
+    "rio": "com.raphaelamorim.rio",
 }
 
 
@@ -161,7 +162,7 @@ def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) 
         raise ValueError("linux_remote_keys must be a boolean")
     apps = settings.get("linux_terminal_apps", [])
     if not isinstance(apps, list) or not all(isinstance(app, str) and app in EXTRA_TERMINALS for app in apps):
-        raise ValueError("linux_terminal_apps must be an array of iterm2, ghostty, wezterm or kitty")
+        raise ValueError("linux_terminal_apps must be an array of iterm2, ghostty, wezterm, kitty or rio")
     selected = ["com.apple.Terminal"] if linux_keys else []
     selected.extend(EXTRA_TERMINALS[app] for app in dict.fromkeys(apps))
     home_end = settings.get("terminal_home_end", False)
