@@ -12,7 +12,7 @@ VERIFY = Path(__file__).resolve().parents[1] / "verify-macos-setup.sh"
 
 
 class VerifierTests(unittest.TestCase):
-    def report(self, active, saved, shortcuts, apps=None):
+    def report(self, active, saved, shortcuts, apps=None, pending=None):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder)
             for name, bundle in (apps or {}).items():
@@ -35,13 +35,21 @@ HELPER
 chmod +x "$3"
 """,
             }
+            args = []
+            script = VERIFY
+            if pending is not None:
+                args.append("--after-install")
+                script = home / VERIFY.name
+                (home / "scripts").mkdir()
+                commands["uname"] = "echo Darwin"
+                commands["scripts/manage-macos-shortcuts"] = 'cat >/dev/null; echo "' + pending + '"'
             for name, body in commands.items():
                 path = home / name
                 path.write_text("#!/bin/sh\n" + body + "\n")
                 path.chmod(0o700)
             env = dict(HOME=folder, TMPDIR=folder, PATH=folder + os.pathsep + os.environ["PATH"],
                        ACTIVE=active, SAVED=saved, SHORTCUTS=shortcuts)
-            result = subprocess.run(["bash", "-c", section, str(VERIFY), "Linux"],
+            result = subprocess.run(["bash", "-c", section, str(script), "Linux", *args],
                                     env=env, text=True, capture_output=True, check=True, timeout=15)
             return result.stdout
 
@@ -80,6 +88,17 @@ chmod +x "$3"
         report = self.report("com.apple.keylayout.US", "",
                              "60\t0\t49\t0x040000\n61\t1\t49\t0x120000")
         self.assertNotIn("input-source switching is enabled", report)
+
+    def test_pending_does_not_hide_unrelated_conflicts(self):
+        rows = "32\t1\t126\t0x840000\n240\t1\t123\t0x840000\n60\t1\t49\t0x040000"
+        report = self.report("com.apple.keylayout.US", "", rows, pending="32 240 60")
+        self.assertIn("awaiting activation", report)
+        self.assertNotIn("FAIL", report)
+        self.assertNotIn("terminal arrows are safe", report)
+        self.assertNotIn("does not use Control+Space", report)
+        report = self.report("com.apple.keylayout.US", "", rows, pending="32")
+        self.assertIn("macOS shortcuts own a plain [2]+arrow: 240", report)
+        self.assertIn("input-source switching is enabled on Control+Space", report)
 
     def test_missing_source(self):
         self.assertIn("keyboard input source could not be determined", self.report("", "", ""))

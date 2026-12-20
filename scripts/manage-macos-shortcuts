@@ -5,6 +5,7 @@ from copy import deepcopy
 import os
 from pathlib import Path
 import plistlib
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -60,6 +61,10 @@ def write(before, after):
 
 def active_rows():
     raw = subprocess.check_output([ROOT / "verify-macos-setup.sh", "--dump-shortcuts"], text=True)
+    return parse_rows(raw)
+
+
+def parse_rows(raw):
     rows = {}
     for line in raw.splitlines():
         ident, enabled, key, mods = line.split()
@@ -69,7 +74,7 @@ def active_rows():
     return rows
 
 
-def plan(saved, live, halves=False):
+def plan(saved, live, halves=False, emit=print):
     arrows = {**ARROWS, **HALVES} if halves else ARROWS
     changes = {}
     for ident in [*arrows, *sorted(INPUTS)]:
@@ -90,7 +95,7 @@ def plan(saved, live, halves=False):
                 prefix = "Control+Option+Command" if ident in HALVES else "Command+Option"
                 chord = f"{prefix}+{direction}"
                 if any(on and k == key and m == target for on, k, m in live.values()):
-                    print(f"Skip {name}. {chord} is already assigned.")
+                    emit(f"Skip {name}. {chord} is already assigned.")
                     continue
                 action = f"{name} -> {chord}"
         else:
@@ -105,15 +110,46 @@ def plan(saved, live, halves=False):
         params = value.get("parameters", [])
         if (not row.get("enabled") or value.get("type") != "standard" or
                 len(params) != 3 or params[1:] != [key, flags]):
-            print(f"Skip {ident}. Saved and active shortcuts differ.")
+            emit(f"Skip {ident}. Saved and active shortcuts differ.")
             continue
         if target is not None:
             params[2] = target
         else:
             row["enabled"] = False
-        print(action)
+        emit(action)
         changes[ident] = row
     return changes
+
+
+def pending(saved, live):
+    """Only recognize exact fixes saved while the original conflicts remain active."""
+    desired = plan({}, live, halves=True, emit=lambda message: None)
+    result = []
+    for ident, row in desired.items():
+        current = saved.get(ident, {})
+        value = current.get("value", {})
+        # Space may have character code 32 or the no-character marker.
+        # Compare the virtual key and flags, as in the live conflict check.
+        if (current.get("enabled") == row["enabled"] and value.get("type") == "standard"
+                and value.get("parameters", [])[1:] == row["value"]["parameters"][1:]):
+            result.append(ident)
+    return result
+
+
+def confirm(changes):
+    selected = {}
+    print("Close System Settings first. Changes affect all profiles and require a new login.")
+    for ids, question in (
+        (ARROWS, "Move the listed Mission Control and Spaces shortcuts"),
+        (HALVES, "Apply the listed Windows > Halves changes"),
+        (INPUTS, "Disable the listed keyboard layout switching shortcuts"),
+    ):
+        group = {k: v for k, v in changes.items() if k in ids}
+        if group:
+            print(question + "? [y/N] ", end="", flush=True)
+            if sys.stdin.readline().strip().lower() in ("y", "yes"):
+                selected.update(group)
+    return selected
 
 
 def backup(saved, changes, directory):
@@ -148,6 +184,8 @@ def main():
     parser.add_argument("--halves", action="store_true",
                         help="also move Left/Right Halves and disable Top/Bottom on Control+arrows")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--suggest", action="store_true", help="ask before saving each group in an interactive terminal")
+    mode.add_argument("--pending", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--apply", action="store_true", help="back up affected entries and save changes")
     mode.add_argument("--restore", type=Path, metavar="BACKUP", help="undo a previous apply")
     args = parser.parse_args()
@@ -156,25 +194,48 @@ def main():
     if sys.platform != "darwin" or os.getuid() == 0:
         parser.error("run as the logged-in user on macOS")
     try:
-        saved = read()
+        try:
+            saved = read()
+            if not args.pending and not args.restore:
+                live = active_rows()
+        except (OSError, ValueError, plistlib.InvalidFileException, subprocess.CalledProcessError) as error:
+            if not args.suggest:
+                raise
+            print(f"Warning: could not check optional macOS shortcuts ({error}). No shortcuts changed.", file=sys.stderr)
+            return
+        if args.pending:
+            print(" ".join(pending(saved, parse_rows(sys.stdin.read()))))
+            return
         if args.restore:
             updated = restored(saved, plistlib.loads(args.restore.read_bytes()))
             if updated == saved:
                 print("Already restored.")
                 return
         else:
-            changes = plan(saved, active_rows(), halves=args.halves)
+            waiting = pending(saved, live)
+            if waiting:
+                print("Saved shortcuts still use their previous bindings. Sign out and back in, then verify again.")
+            changes = plan(saved, {k: v for k, v in live.items() if k not in waiting}, halves=args.halves)
             if not changes:
                 print("No eligible shortcuts to change.")
                 return
-            if not args.apply:
+            if args.suggest and sys.stdin.isatty() and sys.stdout.isatty():
+                changes = confirm(changes)
+                if not changes:
+                    print("Leaving macOS shortcuts unchanged.")
+                    return
+                if active_rows() != live or read() != saved:
+                    raise ValueError("shortcuts changed during confirmation. Run the preview again")
+            elif not args.apply:
                 flags = "--halves --apply" if args.halves else "--apply"
-                print(f"Preview only. Use {flags} to back up and save these changes.")
+                print(f"Preview only. To back up and save these changes, run ./scripts/manage-macos-shortcuts {flags}")
                 return
             path = backup(saved, changes, Path.home() / ".config/linux-keyboard-for-macos/backups")
             print("Backup:", path, flush=True)
             updated = {**saved, **changes}
         write(saved, updated)
+        if not args.restore:
+            print("To undo, run ./scripts/manage-macos-shortcuts --restore " + shlex.quote(str(path)))
         print("Saved. Sign out and back in, then run ./verify-macos-setup.sh to check active shortcuts.")
     except (OSError, ValueError, KeyError, TypeError, AttributeError, plistlib.InvalidFileException,
             subprocess.CalledProcessError) as error:

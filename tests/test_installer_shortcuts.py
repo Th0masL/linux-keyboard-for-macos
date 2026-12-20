@@ -1,0 +1,102 @@
+"""Run the installer with disposable Karabiner and macOS preference stand-ins."""
+import os
+from pathlib import Path
+import plistlib
+import pty
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class InstallerShortcutTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.settings = self.home / "saved.plist"
+        self.settings.write_bytes(plistlib.dumps({"60": {"enabled": True, "value": {
+            "type": "standard", "parameters": [32, 49, 0x040000]}}}))
+        self.original = self.settings.read_bytes()
+        (self.home / "scripts").mkdir()
+        self.backups = self.home / ".config/linux-keyboard-for-macos/backups"
+
+        def tool(name, body):
+            path = self.home / name
+            path.write_text(body)
+            path.chmod(0o700)
+
+        installer = (ROOT / "install-karabiner-config.sh").read_text()
+        tool("install", installer.replace('CLI="/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli"',
+                                          'CLI="$HERE/cli"'))
+        (self.home / "config").mkdir()
+        (self.home / "config/karabiner.json").write_text("{}")
+        for name in ("generate-karabiner", "scripts/manage-shell-bindings", "scripts/manage-appkit-keybindings",
+                     "scripts/manage-editor-keybindings"):
+            tool(name, "#!/bin/sh\nexit 0\n")
+        tool("uname", "#!/bin/sh\necho Darwin\n")
+        tool("cli", "#!/bin/sh\necho Linux\n")
+        tool("scripts/manage-karabiner-profile", '#!/bin/sh\nif [ "$1" = active ]; then echo Linux; fi\n')
+        tool("verify-macos-setup.sh", '''#!/bin/sh
+[ "$2" = --after-install ] || exit 1
+echo "Verification ran"
+''')
+        # Substitute the I/O functions only. Keep real CLI parsing, prompts,
+        # backups, readback and rollback. Never access the system domain.
+        tool("scripts/manage-macos-shortcuts", f'''#!/usr/bin/env python3
+import runpy, os, sys, plistlib
+from pathlib import Path
+main = runpy.run_path({str(ROOT / "scripts/manage-macos-shortcuts")!r})["main"]
+path = Path.home() / "saved.plist"
+def read():
+    return plistlib.loads(path.read_bytes())
+def write(before, after):
+    assert before == read()
+    path.write_bytes(plistlib.dumps(after))
+def active_rows():
+    return {{"32": (1, 126, 0x840000), "240": (1, 123, 0x840000), "60": (1, 49, 0x040000)}}
+main.__globals__.update(read=read, write=write, active_rows=active_rows)
+sys.platform = "darwin"
+os.getuid = lambda: 501
+main()
+''')
+
+    def install(self, answers, *args, tty=True):
+        env = dict(HOME=str(self.home), PATH=str(self.home) + os.pathsep + os.environ["PATH"])
+        cmd = [self.home / "install", *args, "Linux"]
+        if not tty:
+            return subprocess.check_output(cmd, env=env, input=answers, text=True, timeout=15)
+        master, slave = pty.openpty()
+        try:
+            os.write(master, answers.encode())
+            subprocess.run(cmd, env=env, stdin=slave, stdout=slave, stderr=slave, check=True, timeout=15)
+            return os.read(master, 16384).decode()
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_selective_confirmation_and_rerun(self):
+        result = self.install("y\nYES\nn\n")
+        self.assertIn("Verification ran", result)
+        self.assertIn("--restore", result)
+        self.assertIn("Sign out", result)
+        saved = plistlib.loads(self.settings.read_bytes())
+        self.assertEqual(saved["32"]["value"]["parameters"][2], 0x980000)
+        self.assertEqual(saved["240"]["value"]["parameters"][2], 0x9C0000)
+        self.assertTrue(saved["60"]["enabled"])
+        backup, = self.backups.glob("*.plist")
+        self.assertEqual(set(plistlib.loads(backup.read_bytes())["installed"]), {"32", "240"})
+        again = self.install("yes\n")
+        self.assertEqual(again.count("[y/N]"), 1)
+        self.assertFalse(plistlib.loads(self.settings.read_bytes())["60"]["enabled"])
+        final = self.install("\n")
+        self.assertNotIn("[y/N]", final)
+        self.assertIn("Sign out", final)
+
+    def test_decline_and_preview_never_write(self):
+        for result in (self.install("\nn\nno\n"), self.install("y\ny\ny\n", "--preview"),
+                       self.install("y\ny\ny\n", tty=False)):
+            self.assertIn("Windows > Halves", result)
+        self.assertEqual(self.settings.read_bytes(), self.original)
+        self.assertFalse(self.backups.exists())

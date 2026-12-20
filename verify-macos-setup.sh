@@ -135,6 +135,17 @@ else
 fi
 
 if [[ -n "$DUMP" ]]; then
+  # Keep standalone verification strict. During installation distinguish
+  # confirmed saved fixes from unresolved conflicts in the current session.
+  PENDING=""
+  if [[ "${2:-}" == --after-install && "$(uname -s)" == Darwin ]]; then
+    PENDING="$("$HERE/scripts/manage-macos-shortcuts" --pending <<< "$DUMP")" || PENDING=""
+  fi
+  pending() { [[ " $PENDING " == *" $1 "* ]]; }
+  if [[ -n "$PENDING" ]]; then
+    warn "Saved shortcuts awaiting activation ($PENDING)" \
+         "Sign out and back in, then run ./verify-macos-setup.sh to check active shortcuts."
+  fi
   # THE CRITICAL CHECK. Inside terminals Karabiner turns [1]+arrow into
   # Control+arrow. If any macOS shortcut owns a plain Control+arrow, the
   # WindowServer eats Karabiner's own output and terminal word movement and
@@ -147,9 +158,14 @@ if [[ -n "$DUMP" ]]; then
   # movement works with 199/200 enabled.
   BLOCKERS="$(awk -F'\t' '$2==1 && $3>=123 && $3<=126 && $4=="0x840000" \
                           && !($1>=192 && $1<=206) {printf "%s ", $1}' <<< "$DUMP")"
-  if [[ -z "${BLOCKERS// /}" ]]; then
+  ACTIVE_BLOCKERS="$BLOCKERS"
+  BLOCKERS=""
+  for id in $ACTIVE_BLOCKERS; do
+    pending "$id" || BLOCKERS+="$id "
+  done
+  if [[ -z "${ACTIVE_BLOCKERS// /}" ]]; then
     ok "nothing is bound to a plain [2]+arrow (terminal arrows are safe)"
-  else
+  elif [[ -n "${BLOCKERS// /}" ]]; then
     bad "macOS shortcuts own a plain [2]+arrow: ${BLOCKERS% }" \
         "preview Mission Control and Windows > Halves changes with ./scripts/manage-macos-shortcuts --halves or follow README.md"
   fi
@@ -158,8 +174,13 @@ if [[ -n "$DUMP" ]]; then
   # even if the two rows have been swapped or moved to other keys.
   for mods in 0x040000 0x0c0000; do
     if [[ "$mods" == 0x040000 ]]; then lbl="Control+Space"; else lbl="Control+Option+Space"; fi
-    if awk -v flags="$mods" '($1==60 || $1==61) && $2==1 && $3==49 && $4==flags {found=1}
-                              END {exit !found}' <<< "$DUMP"; then
+    input_ids="$(awk -v flags="$mods" '($1==60 || $1==61) && $2==1 && $3==49 && $4==flags {print $1}' <<< "$DUMP")"
+    if [[ -n "$input_ids" ]]; then
+      outstanding=0
+      for id in $input_ids; do
+        pending "$id" || outstanding=1
+      done
+      if [[ $outstanding == 0 ]]; then continue; fi
       bad "input-source switching is enabled on $lbl" \
           "disable or reassign $lbl in Keyboard Shortcuts > Input Sources"
     elif awk '$1==60 || $1==61 {found=1} END {exit !found}' <<< "$DUMP"; then
@@ -170,6 +191,7 @@ if [[ -n "$DUMP" ]]; then
   # Window management is expected on [1]+[3]+arrow (0x980000 = cmd+opt+fn).
   check_wm() {
     local id="$1" label="$2" expected_vk="$3" st vk mods
+    pending "$id" && return 0
     st="$(awk -F'\t' -v i="$id" '$1==i {print $2}' <<< "$DUMP")"
     vk="$(awk -F'\t' -v i="$id" '$1==i {print $3}' <<< "$DUMP")"
     mods="$(awk -F'\t' -v i="$id" '$1==i {print $4}' <<< "$DUMP")"
@@ -193,6 +215,7 @@ if [[ -n "$DUMP" ]]; then
   check_desktop_action() {
     local id="$1" key="$2" flags="$3" action="$4" shortcut="$5"
     local enabled actual_key actual_flags reason
+    pending "$id" && return 0
     read -r enabled actual_key actual_flags <<< "$(awk -v id="$id" '$1 == id {print $2, $3, $4; exit}' <<< "$DUMP")"
     if [[ -z "$enabled" ]]; then
       reason="shortcut not found"

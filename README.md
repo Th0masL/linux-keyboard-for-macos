@@ -36,8 +36,10 @@ cd linux-keyboard-for-macos
 ./install-karabiner-config.sh
 ```
 
-Follow any manual macOS Settings instructions reported by the installer, open
-a new terminal, then confirm the complete setup:
+The installer offers to fix conflicting macOS shortcuts. Press Enter to
+keep a group unchanged. If you accept any fixes, save the printed restore
+command and sign out of macOS and back in. Follow the remaining manual
+instructions, open a new terminal and verify the setup.
 
 ```sh
 ./verify-macos-setup.sh
@@ -216,8 +218,8 @@ All settings are optional. Save a JSON object in
 
 Run `./install-karabiner-config.sh --preview Linux` to check Karabiner, AppKit,
 detected editor bindings and previously managed shell files without changing
-them. The preview uses your current options. It skips interactive suggestions
-and the post-install system checks. Then
+them. The preview uses your current options and lists eligible macOS shortcut
+changes. It skips confirmation prompts and the post-install system checks. Then
 run `./install-karabiner-config.sh Linux` to apply them. Substitute your
 original base name if needed. Remove an option and reinstall to go back
 to its default. Local settings leave the generated repository file alone.
@@ -814,8 +816,21 @@ can interpret the keys independently.
 
 ## Manual macOS settings
 
-The installer leaves these settings alone. The verifier checks them.
-An [optional tool](#preview-macos-shortcut-changes) covers Mission Control, Input Sources and Windows > Halves.
+The installer checks for conflicting shortcuts after installing the profiles
+and editor bindings. It lists proposed changes and asks separately about
+Mission Control and Spaces, Windows > Halves, and Input Sources. Only groups
+with eligible changes appear. Type `y` or `yes` to approve a group. If you
+use Control+Space to switch keyboard layouts, decline the Input Sources
+prompt. These settings affect all profiles for the current macOS account.
+
+The installer saves one backup for the approved groups and prints the
+[restore command](#preview-macos-shortcut-changes). With redirected input
+or output it only previews shortcut changes. It never signs you out.
+The installation report marks saved fixes awaiting a new login and still
+flags unresolved conflicts. Running `./verify-macos-setup.sh` separately
+always checks the active shortcuts.
+
+Use the table below for any settings you prefer to change manually.
 
 | Pane | Setting |
 |---|---|
@@ -874,6 +889,8 @@ only affected entries in `~/.config/linux-keyboard-for-macos/backups/`.
 Restore refuses to overwrite a later edit to an affected entry. Sign out and
 back in after applying or restoring and run `./verify-macos-setup.sh`.
 Uninstalling the Karabiner profiles leaves these separate settings in place.
+If you applied changes in separate runs, restore the relevant backups in
+reverse order.
 
 ### Switching Spaces
 

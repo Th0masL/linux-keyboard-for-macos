@@ -13,7 +13,8 @@
 #   3. merges the profile into your existing Karabiner config
 #   4. installs Linux-style native macOS text-editing bindings
 #   5. safely merges focus-aware VS Code/VSCodium keybindings when detected
-#   6. verifies the complete installed setup
+#   6. offers optional macOS shortcut fixes with a backup
+#   7. verifies the complete installed setup
 #
 # The profile is MERGED, not overwritten: any other profiles you already have
 # are left untouched. The companion profile adds UTM passthrough.
@@ -41,6 +42,14 @@ if [[ ! -x "$CLI" ]]; then
 fi
 DEFAULT_PROFILE="Linux"
 SHELL_MANAGER="$HERE/scripts/manage-shell-bindings"
+
+SHORTCUTS="$HERE/scripts/manage-macos-shortcuts"
+
+macos_shortcuts() {
+  [[ "$(uname -s)" == Darwin ]] || return 0
+  echo "Optional macOS keyboard shortcut changes"
+  "$SHORTCUTS" --halves "$@"
+}
 
 suggest_nano_options() {
   # Pico can open the editor even with --version. Compare executables instead.
@@ -75,6 +84,7 @@ case "${1:-}" in
   --preview)
     "$GENERATOR" --check
     preview_install "${2:-Linux}"
+    macos_shortcuts || echo "Warning: macOS shortcut preview unavailable." >&2
     exit 0
     ;;
   --install-shell-bindings|--check-shell-bindings|--uninstall-shell-bindings)
@@ -129,6 +139,9 @@ if [[ "${1:-}" == "--uninstall" ]]; then
 Manual cleanup reminders:
   - If you added shell source lines or snippets to ~/.zshrc or
     ~/.bashrc, delete those lines manually.
+  - To undo saved shortcut fixes, run ./scripts/manage-macos-shortcuts --restore
+    with the backup path printed during installation, then sign out and back in.
+    Backups are in ~/.config/linux-keyboard-for-macos/backups/.
   - Restore any macOS Keyboard Shortcuts you changed manually if you want the
     original macOS shortcuts back.
 EOM
@@ -227,9 +240,15 @@ echo
 echo
 "$EDITOR_BINDINGS" install
 echo
+SHORTCUT_RC=0
+macos_shortcuts --suggest || SHORTCUT_RC=$?
 echo "Verifying the installed configuration..."
 VERIFY_RC=0
-"$VERIFY" "$PROFILE" || VERIFY_RC=$?
+"$VERIFY" "$PROFILE" --after-install || VERIFY_RC=$?
+if [[ $SHORTCUT_RC -ne 0 ]]; then
+  echo "Karabiner installed, but the macOS shortcut step failed. Review the error above." >&2
+  exit "$SHORTCUT_RC"
+fi
 if [[ $VERIFY_RC -ne 0 ]]; then
   echo "Installation completed, but verification found settings that still need attention." >&2
   exit "$VERIFY_RC"
