@@ -618,6 +618,14 @@ accounts with Bash and Python 3.9+.
 Add the lines printed for your shell after any shell framework. Place personal
 bindings that should take precedence **after** the project line.
 
+Install and check warn about possible conflicts in the selected shell's files.
+The zsh scan reads `.zshrc` under `$ZDOTDIR` or your home directory. The Bash
+scan reads `.bashrc`, `.bash_profile`, `.bash_login`, `.profile`, `.inputrc` and
+any exported `$INPUTRC` file. Warnings show file paths, line numbers and
+matching terms such as `bindkey`, `bind`, `WORDCHARS` or `^W`. Review the
+matches before removing anything. Some may be unrelated or in an inactive
+login file. The scan does not execute startup code or follow plugin imports.
+
 For `~/.bashrc` use
 
 ```bash

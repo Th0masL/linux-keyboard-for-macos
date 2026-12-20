@@ -57,6 +57,54 @@ class ShellTests(unittest.TestCase):
             self.assertEqual(file.read_bytes(), original)
         self.manage("uninstall")
 
+    def test_binding_warnings_are_advisory_and_redacted(self):
+        samples = {
+            ".bashrc": "bind '\"\\C-w\": unix-word-rubout' # private-value",
+            ".bash_login": "export INPUTRC=~/.custom",
+            ".bash_profile": "set -o readline",
+            ".profile": "source ~/linux-keyboard/old",
+            ".inputrc": r'"\e[1;5D": backward-word',
+            ".custom": r'"\e[3~": delete-char',
+        }
+        self.env["INPUTRC"] = str(self.home / ".custom")
+        for name, line in samples.items():
+            (self.home / name).write_text("# ignored bind\n" + line + "\n")
+        output = self.manage("install", "bash")
+        self.assertIn("Warning: possible shell binding conflicts", output)
+        self.assertNotIn("private-value", output)
+        for name, line in samples.items():
+            self.assertIn(f"{name}:2 ", output)
+            self.assertNotIn(f"{name}:1 ", output)
+            self.assertEqual((self.home / name).read_text(), "# ignored bind\n" + line + "\n")
+        for term in ("bind", "INPUTRC", "readline", "linux-keyboard", "unix-word-rubout",
+                     "backward-word", "delete-char", r"\e[1;5D", r"\e[3~", r"\C-w"):
+            self.assertIn(term, output)
+        with (self.home / ".bashrc").open("a") as stream:
+            stream.write("source ~/.config/linux-keyboard-for-macos/bashrc.bash\n")
+        self.assertIn("Warning:", self.manage("check", "bash"))
+        self.assertNotIn("Warning:", self.manage("uninstall"))
+
+    def test_zsh_warnings_respect_zdotdir_and_ignore_comments(self):
+        folder = self.home / "dotfiles"
+        folder.mkdir()
+        self.env["ZDOTDIR"] = str(folder)
+        (self.home / ".bashrc").write_text("bind something\n")
+        rc = folder / ".zshrc"
+        rc.write_text("   # bindkey ^W\nexport FLAG=1 # WORDCHARS\n"
+                      "source ~/.config/linux-keyboard-for-macos/zshrc.zsh\n")
+        self.assertNotIn("Warning:", self.manage("install", "zsh"))
+        with rc.open("a") as stream:
+            stream.write("bindkey '^[[1;5C' forward-word\nzle -N custom\n"
+                         "zstyle ':zle:*' word-style shell\nWORDCHARS=''\n"
+                         "bindkey '^W' backward-kill-word\nbindkey '^[d' kill-word\n"
+                         "bindkey '^[[1;5A' history-search-backward\n")
+        output = self.manage("check")
+        self.assertNotIn(".bashrc", output)
+        for term in ("bindkey", "forward-word", "zle", "zstyle", "WORDCHARS", "^W",
+                     "kill-word", "^[d", "history-search", "^[[1;5C"):
+            self.assertIn(term, output)
+        self.assertIn(f"{rc}:4 ", output)
+
     def test_source_detection(self):
         bash = self.home / ".bashrc"
         login = self.home / ".bash_profile"
@@ -169,7 +217,7 @@ class ShellTests(unittest.TestCase):
             (self.home / f".{shell}rc").write_text(lines[0] + "\n")
             if startup == ".bash_profile":
                 (self.home / startup).write_text(lines[1] + "\n")
-            self.manage("check", shell)
+            self.assertNotIn("Warning:", self.manage("check", shell))
             command = f"source ./{startup}"
         init = self.home / "init"
         init.write_text(f"""{command}

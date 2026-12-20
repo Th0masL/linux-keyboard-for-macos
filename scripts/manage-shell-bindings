@@ -25,20 +25,60 @@ FILES = {
 }
 
 
-def reads(path: Path, relative: str) -> bool:
+KEYWORDS = re.compile(
+    r"\b(?:bindkey|zle|zstyle|WORDCHARS|bind|readline|INPUTRC|backward-word|"
+    r"forward-word|kill-word|unix-word-rubout|delete-char|history-search|linux-keyboard)\b",
+    re.IGNORECASE,
+)
+KEYS = re.compile(
+    r"(?:\^\[|\\[eE]|\\033|\\x1[bB]|\x1b)(?:\[1;5[ABCD]|\[3~|d)"
+    r"|(?:\^|\\[cC]-)[wWaAeElLrR](?!\w)"
+)
+
+
+def source_command(relative: str) -> re.Pattern:
     """Recognize common literal source commands without evaluating shell code."""
-    if not path.is_file():
-        return False
     suffix = re.escape("/" + relative)
     absolute = re.escape(str(HOME / relative))
     variable = r"\$(?:HOME|\{HOME\})" + suffix
     argument = rf"""(?:~{suffix}|{variable}|{absolute}|"(?:{variable}|{absolute})"|'{absolute}')"""
-    command = re.compile(
+    return re.compile(
         rf"^\s*(?:(?:\[.*?\]|test\s+.*?)\s*&&\s*|(?:if\s+)?\[.*?\];\s*then\s+)?"
         rf"(?:source|\.)\s+{argument}\s*(?:;.*|\s+#.*)?$"
     )
-    text = path.read_text(errors="replace").replace("\\\n", "")
-    return any(command.match(line) for line in text.splitlines())
+
+
+def startup_text(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace") if path.is_file() else ""
+    except OSError as error:
+        print(f"Warning: could not inspect {path} ({error.strerror})")
+        return ""
+
+
+def sources(text: str, command: re.Pattern) -> bool:
+    return any(command.match(line) for line in text.replace("\\\n", "").splitlines())
+
+
+def scan_bindings(files: dict[Path, str], command: re.Pattern) -> None:
+    """Report locations and matching terms only. Startup lines may contain secrets."""
+    warned = False
+    for file, text in files.items():
+        for number, line in enumerate(text.splitlines(), 1):
+            code = re.split(r"(?:^|\s)#", line, maxsplit=1)[0].strip()
+            if not code or re.fullmatch(r"\$include\s+.*/linux-keyboard-for-macos/inputrc", code):
+                continue
+            terms = KEYWORDS.findall(code) + KEYS.findall(code)
+            if command.match(code) or re.fullmatch(r"\[.*?/linux-keyboard-for-macos/\S+.*?\]\s*&&\s*\\?", code):
+                terms = [term for term in terms if term.lower() != "linux-keyboard"]
+            if not terms:
+                continue
+            if not warned:
+                print("Warning: possible shell binding conflicts. Review these matches before "
+                      "changing anything. Some may be unrelated.")
+                warned = True
+            labels = ", ".join(dict.fromkeys(terms)).replace("\x1b", "^[")
+            print(f"  {file}:{number}  {labels}")
 
 
 def guidance(shell: str, action: str) -> bool:
@@ -51,8 +91,10 @@ def guidance(shell: str, action: str) -> bool:
         login = next((HOME / name for name in (".bash_profile", ".bash_login", ".profile")
                       if (HOME / name).is_file()), HOME / ".bash_profile")
     files = [rc] + ([login] if login else [])
-    linked = [file for file in files if reads(file, relative)]
-    legacy = [file for file in files if file.is_file() and BEGIN in file.read_text(errors="replace")]
+    command = source_command(relative)
+    contents = {file: startup_text(file) for file in files}
+    linked = [file for file, text in contents.items() if sources(text, command)]
+    legacy = [file for file, text in contents.items() if BEGIN in text]
     for file in legacy:
         print(f"Review the old inline block in {file}. Remove it manually, including both markers.")
         print(f"  {BEGIN} ... {END}")
@@ -60,13 +102,23 @@ def guidance(shell: str, action: str) -> bool:
         for file in linked:
             print(f"Remove the source line for {relative} from {file} manually.")
         return True
+    if login:
+        for name in (".bash_profile", ".bash_login", ".profile", ".inputrc"):
+            file = HOME / name
+            if file not in contents:
+                contents[file] = startup_text(file)
+        if os.environ.get("INPUTRC"):
+            custom = Path(os.environ["INPUTRC"]).absolute()
+            if custom not in contents and custom != DIRECTORY / "inputrc":
+                contents[custom] = startup_text(custom)
+    scan_bindings(contents, command)
     if linked:
         for file in linked:
             print(f"Found {shell} source line in {file}")
     else:
-        print(f"Add this line to {rc} after any shell framework:")
+        print(f"Add this line to {rc} after shell frameworks and before any personal overrides:")
         print(f'  [ -r {path} ] && . {path}')
-    if login and login not in linked and not reads(login, ".bashrc"):
+    if login and login not in linked and not sources(contents[login], source_command(".bashrc")):
         print(f"If your Bash login shell does not already load .bashrc, add this to {login}:")
         print('  [ -n "${BASH_VERSION:-}" ] && [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"')
     return bool(linked) and not legacy
