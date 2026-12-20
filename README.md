@@ -960,6 +960,12 @@ To inspect the currently installed macOS configuration:
 ./verify-macos-setup.sh
 ```
 
+The verifier checks the active input source first. If unavailable, it labels
+the last saved layout separately. Disabled Left and Right window tiling
+shortcuts are informational. Enable them only if you want Option+Left/Right
+to tile windows. Active shortcuts that intercept Control+arrow still fail
+verification.
+
 Read-only checks across macOS shortcuts, Karabiner, AppKit, shell bindings, VS Code and
 VSCodium. Run it whenever something stops working. The usual cause is
 **Restore Defaults** in

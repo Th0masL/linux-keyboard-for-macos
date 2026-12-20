@@ -38,21 +38,33 @@ ok()   { printf '  \033[32mPASS\033[0m  %s\n' "$1"; PASS=$((PASS+1)); }
 bad()  { printf '  \033[31mFAIL\033[0m  %s\n        -> %s\n' "$1" "$2"; FAIL=$((FAIL+1)); }
 warn() { printf '  \033[33mWARN\033[0m  %s\n        -> %s\n' "$1" "$2"; WARN=$((WARN+1)); }
 
-HELPER_DIR="${TMPDIR:-/tmp}/karabiner-verify.$(id -u)"
+HELPER_DIR="$(mktemp -d "${TMPDIR:-/tmp}/karabiner-verify.XXXXXXXX")" || exit 1
 HELPER="$HELPER_DIR/shk-readonly"
+trap 'rm -f "$HELPER" "$HELPER_DIR/shk.c"; rmdir "$HELPER_DIR"' EXIT
 build_helper() {
-  [[ -x "$HELPER" ]] && return 0
   command -v clang >/dev/null 2>&1 || return 1
-  mkdir -p "$HELPER_DIR"
   cat > "$HELPER_DIR/shk.c" <<'CEOF'
 /* READ-ONLY: only the getters are declared, so this binary cannot write. */
 #include <stdio.h>
 #include <stdbool.h>
+#include <string.h>
+#include <Carbon/Carbon.h>
 #include <CoreGraphics/CoreGraphics.h>
 extern bool    CGSIsSymbolicHotKeyEnabled(int hk);
 extern CGError CGSGetSymbolicHotKeyValue(int hk, unsigned short *ke,
                                          unsigned short *vk, unsigned int *mods);
-int main(void) {
+int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--input-source") == 0) {
+    TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
+    if (!source) return 1;
+    CFStringRef id = TISGetInputSourceProperty(source, kTISPropertyInputSourceID);
+    char name[512];
+    bool found = id && CFStringGetCString(id, name, sizeof(name), kCFStringEncodingUTF8);
+    CFRelease(source);
+    if (!found) return 1;
+    puts(name);
+    return 0;
+  }
   for (int i = 0; i < 512; i++) {
     unsigned short ke = 0, vk = 0; unsigned int m = 0;
     if (CGSGetSymbolicHotKeyValue(i, &ke, &vk, &m) != kCGErrorSuccess) continue;
@@ -64,28 +76,30 @@ int main(void) {
 CEOF
   clang -O2 -o "$HELPER" "$HELPER_DIR/shk.c" \
         -F/System/Library/PrivateFrameworks \
-        -framework SkyLight -framework CoreGraphics 2>/dev/null
+        -framework SkyLight -framework CoreGraphics -framework Carbon 2>/dev/null
 }
 
 echo
 echo "=== macOS setup check (profile: $PROFILE) ==="
 echo
 echo "Input source and applications"
-layout="$(defaults export com.apple.HIToolbox - 2>/dev/null | python3 -c '
-import plistlib, sys
-try:
-    prefs = plistlib.load(sys.stdin.buffer)
-except (ValueError, OSError, TypeError):
-    sys.exit(1)
-print(prefs.get("AppleCurrentKeyboardLayoutInputSourceID", ""))
-' 2>/dev/null || true)"
+layout=""
+origin="Active input source"
+if build_helper; then
+  layout="$("$HELPER" --input-source 2>/dev/null || true)"
+fi
+if [[ -z "$layout" ]]; then
+  origin="Last saved keyboard layout"
+  layout="$(defaults read com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID 2>/dev/null || true)"
+fi
 case "$layout" in
   com.apple.keylayout.US|com.apple.keylayout.ABC)
-    ok "$layout supports terminal escape sequences" ;;
+    ok "$origin $layout supports terminal escape sequences" ;;
   com.apple.keylayout.USInternational-PC)
-    ok "$layout supports terminal arrows; Fn+Delete uses native Forward Delete" ;;
+    ok "$origin $layout supports terminal arrows. Fn+Delete uses native Forward Delete"
+    echo "  INFO  Optional GNU nano shortcuts in Apple Terminal require U.S. or ABC." ;;
   "") warn "keyboard input source could not be determined" "check the input menu in the menu bar" ;;
-  *) warn "last selected keyboard layout is $layout" "terminal arrows fall back to Control+arrows. Check Mission Control and Windows shortcuts." ;;
+  *) warn "$origin is $layout" "terminal arrows fall back to Control+arrows. Check Mission Control and Windows shortcuts." ;;
 esac
 for app in "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Visual Studio Code" \
            "VSCodium" "IntelliJ IDEA" "PyCharm" "WebStorm" "PhpStorm" "GoLand" "Sublime Text" \
@@ -102,7 +116,7 @@ done
 echo
 echo "[1/6] Keyboard Shortcuts"
 
-if ! build_helper; then
+if [[ ! -x "$HELPER" ]]; then
   warn "cannot read macOS keyboard shortcuts" \
        "the read-only helper did not compile; ensure Xcode Command Line Tools are installed and compatible with this macOS version"
   DUMP=""
@@ -175,6 +189,11 @@ if [[ -n "$DUMP" ]]; then
     if [[ -z "$enabled" ]]; then
       reason="shortcut not found"
     elif [[ "$enabled" != 1 ]]; then
+      if [[ "$id" == 240 || "$id" == 241 ]]; then
+        echo "  INFO  $action is disabled. Option+${action##* } will not tile windows."
+        echo "        Leave it off or set $action to $shortcut in Keyboard Shortcuts."
+        return
+      fi
       reason="is disabled"
     elif [[ "$actual_key" == "$key" && "$actual_flags" == "$flags" ]]; then
       ok "$action is bound to $shortcut"
