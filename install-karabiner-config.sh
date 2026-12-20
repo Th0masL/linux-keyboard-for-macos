@@ -92,7 +92,7 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   cat <<'EOM'
 
 Manual cleanup reminders:
-  - If you added shell snippets manually to ~/.zshrc or
+  - If you added shell source lines or snippets to ~/.zshrc or
     ~/.bashrc, delete those lines manually.
   - Restore any macOS Keyboard Shortcuts you changed manually if you want the
     original macOS shortcuts back.

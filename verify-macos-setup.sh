@@ -363,7 +363,7 @@ if [[ -f "$HOME/.config/linux-keyboard-for-macos/shell-bindings.json" ]]; then
   if shell_status="$("$HERE/scripts/manage-shell-bindings" check 2>&1)"; then
     ok "$shell_status"
   else
-    bad "$shell_status" "review edited or outdated managed shell bindings"
+    bad "$shell_status" "review the managed files and source lines shown above"
   fi
 fi
 BOUND="$(zsh -ic '
@@ -377,7 +377,7 @@ check_zsh_binding() {
     ok "$label is bound"
   else
     warn "$label is not correctly bound in zsh" \
-         "for zsh, run ./install-karabiner-config.sh --install-shell-bindings zsh"
+         "for zsh, run ./install-karabiner-config.sh --install-shell-bindings zsh and follow the printed instructions"
   fi
 }
 check_zsh_binding '"^[[1;5A"' "[1]+Up history prefix search" \

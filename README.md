@@ -32,7 +32,7 @@ Install [Karabiner-Elements](https://karabiner-elements.pqrs.org), then:
 ```sh
 git clone https://github.com/Th0masL/linux-keyboard-for-macos.git
 cd linux-keyboard-for-macos
-./install-karabiner-config.sh --install-shell-bindings zsh  # optional, or use bash / both
+./install-karabiner-config.sh --install-shell-bindings zsh  # optional, follow printed setup steps
 ./install-karabiner-config.sh
 ```
 
@@ -549,7 +549,7 @@ To remove every installer-managed component at once:
 ```
 
 This removes both managed Karabiner profiles and the AppKit and VS Code/VSCodium
-bindings, plus any installer-managed shell blocks. Other profiles and bindings are preserved. If installation
+bindings, plus any installer-managed shell files. Other profiles and bindings are preserved. If installation
 replaced an existing profile with the same name, that original profile and the
 previously active profile are restored. A changed managed profile or editor
 block is not deleted. The command also prints reminders to remove any lines
@@ -605,38 +605,61 @@ running the installer, `./test` or `./generate-karabiner --check` in a new shell
 
 ### Shell bindings
 
-The normal installer leaves shell startup files alone. Run these optional
-commands independently on macOS or on a remote Linux account with Python 3.9+
-and Bash. They do not require Karabiner. Use `zsh` or `bash` to target one
-shell. Omitting the install argument selects both.
+Shell bindings are optional. The following command creates standalone files
+under `~/.config/linux-keyboard-for-macos/` and prints any missing setup lines.
+It leaves your startup files untouched, even during upgrades and removal.
+Choose `bash`, `zsh` or `both` (the default). This also works on remote Linux
+accounts with Bash and Python 3.9+.
 
 ```sh
 ./install-karabiner-config.sh --install-shell-bindings both
-./install-karabiner-config.sh --check-shell-bindings
-# To remove just these bindings later
-./install-karabiner-config.sh --uninstall-shell-bindings
 ```
 
-Open a new terminal after changing the bindings. The check compares the
-installed blocks with the repo without running your startup files. A later
-plugin or early return can still override or bypass the bindings.
+Add the lines printed for your shell after any shell framework. Place personal
+bindings that should take precedence **after** the project line.
 
-- zsh uses `$ZDOTDIR/.zshrc`, defaulting to `~/.zshrc`. Its word shortcuts
-  use scoped ZLE widgets so unrelated bindings keep their word boundaries.
-- Bash uses `~/.bashrc` and the first existing login file in Bash's search
-  order (`.bash_profile`, `.bash_login`, `.profile`). With no existing login
-  file it creates `.bash_profile`. Only interactive Bash sessions run the
-  bindings. Running the same bind commands twice is harmless if the login
-  file already sources `.bashrc`.
-- The manager backs up existing files beside the originals, records the
-  installed text in `~/.config/linux-keyboard-for-macos/shell-bindings.json`,
-  and refuses to replace or remove an edited block. Uninstall also removes
-  newly created startup files if they have no other content. Older manually
-  copied bindings remain in place.
-- For manual setup, source `config/zshrc-snippet.zsh` or
-  `config/bashrc-snippet.bash` after your shell framework. For Readline
-  applications generally, add `$include /absolute/path/to/config/inputrc-snippet`
-  to your existing `~/.inputrc` instead. The installer never edits that file.
+For `~/.bashrc` use
+
+```bash
+[ -r "$HOME/.config/linux-keyboard-for-macos/bashrc.bash" ] && . "$HOME/.config/linux-keyboard-for-macos/bashrc.bash"
+```
+
+For `~/.zshrc` (or `$ZDOTDIR/.zshrc` when exported) use
+
+```zsh
+[ -r "$HOME/.config/linux-keyboard-for-macos/zshrc.zsh" ] && . "$HOME/.config/linux-keyboard-for-macos/zshrc.zsh"
+```
+
+Bash login shells may also need to load `~/.bashrc`. The installer checks the
+first existing login file in Bash's search order (`.bash_profile`, `.bash_login`,
+`.profile`) and prints a suggestion if needed. Review your existing setup before
+adding it. The installer recognizes common literal `source` and `.` commands.
+Indirect or conditional loading can make detection inaccurate.
+
+If upgrading from inline bindings, review and remove the old block marked
+`# >>> linux-keyboard-for-macos >>>` through `# <<< linux-keyboard-for-macos <<<`
+in each affected file yourself. Keep any personal changes you want.
+
+Open a new shell and check the installation with
+
+```sh
+./install-karabiner-config.sh --check-shell-bindings
+```
+
+This checks installed file contents and looks for source lines without running
+startup files. Later commands can override the bindings. For other Readline
+applications, the Bash installation also provides `inputrc`. You can add
+`$include /absolute/path/to/.config/linux-keyboard-for-macos/inputrc` to
+`~/.inputrc` using your actual home path.
+
+Rerun the install command to update the files. The manager records checksums
+in `shell-bindings.json` and refuses to replace edited or unowned files.
+To remove the managed files, run the following command and manually remove
+the corresponding source or include lines.
+
+```sh
+./install-karabiner-config.sh --uninstall-shell-bindings
+```
 
 SSH sends the bytes to the remote shell. Install the matching snippet there
 if you want the same prompt behavior. Full-screen programs and multiplexers
@@ -871,7 +894,7 @@ setup not stored in a file you control.
 | `config/zshrc-snippet.zsh` | zsh prompt bindings |
 | `config/bashrc-snippet.bash` | interactive Bash bindings |
 | `config/inputrc-snippet` | optional Readline bindings |
-| `scripts/manage-shell-bindings` | install, verify and remove shell blocks |
+| `scripts/manage-shell-bindings` | manage standalone shell files and check source lines |
 | `scripts/check-terminal` | guided and automatic terminal byte checks |
 | `scripts/check-desktop` | build or run optional macOS GUI checks |
 | `tests/desktop.swift` and `tests/editor_probe.py` | foreground fixtures and isolated terminal receiver |

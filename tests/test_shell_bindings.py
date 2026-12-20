@@ -1,5 +1,6 @@
 """Portable shell installation and interactive line-editing tests."""
 
+import json
 import os
 from pathlib import Path
 import pty
@@ -28,60 +29,128 @@ class ShellTests(unittest.TestCase):
         result = subprocess.run([INSTALL, f"--{action}-shell-bindings", *shell],
                                 env=self.env, text=True, capture_output=True)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        return result.stdout
+
+    @property
+    def directory(self):
+        return self.home / ".config/linux-keyboard-for-macos"
 
     def test_round_trip(self):
-        profile = self.home / ".profile"
+        personal = [self.home / name for name in
+                    (".profile", ".bashrc", ".zshrc", ".inputrc")]
         original = b"# keep me\r\nexport CUSTOM=1"
-        profile.write_bytes(original)
-        profile.chmod(0o640)
-        self.manage("install")
+        for file in personal:
+            file.write_bytes(original)
+        output = self.manage("install")
+        self.assertIn(f"Add this line to {self.home}/.bashrc", output)
+        self.assertIn(f"Add this line to {self.home}/.zshrc", output)
+        self.assertIn(str(self.home / ".profile"), output)
         self.assertFalse((self.home / ".bash_profile").exists())
-        self.assertEqual(profile.stat().st_mode & 0o777, 0o640)
-        self.assertEqual(next(self.home.glob(".profile.backup.*")).read_bytes(), original)
-        self.manage("install")
-        self.manage("check")
-        self.assertEqual(len(list(self.home.glob(".profile.backup.*"))), 1)
-        with profile.open("ab") as stream:
-            stream.write(b"\n# later\n")
+        self.assertEqual(self.manage("install"), output[output.index("Add this line"):])
+        self.manage("check", success=False)
+        self.assertEqual((self.directory / "inputrc").read_bytes(),
+                         (ROOT / "config/inputrc-snippet").read_bytes())
         self.manage("uninstall")
-        self.assertEqual(profile.read_bytes(), original + b"\n# later\n")
-        for name in (".bashrc", ".zshrc", ".inputrc"):
-            self.assertFalse((self.home / name).exists())
+        self.assertFalse(list(self.directory.iterdir()))
+        self.assertFalse(list(self.home.glob(".*.backup.*")))
+        for file in personal:
+            self.assertEqual(file.read_bytes(), original)
         self.manage("uninstall")
 
-    def test_rollback_if_ownership_record_cannot_be_saved(self):
-        (self.home / ".config").write_text("not a directory")
+    def test_source_detection(self):
         bash = self.home / ".bashrc"
-        bash.write_bytes(b"# preserve")
+        login = self.home / ".bash_profile"
+        login.write_text('if [ -f ~/.bashrc ]; then\n    source ~/.bashrc\nfi\n')
+        bash.write_text('# source ~/.config/linux-keyboard-for-macos/bashrc.bash\n')
+        output = self.manage("install", "bash")
+        self.assertIn("Add this line", output)
+        self.assertNotIn("login shell", output)
+        for command in ('source ~/.config/linux-keyboard-for-macos/bashrc.bash',
+                        '. "${HOME}/.config/linux-keyboard-for-macos/bashrc.bash"  # custom',
+                        f'source "{self.directory}/bashrc.bash"'):
+            bash.write_text(command + "\n")
+            self.assertNotIn("Add this line", self.manage("install", "bash"))
+            self.manage("check", "bash")
+        self.assertIn("Remove the source line", self.manage("uninstall"))
+        self.assertEqual(bash.read_text(), command + "\n")
+
+    def test_no_startup_files_created(self):
+        output = self.manage("install")
+        self.assertIn("login shell", output)
+        self.manage("uninstall")
+        for name in (".bashrc", ".bash_profile", ".bash_login", ".profile", ".zshrc", ".inputrc"):
+            self.assertFalse((self.home / name).exists(), name)
+
+    def test_only_missing_shell_is_printed(self):
+        (self.home / ".zshrc").write_text("source ~/.config/linux-keyboard-for-macos/zshrc.zsh\n")
+        output = self.manage("install")
+        self.assertIn(f"Add this line to {self.home}/.bashrc", output)
+        self.assertNotIn(f"Add this line to {self.home}/.zshrc", output)
+        self.assertIn("Found zsh source line", output)
+        self.manage("check", success=False)
+
+    def test_failed_record_write_rolls_back_managed_files(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, self.env, clear=True):
+            manager = runpy.run_path(str(ROOT / "scripts/manage-shell-bindings"))
+            write = manager["write"]
+
+            def fail_record(path, data):
+                if path.name == "shell-bindings.json":
+                    raise OSError("failed to save")
+                write(path, data)
+
+            with patch.dict(manager["manage"].__globals__, write=fail_record):
+                with self.assertRaisesRegex(OSError, "failed to save"):
+                    manager["manage"]("install", "both")
+        self.assertFalse(list(self.directory.iterdir()))
+
+    def test_previous_inline_installation(self):
+        rc = self.home / ".zshrc"
+        inline = "# >>> linux-keyboard-for-macos >>>\nold\n# <<< linux-keyboard-for-macos <<<\n"
+        rc.write_text(inline)
+        self.directory.mkdir(parents=True)
+        (self.directory / "shell-bindings.json").write_text(json.dumps({
+            "zsh": {str(rc): {"block": inline, "destination": str(rc), "created": True}}}))
+        output = self.manage("install", "zsh")
+        self.assertIn("inline", output)
+        self.assertIn("Add this line", output)
+        self.manage("uninstall")
+        self.assertEqual(rc.read_text(), inline)
+
+    def test_unmanaged_file_is_preserved(self):
+        self.directory.mkdir(parents=True)
+        path = self.directory / "bashrc.bash"
+        path.write_text("personal")
         self.manage("install", success=False)
-        self.assertEqual(bash.read_bytes(), b"# preserve")
-        self.assertFalse((self.home / ".zshrc").exists())
-        self.assertFalse((self.home / ".bash_profile").exists())
+        self.assertEqual(path.read_text(), "personal")
+        self.assertFalse((self.directory / "zshrc.zsh").exists())
 
-    def test_edited_block_prevents_partial_uninstall(self):
+    def test_edited_file_prevents_partial_uninstall(self):
         self.manage("install")
-        bash = self.home / ".bashrc"
+        bash = self.directory / "bashrc.bash"
         edited = bash.read_bytes().replace(b"clear-screen", b"my-widget")
         bash.write_bytes(edited)
         for action in ("install", "check", "uninstall"):
             self.manage(action, success=False)
             self.assertEqual(bash.read_bytes(), edited)
-            self.assertTrue((self.home / ".zshrc").exists())
+            self.assertTrue((self.directory / "zshrc.zsh").exists())
 
     def test_zdotdir_symlink_and_shell_selection(self):
         self.env["ZDOTDIR"] = str(self.home / "dotfiles")
         self.home.joinpath("dotfiles").mkdir()
         rc = self.home / "dotfiles/.zshrc"
         target = self.home / "source"
-        target.write_text("# existing\n")
+        text = '[[ -r ~/.config/linux-keyboard-for-macos/zshrc.zsh ]] && source ~/.config/linux-keyboard-for-macos/zshrc.zsh\n'
+        target.write_text(text)
         rc.symlink_to(target)
-        self.manage("install", "zsh")
-        self.assertFalse((self.home / ".bashrc").exists())
+        self.assertNotIn("Add this line", self.manage("install", "zsh"))
+        self.assertFalse((self.directory / "bashrc.bash").exists())
         self.manage("check", "zsh")
         self.manage("check", "bash", success=False)
         self.manage("uninstall", "zsh")
         self.assertTrue(rc.is_symlink())
-        self.assertEqual(target.read_text(), "# existing\n")
+        self.assertEqual(target.read_text(), text)
 
     def test_readline_snippet_matches_bash(self):
         lines = (ROOT / "config/inputrc-snippet").read_text().splitlines()
@@ -95,7 +164,12 @@ class ShellTests(unittest.TestCase):
             self.env["INPUTRC"] = str(self.home / startup)
             command = ":"
         else:
-            self.manage("install", shell)
+            output = self.manage("install", shell)
+            lines = [line.strip() for line in output.splitlines() if line.startswith("  [")]
+            (self.home / f".{shell}rc").write_text(lines[0] + "\n")
+            if startup == ".bash_profile":
+                (self.home / startup).write_text(lines[1] + "\n")
+            self.manage("check", shell)
             command = f"source ./{startup}"
         init = self.home / "init"
         init.write_text(f"""{command}

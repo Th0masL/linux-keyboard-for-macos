@@ -1,38 +1,79 @@
 #!/usr/bin/env python3
-"""Manage opt-in shell startup blocks without executing user startup files."""
+"""Install standalone bindings. Only read shell startup files for setup hints."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
-import shutil
+import re
 import stat
 import sys
 import tempfile
-from datetime import datetime
 from pathlib import Path
 
 HOME = Path.home()
 CONFIG = Path(__file__).resolve().parents[1] / "config"
-STATE = HOME / ".config/linux-keyboard-for-macos/shell-bindings.json"
+DIRECTORY = HOME / ".config/linux-keyboard-for-macos"
+STATE = DIRECTORY / "shell-bindings.json"
 BEGIN = "# >>> linux-keyboard-for-macos >>>"
 END = "# <<< linux-keyboard-for-macos <<<"
+FILES = {
+    "bash": {"bashrc.bash": "bashrc-snippet.bash", "inputrc": "inputrc-snippet"},
+    "zsh": {"zshrc.zsh": "zshrc-snippet.zsh"},
+}
 
 
-def targets(shell: str) -> list[Path]:
-    if shell == "zsh":
-        return [Path(os.environ.get("ZDOTDIR") or HOME).absolute() / ".zshrc"]
-    # Bash reads only the first existing login profile. Do not mask .profile
-    # by creating a new .bash_profile when the user already has a login file.
-    login = next((HOME / name for name in (".bash_profile", ".bash_login", ".profile")
-                  if (HOME / name).is_file()), HOME / ".bash_profile")
-    return [HOME / ".bashrc", login]
+def reads(path: Path, relative: str) -> bool:
+    """Recognize common literal source commands without evaluating shell code."""
+    if not path.is_file():
+        return False
+    suffix = re.escape("/" + relative)
+    absolute = re.escape(str(HOME / relative))
+    variable = r"\$(?:HOME|\{HOME\})" + suffix
+    argument = rf"""(?:~{suffix}|{variable}|{absolute}|"(?:{variable}|{absolute})"|'{absolute}')"""
+    command = re.compile(
+        rf"^\s*(?:(?:\[.*?\]|test\s+.*?)\s*&&\s*|(?:if\s+)?\[.*?\];\s*then\s+)?"
+        rf"(?:source|\.)\s+{argument}\s*(?:;.*|\s+#.*)?$"
+    )
+    text = path.read_text(errors="replace").replace("\\\n", "")
+    return any(command.match(line) for line in text.splitlines())
 
 
-def block(shell: str) -> str:
-    name = "zshrc-snippet.zsh" if shell == "zsh" else "bashrc-snippet.bash"
-    return f"\n{BEGIN}\n{(CONFIG / name).read_text(encoding='utf-8')}{END}\n"
+def guidance(shell: str, action: str) -> bool:
+    rc = (Path(os.environ.get("ZDOTDIR") or HOME).absolute() / ".zshrc"
+          if shell == "zsh" else HOME / ".bashrc")
+    relative = f".config/linux-keyboard-for-macos/{shell}rc.{shell}"
+    path = f'"$HOME/{relative}"'
+    login = None
+    if shell == "bash":
+        login = next((HOME / name for name in (".bash_profile", ".bash_login", ".profile")
+                      if (HOME / name).is_file()), HOME / ".bash_profile")
+    files = [rc] + ([login] if login else [])
+    linked = [file for file in files if reads(file, relative)]
+    legacy = [file for file in files if file.is_file() and BEGIN in file.read_text(errors="replace")]
+    for file in legacy:
+        print(f"Review the old inline block in {file}. Remove it manually, including both markers.")
+        print(f"  {BEGIN} ... {END}")
+    if action == "uninstall":
+        for file in linked:
+            print(f"Remove the source line for {relative} from {file} manually.")
+        return True
+    if linked:
+        for file in linked:
+            print(f"Found {shell} source line in {file}")
+    else:
+        print(f"Add this line to {rc} after any shell framework:")
+        print(f'  [ -r {path} ] && . {path}')
+    if login and login not in linked and not reads(login, ".bashrc"):
+        print(f"If your Bash login shell does not already load .bashrc, add this to {login}:")
+        print('  [ -n "${BASH_VERSION:-}" ] && [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"')
+    return bool(linked) and not legacy
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def write(path: Path, data: bytes) -> None:
@@ -49,6 +90,8 @@ def write(path: Path, data: bytes) -> None:
 
 
 def manage(action: str, selected: str) -> int:
+    if STATE.is_symlink():
+        raise ValueError(f"invalid ownership record: {STATE}")
     state = json.loads(STATE.read_bytes()) if STATE.exists() else {}
     if not isinstance(state, dict) or set(state) - {"bash", "zsh"}:
         raise ValueError(f"unrecognized ownership record: {STATE}")
@@ -60,94 +103,79 @@ def manage(action: str, selected: str) -> int:
         return int(action == "check")
 
     changes = []
-    seen = set()
     for shell in shells:
-        entries = state.get(shell, {})
-        if action != "install" and not entries:
+        entry = state.get(shell)
+        if entry is None and action != "install":
             raise ValueError(f"{shell} bindings are not managed")
-        paths = list(map(Path, entries)) if action == "uninstall" else targets(shell)
-        if entries and set(map(str, paths)) != set(entries):
-            raise ValueError(f"{shell} startup paths changed. Uninstall its bindings before reinstalling.")
-        updated = {}
-        for path in paths:
-            # Follow an existing dotfile symlink without replacing the link.
-            dest = path.resolve(strict=path.is_symlink())
-            if dest in seen or (dest.exists() and not dest.is_file()):
-                raise ValueError(f"duplicate or invalid shell target: {path}")
-            seen.add(dest)
-            current = dest.read_bytes() if dest.exists() else b""
-            entry = entries.get(str(path))
-            created = not dest.exists()
-            if entry:
-                if entry["destination"] != str(dest):
-                    raise ValueError(f"{path} now points elsewhere")
-                old = entry["block"].encode()
-                if not old or current.count(old) != 1:
-                    raise ValueError(f"managed block edited or missing in {path}. Restore it before retrying.")
-                created = entry["created"]
-            else:
-                old = b""
-            base = current.replace(old, b"", 1) if old else current
-            if BEGIN.encode() in base or END.encode() in base:
-                raise ValueError(f"unexpected shell binding markers in {path}")
-            if action == "uninstall":
-                data = base
-            else:
-                new = block(shell)
-                data = current.replace(old, new.encode(), 1) if old else current + new.encode()
-                updated[str(path)] = dict(destination=str(dest), created=created, block=new)
+        if entry is not None and "files" not in entry:
+            # Older versions recorded inline blocks by startup file path.
+            if not entry or not all(isinstance(item, dict) and "block" in item
+                                    for item in entry.values()):
+                raise ValueError(f"unrecognized ownership record: {STATE}")
+            for name in entry:
+                print(f"Previous inline installation in {name}. Leave personal settings intact "
+                      "and remove the old project block manually if still present.")
             if action == "check":
-                if current != data:
-                    raise ValueError(f"outdated bindings in {path}")
-                print(f"Verified managed block in {path}")
-            elif current != data:
-                changes.append((dest, current, data, created))
+                raise ValueError(f"run --install-shell-bindings {shell} to upgrade")
+            entry = None
+        if entry is not None and set(entry["files"]) != set(FILES[shell]):
+            raise ValueError(f"unexpected managed files for {shell}")
+        hashes = {}
+        for name, source in FILES[shell].items():
+            dest = DIRECTORY / name
+            if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+                raise ValueError(f"invalid managed file: {dest}")
+            created = not dest.exists()
+            current = b"" if created else dest.read_bytes()
+            if entry is None and not created:
+                raise ValueError(f"refusing to overwrite unmanaged file: {dest}")
+            if entry and not created and digest(current) != entry["files"][name]:
+                raise ValueError(f"managed file edited: {dest}. Restore it before retrying.")
+            data = (CONFIG / source).read_bytes() if action != "uninstall" else b""
+            if action == "check":
+                if created or current != data:
+                    raise ValueError(f"missing or outdated bindings in {dest}")
+                print(f"Verified {dest}")
+            elif current != data or (action == "uninstall" and not created):
+                changes.append((dest, None if created else current, data))
+            hashes[name] = digest(data)
         if action == "uninstall":
             del state[shell]
         else:
-            state[shell] = updated
+            state[shell] = {"files": hashes}
 
-    if not changes:
-        if action != "check":
-            print("Shell bindings unchanged.")
-        return 0
+    if action == "check":
+        return int(not all([guidance(shell, action) for shell in shells]))
 
-    # Save the original content before modifying any startup file. Restore
-    # completed writes if a later file or the ownership record cannot be saved.
-    backups = {}
-    for dest, current, data, created in changes:
-        if dest.exists():
-            stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-            backup = dest.with_name(f"{dest.name}.backup.{stamp}")
-            shutil.copy2(dest, backup)
-            backups[dest] = backup
-            print(f"Backup: {backup}")
-
+    # Keep the original contents in memory until all writes succeed.
     completed = []
     try:
-        for dest, current, data, created in changes:
-            if (dest.exists() != (dest in backups)
-                    or (dest.exists() and dest.read_bytes() != current)):
+        for dest, original, data in changes:
+            if dest.is_symlink() or (dest.read_bytes() if dest.exists() else None) != original:
                 raise ValueError(f"{dest} changed during update")
-            if created and not data:
+            if action == "uninstall":
                 dest.unlink()
             else:
                 write(dest, data)
-            completed.append(dest)
+            completed.append((dest, original))
         if state:
-            write(STATE, json.dumps(state, indent=2).encode() + b"\n")
+            record = json.dumps(state, indent=2).encode() + b"\n"
+            if not STATE.exists() or STATE.read_bytes() != record:
+                write(STATE, record)
         else:
             STATE.unlink()
     except (OSError, ValueError):
-        for dest in reversed(completed):
-            if dest in backups:
-                shutil.copy2(backups[dest], dest)
+        for dest, original in reversed(completed):
+            if original is not None:
+                write(dest, original)
             else:
                 dest.unlink(missing_ok=True)
         raise
-    for dest in completed:
-        print(f"Updated {dest}")
-    print("Open a new shell for the changes to take effect.")
+    for dest, _ in completed:
+        print(f"Removed {dest}" if action == "uninstall" else f"Updated {dest}")
+    for shell in shells:
+        guidance(shell, action)
+    print("Open a new shell for changes to take effect.")
     return 0
 
 
