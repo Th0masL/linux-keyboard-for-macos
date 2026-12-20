@@ -31,7 +31,8 @@ EDITORS = [r"^com\.microsoft\.VSCode", r"^com\.vscodium$"]
 FIREFOX = [r"^org\.mozilla\.firefox$", r"^org\.mozilla\.nightly$"]
 CHROMIUM = [
     r"^com\.google\.Chrome$", r"^com\.google\.Chrome\.beta$",
-    r"^com\.google\.chrome$", r"^com\.brave\.Browser$",
+    r"^com\.google\.Chrome\.dev$", r"^com\.google\.Chrome\.canary$",
+    r"^org\.chromium\.Chromium$", r"^com\.google\.chrome$", r"^com\.brave\.Browser$",
 ]
 BROWSERS = [*CHROMIUM, *FIREFOX, r"^com\.apple\.Safari$"]
 SUBLIME = [r"^com\.sublimetext\.[0-9]+$"]

@@ -3567,6 +3567,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -3603,6 +3606,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -3639,6 +3645,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -3674,6 +3683,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -3747,6 +3759,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -3813,6 +3828,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -3878,6 +3896,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -3913,6 +3934,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -3954,6 +3978,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -4034,6 +4061,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -4069,6 +4099,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -4105,6 +4138,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -4214,6 +4250,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -4251,6 +4290,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -4292,6 +4334,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -4330,6 +4375,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -4372,6 +4420,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -4592,6 +4643,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -4627,6 +4681,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -4668,6 +4725,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -4705,6 +4765,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -4895,6 +4958,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -4930,6 +4996,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -4971,6 +5040,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5008,6 +5080,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5051,6 +5126,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5088,6 +5166,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5127,6 +5208,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5165,6 +5249,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5210,6 +5297,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5247,6 +5337,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5286,6 +5379,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5324,6 +5420,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5369,6 +5468,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5403,6 +5505,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5441,6 +5546,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5478,6 +5586,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5522,6 +5633,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5556,6 +5670,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5594,6 +5711,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5631,6 +5751,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5826,6 +5949,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5863,6 +5989,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5907,6 +6036,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -5944,6 +6076,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -6291,6 +6426,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -8332,6 +8470,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -8373,6 +8514,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12094,6 +12238,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12130,6 +12277,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12166,6 +12316,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -12201,6 +12354,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -12274,6 +12430,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -12340,6 +12499,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -12405,6 +12567,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -12440,6 +12605,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12481,6 +12649,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12561,6 +12732,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -12596,6 +12770,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -12632,6 +12809,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -12741,6 +12921,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12778,6 +12961,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12819,6 +13005,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12857,6 +13046,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -12899,6 +13091,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$"
                     ]
@@ -13119,6 +13314,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -13154,6 +13352,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -13195,6 +13396,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13232,6 +13436,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13422,6 +13629,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -13457,6 +13667,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^com\\.apple\\.Safari$"
@@ -13498,6 +13711,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13535,6 +13751,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13578,6 +13797,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13615,6 +13837,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13654,6 +13879,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13692,6 +13920,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13737,6 +13968,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13774,6 +14008,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13813,6 +14050,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13851,6 +14091,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13896,6 +14139,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13930,6 +14176,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -13968,6 +14217,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14005,6 +14257,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14049,6 +14304,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14083,6 +14341,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14121,6 +14382,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14158,6 +14422,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14353,6 +14620,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14390,6 +14660,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14434,6 +14707,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14471,6 +14747,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -14822,6 +15101,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -17089,6 +17371,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",
@@ -17130,6 +17415,9 @@
                     "bundle_identifiers": [
                       "^com\\.google\\.Chrome$",
                       "^com\\.google\\.Chrome\\.beta$",
+                      "^com\\.google\\.Chrome\\.dev$",
+                      "^com\\.google\\.Chrome\\.canary$",
+                      "^org\\.chromium\\.Chromium$",
                       "^com\\.google\\.chrome$",
                       "^com\\.brave\\.Browser$",
                       "^org\\.mozilla\\.firefox$",

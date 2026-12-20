@@ -20,7 +20,20 @@ UTM = "com.utmapp.UTM"
 ARROWS = ("up_arrow", "down_arrow", "right_arrow", "left_arrow")
 
 
+CHROME_VARIANTS = ("com.google.Chrome.beta", "com.google.Chrome.dev",
+                   "com.google.Chrome.canary", "org.chromium.Chromium")
+
+
 def cases(passthrough):
+    """Replay the entire stable Chrome suite for each side-by-side browser."""
+    for case in base_cases(passthrough):
+        yield case
+        if case[0] == "com.google.Chrome":
+            for bundle in CHROME_VARIANTS:
+                yield (bundle, *case[1:])
+
+
+def base_cases(passthrough):
     """Physical Apple key labels in, expected output chords out. Spaces separate taps."""
     # Hold a modifier across repeated taps and a change of frontmost app.
     yield "com.apple.TextEdit", "left_control+c,v,c", "left_command+c left_command+v left_command+c"
@@ -128,7 +141,7 @@ def cases(passthrough):
                     yield app, "left_control+" + shift + source, "left_command+" + shift + doc
     yield "com.apple.Safari", "fn+f5", "left_command+r"
     yield "com.apple.Safari", "left_control+fn+delete_or_backspace", "left_option+delete_forward"
-    for app in ("com.apple.Safari", "com.google.Chrome", "com.google.Chrome.beta",
+    for app in ("com.apple.Safari", "com.google.Chrome",
                 "com.brave.Browser", "org.mozilla.firefox", "org.mozilla.nightly"):
         firefox = app.startswith("org.mozilla.")
         safari = app == "com.apple.Safari"
@@ -162,7 +175,7 @@ def cases(passthrough):
             yield app, "left_control+" + page, target
             yield app, "left_control+fn+" + arrow, target
 
-    for app in ("com.google.Chrome", "com.google.Chrome.beta", "com.google.chrome",
+    for app in ("com.google.Chrome", "com.google.chrome",
                 "com.brave.Browser", "org.mozilla.firefox", "org.mozilla.nightly"):
         console, other = ("k", "j") if app.startswith("org.mozilla.") else ("j", "k")
         for key in ("i", "c", console):

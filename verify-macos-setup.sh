@@ -103,7 +103,8 @@ case "$layout" in
 esac
 for app in "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Visual Studio Code" \
            "VSCodium" "IntelliJ IDEA" "PyCharm" "WebStorm" "PhpStorm" "GoLand" "Sublime Text" \
-           "Safari" "Google Chrome" "Firefox" "Brave Browser" "UTM" "VMware Fusion" \
+           "Safari" "Google Chrome" "Google Chrome Beta" "Google Chrome Dev" \
+           "Google Chrome Canary" "Chromium" "Firefox" "Brave Browser" "UTM" "VMware Fusion" \
            "Windows App" "Parallels Desktop" "Screen Sharing"; do
   for base in "$HOME/Applications" /Applications /System/Applications/Utilities /System/Library/CoreServices/Applications; do
     plist="$base/$app.app/Contents/Info.plist"

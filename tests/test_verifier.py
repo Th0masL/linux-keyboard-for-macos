@@ -1,6 +1,7 @@
 """Run the verifier's first section with simulated macOS query results."""
 
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,9 +12,13 @@ VERIFY = Path(__file__).resolve().parents[1] / "verify-macos-setup.sh"
 
 
 class VerifierTests(unittest.TestCase):
-    def report(self, active, saved, shortcuts):
+    def report(self, active, saved, shortcuts, apps=None):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder)
+            for name, bundle in (apps or {}).items():
+                contents = home / "Applications" / (name + ".app") / "Contents"
+                contents.mkdir(parents=True)
+                (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": bundle}))
             # Stop before inspecting unrelated devices, user files and running apps.
             section, marker, _ = VERIFY.read_text().partition('echo "[2/6]')
             self.assertTrue(marker)
@@ -39,6 +44,15 @@ chmod +x "$3"
             result = subprocess.run(["bash", "-c", section, str(VERIFY), "Linux"],
                                     env=env, text=True, capture_output=True, check=True, timeout=15)
             return result.stdout
+
+    @unittest.skipUnless(Path("/usr/libexec/PlistBuddy").is_file(), "requires macOS PlistBuddy")
+    def test_chrome_variants(self):
+        apps = {"Google Chrome": "com.google.Chrome", "Google Chrome Beta": "com.google.Chrome.beta",
+                "Google Chrome Dev": "com.google.Chrome.dev", "Google Chrome Canary": "com.google.Chrome.canary",
+                "Chromium": "org.chromium.Chromium"}
+        report = self.report("com.apple.keylayout.US", "", "", apps)
+        for name, bundle in apps.items():
+            self.assertIn(f"{name} ({bundle})", report)
 
     def test_live_source_and_optional_tiling(self):
         report = self.report("com.apple.keylayout.US", "com.apple.keylayout.German",

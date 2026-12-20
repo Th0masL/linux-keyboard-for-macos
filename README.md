@@ -422,6 +422,11 @@ Ctrl+Shift+T has no dedicated Finder reopen action here.
 
 ### Browser navigation and tabs
 
+Google Chrome Stable, Beta, Dev, Canary and Chromium share the same shortcut
+rules. The setup verifier lists each app it finds in `/Applications` or
+`~/Applications`. When a channel replaces the standard Google Chrome app,
+it may appear under the standard name and bundle ID.
+
 | Action | Linux | Printed Mac keys |
 |---|---|---|
 | Previous tab | `Ctrl+PageUp` | Left Control + Page Up or Left Control + Globe + Up |
