@@ -134,16 +134,23 @@ class InstallationTests(unittest.TestCase):
                 (root / name).write_text(script)
                 (root / name).chmod(0o700)
 
-            def run(*args):
+            def run(*args, fail=False):
                 result = subprocess.run([root / "install", *args], env=env, input="", text=True,
                                         capture_output=True, timeout=30)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                if fail:
+                    self.assertNotEqual(result.returncode, 0)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return result.stdout + result.stderr
 
             live = home / ".config/karabiner/karabiner.json"
             native = home / "Library/KeyBindings/DefaultKeyBinding.dict"
             shell = home / ".config/linux-keyboard-for-macos"
             editor = home / "Library/Application Support/Code/User/keybindings.json"
             editor.parent.mkdir(parents=True)
+            self.assertIn("--restore-last", run("--help"))
+            run("--restore", fail=True)
+            self.assertFalse(live.exists())
             run("--install-shell-bindings", "both")
             run("Linux")
             files = [live, native, editor, shell / "bashrc.bash", shell / "zshrc.zsh", shell / "inputrc"]
@@ -152,6 +159,33 @@ class InstallationTests(unittest.TestCase):
                              ["Default", "Linux", "Linux (except UTM)"])
             run("Linux")
             self.assertEqual(installed, {f: f.read_bytes() for f in files})
+            def snapshot():
+                return {p: p.read_bytes() for base in (home / ".config", home / "Library/Application Support",
+                                                       home / "Library/KeyBindings")
+                        for p in base.rglob("*") if p.is_file()}
+
+            before = snapshot()
+            run("--preview-uninstall")
+            self.assertEqual(before, snapshot())
+            for path, modified in [(editor, editor.read_bytes().replace(b"terminalFocus", b"customFocus", 1)),
+                                   (shell / "inputrc", b"# custom"),
+                                   (native, b"invalid plist")]:
+                path.write_bytes(modified)
+                changed = snapshot()
+                run("--uninstall", fail=True)
+                self.assertEqual(changed, snapshot())
+                path.write_bytes(installed[path])
+            run("--uninstall")
+            after = snapshot()
+            run("--preview-restore")
+            self.assertEqual(after, snapshot())
+            editor.write_bytes(b"[]")
+            self.assertIn("configuration changed", run("--restore-last", fail=True))
+            self.assertEqual(editor.read_bytes(), b"[]")
+            editor.unlink()
+            run("--restore-last")
+            self.assertEqual(installed, {f: f.read_bytes() for f in files})
+            run("--restore-last", fail=True)
             run("--uninstall")
             self.assertEqual([p["name"] for p in json.loads(live.read_bytes())["profiles"]], ["Default"])
             for path in files[1:]:
@@ -172,6 +206,11 @@ class InstallationTests(unittest.TestCase):
             rc.write_text("# existing settings\n")
             run("--install-shell-bindings", "both")
             run("Linux")
+            run("Linux")
+            # A no-op reinstall must keep the original undo point.
+            run("--restore-last")
+            self.assertEqual(json.loads(live.read_bytes()), original)
+            self.assertEqual(editor.read_text(), old)
             run("Linux")
             run("--uninstall", "Linux")
             self.assertEqual(json.loads(live.read_bytes()), original)

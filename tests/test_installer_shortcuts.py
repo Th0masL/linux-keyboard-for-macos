@@ -32,7 +32,7 @@ class InstallerShortcutTests(unittest.TestCase):
                                           'CLI="$HERE/cli"'))
         (self.home / "config").mkdir()
         (self.home / "config/karabiner.json").write_text("{}")
-        for name in ("generate-karabiner", "scripts/manage-shell-bindings", "scripts/manage-appkit-keybindings",
+        for name in ("scripts/manage-recovery", "generate-karabiner", "scripts/manage-shell-bindings", "scripts/manage-appkit-keybindings",
                      "scripts/manage-editor-keybindings"):
             tool(name, "#!/bin/sh\nexit 0\n")
         tool("uname", "#!/bin/sh\necho Darwin\n")

@@ -293,6 +293,9 @@ def suggest_options(shell_only: bool) -> int:
 
 
 def manage(action: str, selected: str) -> int:
+    preview_removal = action == "preview-uninstall"
+    if preview_removal:
+        action = "uninstall"
     if STATE.is_symlink():
         raise ValueError(f"invalid ownership record: {STATE}")
     state = json.loads(STATE.read_bytes()) if STATE.exists() else {}
@@ -357,6 +360,9 @@ def manage(action: str, selected: str) -> int:
             print("Managed shell files are up to date.")
         return 0
 
+    if preview_removal:
+        return 0
+
     # Keep the original contents in memory until all writes succeed.
     completed = []
     try:
@@ -393,7 +399,7 @@ def manage(action: str, selected: str) -> int:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install", "check", "uninstall", "suggest", "refresh", "preview"])
+    parser.add_argument("action", choices=["install", "check", "uninstall", "preview-uninstall", "suggest", "refresh", "preview"])
     parser.add_argument("shell", choices=["bash", "zsh", "both"], nargs="?", default="both")
     parser.add_argument("--shell-only", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()

@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""One private undo point for full installer operations. Never follow paths from a backup."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+HOME = Path.home()
+SUPPORT = HOME / "Library/Application Support"
+STATE = SUPPORT / "karabiner-linux-mode"
+CONFIG = HOME / ".config/linux-keyboard-for-macos"
+BACKUPS = CONFIG / "backups"
+LAST = BACKUPS / "last-installation.json"
+FILES = (
+    HOME / ".config/karabiner/karabiner.json",
+    HOME / "Library/KeyBindings/DefaultKeyBinding.dict",
+    SUPPORT / "Code/User/keybindings.json",
+    SUPPORT / "VSCodium/User/keybindings.json",
+    STATE / "karabiner-profile-state.json",
+    STATE / "appkit-keybindings-state.plist",
+    STATE / "editor-keybindings-state.plist",
+    CONFIG / "options.json", CONFIG / "shell-bindings.json",
+    CONFIG / "bashrc.bash", CONFIG / "zshrc.zsh", CONFIG / "inputrc",
+)
+
+
+def read(path):
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError(f"expected a regular file at {path}")
+    if not path.exists():
+        return None
+    return base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def capture():
+    return {str(p.relative_to(HOME)): read(p) for p in FILES}
+
+
+def digest(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def replace(path, data):
+    if data is None:
+        path.unlink()
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        try:
+            out.write(data)
+            out.close()
+            os.replace(out.name, path)
+        finally:
+            if os.path.exists(out.name):
+                os.unlink(out.name)
+
+
+def begin():
+    before = capture()
+    BACKUPS.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.NamedTemporaryFile(mode="w", dir=BACKUPS, prefix="pending-", delete=False) as out:
+        json.dump(before, out)
+        print(out.name)
+
+
+def finish(pending):
+    path = Path(pending)
+    if path.parent != BACKUPS or not path.name.startswith("pending-") or path.is_symlink():
+        raise ValueError("invalid pending snapshot")
+    before = json.loads(path.read_bytes())
+    after = capture()
+    if before != after:
+        changed = {key: value for key, value in before.items() if after[key] != value}
+        record = {"version": 1, "before": changed, "after": digest(after)}
+        replace(LAST, json.dumps([digest(record), record]).encode())
+        print("Saved undo point. To restore, run ./install-karabiner-config.sh --restore-last")
+    path.unlink()
+
+
+def restore(preview):
+    if not LAST.is_file() or LAST.is_symlink():
+        raise ValueError("no saved installation to restore")
+    checksum, record = json.loads(LAST.read_bytes())
+    current = capture()
+    if (checksum != digest(record) or record["version"] != 1
+            or not isinstance(record["before"], dict) or not record["before"]
+            or not set(record["before"]).issubset(current)):
+        raise ValueError("invalid installation backup")
+    if record["after"] != digest(current):
+        raise ValueError("configuration changed since the saved operation. No files restored.")
+    changes = []
+    for path in FILES:
+        key = str(path.relative_to(HOME))
+        if key not in record["before"]:
+            continue
+        old = record["before"][key]
+        if current[key] != old:
+            changes.append((path, None if old is None else base64.b64decode(old, validate=True)))
+            print(("Remove " if old is None else "Restore ") + str(path))
+    if preview:
+        return
+    completed = []
+    try:
+        for path, data in changes:
+            original = current[str(path.relative_to(HOME))]
+            if read(path) != original:
+                raise ValueError(f"{path} changed during restore")
+            replace(path, data)
+            completed.append((path, original))
+    except (OSError, ValueError):
+        for path, original in reversed(completed):
+            replace(path, None if original is None else base64.b64decode(original))
+        raise
+    LAST.unlink()
+    print("Restored managed files. Restart native apps and open a new terminal.")
+    print("macOS shortcuts and shell startup files are separate and unchanged.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["begin", "finish", "preview", "restore"])
+    parser.add_argument("pending", nargs="?")
+    args = parser.parse_args()
+    try:
+        if args.action == "begin":
+            begin()
+        elif args.action == "finish":
+            finish(args.pending)
+        else:
+            restore(args.action == "preview")
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        sys.exit(f"Recovery error: {exc}")

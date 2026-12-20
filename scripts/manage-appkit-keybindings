@@ -162,7 +162,7 @@ def install(preview: bool = False) -> int:
     return 0
 
 
-def uninstall() -> int:
+def uninstall(preview: bool = False) -> int:
     if not STATE.exists():
         print("No installer-managed AppKit key bindings were found; nothing changed.")
         return 0
@@ -191,6 +191,8 @@ def uninstall() -> int:
         else:
             bindings.pop(key, None)
 
+    if preview:
+        return 0
     if bindings or state.get("target_existed", False):
         write_plist(TARGET, bindings)
     elif TARGET.exists():
@@ -226,10 +228,12 @@ def check() -> int:
 
 
 def main() -> int:
-    if len(sys.argv) != 2 or sys.argv[1] not in {"install", "uninstall", "check", "preview"}:
+    if len(sys.argv) != 2 or sys.argv[1] not in {"install", "uninstall", "preview-uninstall", "check", "preview"}:
         print(f"usage: {Path(sys.argv[0]).name} install|uninstall|check|preview", file=sys.stderr)
         return 2
     try:
+        if sys.argv[1] == "preview-uninstall":
+            return uninstall(preview=True)
         if sys.argv[1] == "preview":
             return install(preview=True)
         return {"install": install, "uninstall": uninstall, "check": check}[sys.argv[1]]()

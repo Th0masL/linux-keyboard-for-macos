@@ -44,6 +44,17 @@ DEFAULT_PROFILE="Linux"
 SHELL_MANAGER="$HERE/scripts/manage-shell-bindings"
 
 SHORTCUTS="$HERE/scripts/manage-macos-shortcuts"
+RECOVERY="$HERE/scripts/manage-recovery"
+
+begin_recovery() {
+  pending="$("$RECOVERY" begin)"
+  trap 'finish_recovery' EXIT
+}
+
+finish_recovery() {
+  trap - EXIT
+  "$RECOVERY" finish "$pending"
+}
 
 macos_shortcuts() {
   [[ "$(uname -s)" == Darwin ]] || return 0
@@ -81,6 +92,27 @@ preview_install() {
 }
 
 case "${1:-}" in
+  --version)
+    echo "linux-keyboard-for-macos 1.0.0-rc.1"
+    exit 0
+    ;;
+  --help|-h)
+    cat <<'HELP'
+./install-karabiner-config.sh [--preview] [PROFILE]
+./install-karabiner-config.sh --preview-uninstall | --uninstall [PROFILE]
+./install-karabiner-config.sh --preview-restore | --restore-last
+./install-karabiner-config.sh --{install,check,uninstall}-shell-bindings [bash|zsh|both]
+./install-karabiner-config.sh --uninstall-keybindings | --uninstall-editor-keybindings
+HELP
+    exit 0
+    ;;
+  --preview-restore|--restore-last)
+    [[ $# == 1 ]] || { echo "Unexpected restore argument" >&2; exit 2; }
+    if [[ "$1" == --preview-restore ]]; then
+      exec "$RECOVERY" preview
+    fi
+    exec "$RECOVERY" restore
+    ;;
   --preview)
     "$GENERATOR" --check
     preview_install "${2:-Linux}"
@@ -104,7 +136,7 @@ fi
 if [[ "${1:-}" == "--uninstall-editor-keybindings" ]]; then
   exec "$EDITOR_BINDINGS" uninstall
 fi
-if [[ "${1:-}" == "--uninstall" ]]; then
+if [[ "${1:-}" == "--uninstall" || "${1:-}" == "--preview-uninstall" ]]; then
   if (( $# > 2 )); then
     echo "usage: $0 --uninstall [profile-name]" >&2
     exit 2
@@ -112,6 +144,16 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   [[ -x "$PROFILE_MANAGER" ]] || { echo "error: $PROFILE_MANAGER not found or not executable" >&2; exit 1; }
   [[ -x "$APPKIT_BINDINGS" ]] || { echo "error: $APPKIT_BINDINGS not found or not executable" >&2; exit 1; }
   [[ -x "$EDITOR_BINDINGS" ]] || { echo "error: $EDITOR_BINDINGS not found or not executable" >&2; exit 1; }
+  # Exercise the actual removal logic without writing any files.
+  "$PROFILE_MANAGER" preview-uninstall "${@:2}"
+  "$APPKIT_BINDINGS" preview-uninstall
+  "$EDITOR_BINDINGS" preview-uninstall
+  "$SHELL_MANAGER" preview-uninstall
+  echo "Uninstall checks passed."
+  if [[ "$1" == --preview-uninstall ]]; then
+    exit 0
+  fi
+  begin_recovery
   if [[ -n "${2:-}" ]]; then
     "$PROFILE_MANAGER" uninstall "$2"
   else
@@ -146,6 +188,11 @@ Manual cleanup reminders:
     original macOS shortcuts back.
 EOM
   exit "$UNINSTALL_RC"
+fi
+
+if [[ "${1:-}" == -* || $# -gt 1 ]]; then
+  echo "Unexpected installer arguments. Run ./install-karabiner-config.sh --help" >&2
+  exit 2
 fi
 
 #-----------------------------------------------------------------------------#
@@ -223,6 +270,7 @@ echo
 #-----------------------------------------------------------------------------#
 # Check every managed component before writing the first file.
 preview_install "$PROFILE" >/dev/null
+begin_recovery
 suggest_nano_options
 if [[ -f "$HOME/.config/linux-keyboard-for-macos/shell-bindings.json" ]]; then
   "$SHELL_MANAGER" refresh
@@ -239,6 +287,7 @@ echo
 "$APPKIT_BINDINGS" install
 echo
 "$EDITOR_BINDINGS" install
+finish_recovery
 echo
 SHORTCUT_RC=0
 macos_shortcuts --suggest || SHORTCUT_RC=$?

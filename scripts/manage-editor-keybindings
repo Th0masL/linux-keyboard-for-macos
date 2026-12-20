@@ -443,7 +443,7 @@ def install(preview: bool = False) -> int:
     return 0
 
 
-def uninstall() -> int:
+def uninstall(preview: bool = False) -> int:
     state = read_state()
     if not state["targets"]:
         print("No installer-managed editor keybindings were found; nothing changed.")
@@ -452,6 +452,8 @@ def uninstall() -> int:
     failures = 0
     for path_key, entry in list(state["targets"].items()):
         path = Path(path_key)
+        if path not in EDITORS.values():
+            raise ValueError(f"unknown editor target: {path}")
         if not path.exists():
             state["targets"].pop(path_key)
             continue
@@ -470,6 +472,8 @@ def uninstall() -> int:
 
         updated = remove_block(current, block)
         parse_bindings(updated, path)
+        if preview:
+            continue
         destination = backup(path)
         print(f"Backed up editor keybindings -> {destination}")
         if entry.get("remove_file_when_empty") and updated == EMPTY_DOCUMENT:
@@ -479,6 +483,8 @@ def uninstall() -> int:
         state["targets"].pop(path_key)
         print(f"Removed installer-managed Linux keybindings from {path}")
 
+    if preview:
+        return 1 if failures else 0
     if state["targets"]:
         write_state(state)
     elif STATE.exists():
@@ -553,10 +559,12 @@ def main() -> int:
         except (OSError, ValueError, plistlib.InvalidFileException) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
-    if len(sys.argv) != 2 or sys.argv[1] not in {"install", "uninstall", "check", "preview"}:
+    if len(sys.argv) != 2 or sys.argv[1] not in {"install", "uninstall", "preview-uninstall", "check", "preview"}:
         print(f"usage: {Path(sys.argv[0]).name} install|uninstall|check|preview|audit PATH", file=sys.stderr)
         return 2
     try:
+        if sys.argv[1] == "preview-uninstall":
+            return uninstall(preview=True)
         if sys.argv[1] == "preview":
             return install(preview=True)
         return {"install": install, "uninstall": uninstall, "check": check}[sys.argv[1]]()

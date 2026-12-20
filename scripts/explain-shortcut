@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Trace one printed Apple key combination through this project's rules. Read only."""
 import argparse
+import json
+import subprocess
+import sys
 from pathlib import Path
 import re
 import runpy
@@ -124,7 +127,92 @@ def terminal_bytes(events):
     return bytes(data)
 
 
-def editor(event):
+def extension_bindings(directory):
+    """Read contributions from the installed extension index without loading extension code."""
+    index = directory / "extensions.json"
+    if not index.exists():
+        return
+    entries = json.loads(index.read_bytes())
+    if not isinstance(entries, list):
+        raise ValueError(f"invalid extension index {index}")
+    for entry in entries:
+        name = entry.get("relativeLocation") if isinstance(entry, dict) else None
+        if not isinstance(name, str) or Path(name).name != name or name in ("", ".."):
+            continue
+        path = directory / name / "package.json"
+        if not path.is_file():
+            continue
+        try:
+            manifest = json.loads(path.read_bytes())
+            items = manifest.get("contributes", {}).get("keybindings", [])
+            for item in items if isinstance(items, list) else [items]:
+                if isinstance(item, dict):
+                    yield name, item
+        except (ValueError, OSError, AttributeError):
+            print("Could not read extension contributions from", name)
+
+
+def diagnose_editor(tool, app, keys, expected):
+    code = app == APPS["vscode"]
+    path = tool["EDITORS"]["VS Code" if code else "VSCodium"]
+    if path.exists():
+        bindings = tool["parse_bindings"](path.read_text(), path)
+        for binding in expected:
+            if binding not in bindings:
+                print("Missing project binding:", binding["key"], binding["when"], "in", path)
+        for key, index, scope in tool["conflicts"](bindings, expected):
+            print(f"Possible override in {path} (entry {index}): {key} ->",
+                  bindings[index-1]["command"], "overlaps", scope)
+    elif expected:
+        print("No user keybindings file at", path)
+    directory = Path.home() / (".vscode" if code else ".vscode-oss") / "extensions"
+    for name, binding in extension_bindings(directory):
+        if set(str(binding.get("mac", binding.get("key", ""))).lower().split("+")) == keys:
+            print("Extension candidate:", name, "->", binding.get("command"),
+                  "when", binding.get("when", "global"))
+    print("Check Keyboard Shortcuts for the winning command. Extension activation and focus can change it.")
+
+
+def system_matches(tool, event, rows):
+    codes = {"spacebar": 49, "tab": 48, "return_or_enter": 36, "delete_or_backspace": 51,
+             "delete_forward": 117, "grave_accent_and_tilde": 50,
+             **{direction.lower() + "_arrow": code for code, _, direction in tool["ARROWS"].values()}}
+    key = event.get("key_code", "")
+    code = codes.get(key, tool["LETTERS"].get(key.upper()))
+    bits = {"command": tool["CMD"], "option": tool["OPT"], "shift": tool["SHIFT"], "control": tool["CTRL"]}
+    mods = {generic(m) for m in event.get("modifiers", [])}
+    if code is None or mods - bits.keys():
+        return
+    flags = sum(bits[m] for m in mods)
+    actions = {**tool["ARROWS"], **tool["HALVES"]}
+    for ident, (enabled, value, mask) in rows.items():
+        if not enabled or code != value or ident in tool["MODAL"]:
+            continue
+        if (mask & ~0x800000 if key.endswith("_arrow") else mask) != flags:
+            continue
+        action = actions[ident][1] if ident in actions else "Input Sources" if ident in tool["INPUTS"] else ident
+        intended = (ident, code, mask) in tool["BUILTIN"]
+        yield ("Built-in assignment" if intended else "Possible system conflict"), action
+
+
+def diagnose_system(events):
+    if sys.platform != "darwin":
+        print("Live system shortcuts require macOS.")
+        return
+    tool = runpy.run_path(str(HERE / "manage-macos-shortcuts"))
+    try:
+        rows = tool["active_rows"]()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print("Unable to read active macOS shortcuts:", error)
+        return
+    matches = [match for event in events for match in system_matches(tool, event, rows)]
+    for label, action in matches:
+        print(label + ":", action, "in System Settings > Keyboard > Keyboard Shortcuts")
+    if not matches:
+        print("No matching active macOS shortcut found among the keys checked.")
+
+
+def editor(event, app=None):
     if "key_code" not in event:
         return
     names = {"control": "ctrl", "command": "cmd", "option": "alt", "delete_or_backspace": "backspace",
@@ -136,11 +224,17 @@ def editor(event):
         key = {"left":"home", "right":"end", "up":"pageup", "down":"pagedown",
                "delete_or_backspace":"delete"}[key]
     keys = {names.get(x, x) for x in [*mods, key]}
-    bindings = runpy.run_path(str(HERE / "manage-editor-keybindings"))["reference_bindings"]()
+    tool = runpy.run_path(str(HERE / "manage-editor-keybindings"))
+    bindings = tool["reference_bindings"]()
+    expected = []
     for b in bindings:
         if set(b["key"].split("+")) == keys:
+            expected.append(b)
             text = b.get("args", {}).get("text")
             print("Project binding when", b["when"], "->", b["command"], repr(text) if text is not None else "")
+
+    if app:
+        diagnose_editor(tool, app, keys, expected)
 
 
 def main():
@@ -151,6 +245,7 @@ def main():
     parser.add_argument("--role", help="AXWebArea, AXTextArea, AXList, etc.")
     parser.add_argument("--layout", default="US")
     parser.add_argument("--standard", action="store_true", help="standard F1-F12 mode")
+    parser.add_argument("--diagnose", action="store_true", help="check live macOS shortcuts and local editor bindings")
     a = parser.parse_args()
     try:
         mods, key = parse(a.chord)
@@ -181,7 +276,9 @@ def main():
             print("Rule:", label)
         print("Expected output:", " then ".join(map(show, events)))
         if app in (APPS["vscode"], APPS["codium"]) and len(events) == 1:
-            editor(events[0])
+            editor(events[0], app if a.diagnose else None)
+        if a.diagnose:
+            diagnose_system(events)
         if app in {APPS[k] for k in ("terminal", "alacritty", "hyper", *manager["EXTRA_TERMINALS"])}:
             data = terminal_bytes(events)
             if data and a.layout in ("US", "ABC"):

@@ -7,6 +7,8 @@ to copy in Finder or interrupt a command in a terminal. Control with Left or
 Right moves by word. The key next to the space bar (Command on a Mac)
 acts as Linux Alt for application switching.
 
+See the [release notes](CHANGELOG.md) for compatibility and upgrade details.
+
 ## Quick start
 
 Install [Karabiner-Elements](https://karabiner-elements.pqrs.org) and make sure
@@ -41,12 +43,13 @@ select **Linux (except UTM)** from the host's Karabiner menu.
 
 | Goal | Where to start |
 |---|---|
+| Undo an install or uninstall | [Restore the previous configuration](#undo-the-last-change) |
 | Update or remove the layout | [Installation and configuration](#installation-and-configuration) |
 | Look up a shortcut | [Key positions](#key-positions-1-2-3-4-5) and [full mapping](#the-full-mapping) |
 | Choose a terminal or exclude another VM client | [Local settings](#local-settings-and-additional-vm-clients) |
 | Set up Bash or Zsh | [Shell bindings](#shell-bindings) |
 | Use GNU nano | [Apple Terminal](#optional-gnu-nano-shortcuts-in-apple-terminal) or [VS Code and VSCodium](#gnu-nano-in-vs-code-and-vscodium) |
-| Troubleshoot a shortcut | [Verification and tests](#verification-and-tests), [limitations](#limitations) and [compatibility roadmap](ROADMAP.md) |
+| Troubleshoot a shortcut | [Explain a shortcut](#explain-a-shortcut), [verification and tests](#verification-and-tests), [limitations](#limitations) and [compatibility roadmap](ROADMAP.md) |
 | Explore the implementation | [How it works](#how-it-works) and [project structure](#project-structure) |
 
 ## Key positions: [1] [2] [3] [4] [5]
@@ -695,9 +698,37 @@ wait for file transfers to finish before relaunching Finder.
 If final verification fails, the changes are already installed. Address the
 reported settings and rerun `./verify-macos-setup.sh`.
 
-### Remove the layout
+### Undo the last change
+
+Each full installation, upgrade or uninstall that changes managed files
+saves one undo point. You can inspect it before restoring.
 
 ```sh
+./install-karabiner-config.sh --preview-restore
+./install-karabiner-config.sh --restore-last
+```
+
+The backup at `~/.config/linux-keyboard-for-macos/backups/last-installation.json`
+contains local configuration. Keep it private. Restore checks all tracked
+files for later changes and stops if any differ. It restores changed file
+contents and ownership records, removes files created by the operation
+and consumes the undo point. A repeat install with no changes keeps it.
+
+This covers the two profiles and their configuration file, AppKit, editor
+bindings, shell snippets and options changed during a full operation.
+Standalone component commands and older installations have no such snapshot.
+Keep the separate macOS shortcut restore command. Shell startup files and
+system shortcuts stay as they are. Restart native apps, open a fresh terminal
+and check the active profile in Karabiner after restoring.
+
+### Remove the layout
+
+The first command checks all four components without writing files.
+The second repeats those checks before making changes. Resolve any
+reported conflicts before retrying.
+
+```sh
+./install-karabiner-config.sh --preview-uninstall
 ./install-karabiner-config.sh --uninstall
 ```
 
@@ -928,6 +959,21 @@ Accessibility entry and move the helper to Trash.
 ## Verification and tests
 
 ### Explain a shortcut
+
+For a shortcut that behaves unexpectedly, run one command on the Mac.
+
+```sh
+./scripts/explain-shortcut --diagnose --app vscode Ctrl+Shift+Right
+```
+
+This traces the physical combination and compares the output with active
+macOS shortcuts for common keys. In VS Code and VSCodium it also reads
+the default user's keybindings and installed extension manifests. It reports
+missing bindings, possible overrides with their entry numbers and extension
+commands that share the key. It never loads extension code. A matching
+extension can be disabled or inactive in the current focus. Check Keyboard
+Shortcuts in the editor for the active command. Named editor profiles and
+custom extension directories may have different settings.
 
 Use the printed Apple key names. Modifiers default to the left side.
 `Delete` means the key marked ⌫ and `Forward Delete` means ⌦.
@@ -1520,6 +1566,7 @@ still need manual review. A warning indicates a potential conflict.
 | `config/zshrc-snippet.zsh` | zsh prompt bindings |
 | `config/bashrc-snippet.bash` | interactive Bash bindings |
 | `config/inputrc-snippet` | optional Readline bindings |
+| `scripts/manage-recovery` | save and restore the last full installer change |
 | `scripts/manage-shell-bindings` | manage standalone shell files and check source lines |
 | `scripts/check-terminal` | guided and automatic terminal byte checks |
 | `scripts/install-macos-helper` | build an optional Finder Cut or Spotlight clipboard app |

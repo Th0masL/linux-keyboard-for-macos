@@ -28,6 +28,28 @@ The VM passed **3,589 default cases and 165 custom cases per profile** in
 the Karabiner engine. Local choices include Super taps, app pins,
 display actions and VM exclusions. Rectangle actions are verified as commands only.
 
+### Release candidate 1.0.0-rc.1
+
+The macOS 26.6.2 VM passed 36 setup checks. The unchanged keyboard rules
+passed 7,508 engine cases and 1,300 desktop checks in the preceding run.
+The installer and diagnostic changes add no new shortcut mappings.
+
+- Isolated VS Code and VSCodium profiles loaded Prettier 12.4.0 and
+  EditorConfig 0.18.2 with an unrelated user shortcut. Each editor passed
+  45 daily checks and 52 focus checks. Extension host logs confirmed activation.
+- In separate runs a later user binding for `cmd+shift+right` ran
+  `cursorEndSelect` in both editors. The saved text confirmed selection to
+  the end of the line. The diagnostic identified the overriding entry.
+- With VSCodeVim 1.33.1 active and `vim.startInInsertMode` enabled, both
+  editors passed word movement in Insert mode and a Normal-mode `b`
+  followed by `i` and text entry. Other Vim commands and remaps are unverified.
+- These extension runs used a temporary variant of the VM desktop helper.
+  The repository's default desktop fixtures keep extensions disabled.
+- Disposable homes covered clean installation, upgrades, repeat installation,
+  uninstall conflicts, recovery and a simulated write failure. The installed
+  VM passed the read-only removal check. Recovery leaves system shortcuts
+  and startup files separate.
+
 ### Additional checks
 
 - The macOS VM passed 12 checks in the native Open and Save panels,

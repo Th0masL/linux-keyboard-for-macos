@@ -82,3 +82,38 @@ class ShortcutTests(unittest.TestCase):
                         output = " ".join(map(explain["show"], result[2]))
                         self.assertEqual(output == "escape left_shift+o left_shift+" + letter,
                                          app in ("terminal", "iterm2") and layout in ("US", "ABC"))
+
+    def test_diagnose_user_and_extension_bindings(self):
+        with tempfile.TemporaryDirectory() as home:
+            folder = Path(home)
+            settings = folder / "Library/Application Support/Code/User/keybindings.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text('// personal shortcut\n[{"key":"shift+cmd+right",'
+                                '"when":"editorTextFocus","command":"cursorEndSelect"}]')
+            directory = folder / ".vscode/extensions"
+            extension = directory / "demo-1"
+            extension.mkdir(parents=True)
+            (directory / "extensions.json").write_text('[{"relativeLocation":"demo-1"}]')
+            (extension / "package.json").write_text(json.dumps({"contributes": {"keybindings": [
+                {"key": "ctrl+a", "mac": "cmd+shift+right", "command": "extension.override"},
+                {"key": "cmd+shift+right", "mac": "cmd+z", "command": "extension.unrelated"}]}}))
+            output = subprocess.check_output(
+                [ROOT / "scripts/explain-shortcut", "--diagnose", "--app", "vscode", "Ctrl+Shift+Right"],
+                env=dict(os.environ, HOME=home), text=True)
+            self.assertIn("Possible override", output)
+            self.assertIn("cursorEndSelect", output)
+            self.assertIn("Missing project binding", output)
+            self.assertIn("extension.override", output)
+            self.assertNotIn("extension.unrelated", output)
+
+    def test_diagnose_system_shortcuts(self):
+        tool = runpy.run_path(str(ROOT / "scripts/manage-macos-shortcuts"))
+        event = {"key_code": "up_arrow", "modifiers": ["left_control"]}
+        rows = {"32": (1, 126, 0x840000), "33": (1, 125, 0x840000), "243": (0, 126, 0x840000)}
+        self.assertEqual(list(explain["system_matches"](tool, event, rows)),
+                         [("Possible system conflict", "Mission Control")])
+        rows["32"] = (1, 126, 0x980000)
+        self.assertEqual(list(explain["system_matches"](tool, event, rows)), [])
+        event["modifiers"] = ["left_command", "left_option"]
+        self.assertEqual(list(explain["system_matches"](tool, event, rows)),
+                         [("Built-in assignment", "Mission Control")])

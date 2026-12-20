@@ -393,7 +393,7 @@ def install(name: str, preview: bool = False) -> int:
     return 0
 
 
-def uninstall(requested_name: Optional[str] = None) -> int:
+def uninstall(requested_name: Optional[str] = None, preview: bool = False) -> int:
     state = read_json(STATE) if STATE.exists() else None
     name = requested_name or (state.get("profile_name") if state else DEFAULT_PROFILE)
     if state and (state.get("version") not in (1, 2) or state.get("profile_name") != name):
@@ -439,6 +439,8 @@ def uninstall(requested_name: Optional[str] = None) -> int:
     for item in remaining:
         if item is selected or "selected" in item:
             item["selected"] = item is selected
+    if preview:
+        return 0
     live["profiles"] = remaining
 
     backup = backup_live()
@@ -538,7 +540,7 @@ def repository_check(name: str) -> int:
 
 
 def main() -> int:
-    commands = {"preview", "install", "uninstall", "check", "list", "active", "rotation", "repository-check"}
+    commands = {"preview", "install", "uninstall", "preview-uninstall", "check", "list", "active", "rotation", "repository-check"}
     if len(sys.argv) not in {2, 3} or sys.argv[1] not in commands:
         print(
             f"usage: {Path(sys.argv[0]).name} preview PROFILE | install PROFILE | uninstall [PROFILE] | "
@@ -561,6 +563,8 @@ def main() -> int:
                 raise ValueError(f"{command} requires a profile name")
             return rotation_count(sys.argv[2]) if command == "rotation" else repository_check(sys.argv[2])
         requested = sys.argv[2] if len(sys.argv) == 3 else None
+        if command == "preview-uninstall":
+            return uninstall(requested, preview=True)
         return uninstall(requested) if command == "uninstall" else check(requested)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)

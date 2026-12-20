@@ -22,6 +22,7 @@ PYTHON_TOOLS = [
     "tests/karabiner_engine.py",
     "tests/editor_probe.py",
     "tests/nano_probe.py",
+    "scripts/manage-recovery",
     "scripts/manage-shell-bindings",
     "scripts/manage-karabiner-profile",
     "scripts/manage-appkit-keybindings",
