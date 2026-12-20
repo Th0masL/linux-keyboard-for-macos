@@ -79,7 +79,7 @@ def parse_rows(raw):
 CMD, SHIFT, CTRL, OPT = 0x100000, 0x020000, 0x040000, 0x080000
 LETTERS = {"A": 0, "S": 1, "D": 2, "F": 3, "Z": 6, "X": 7, "C": 8, "V": 9,
            "W": 13, "E": 14, "R": 15, "T": 17, "O": 31, "U": 32, "P": 35,
-           "L": 37, "K": 40, "N": 45}
+           "L": 37, "K": 40, "N": 45, "G": 5}
 MODAL = {str(n) for n in range(192, 207)}
 DAILY = {
     **{(LETTERS[key], CMD): f"Ctrl+{key}" for key in "ACXVZSFWTRLNOP"},
@@ -87,6 +87,13 @@ DAILY = {
     **{(LETTERS[key], CTRL): f"terminal Ctrl+{key}" for key in "ACDEKLRUWZ"},
     **{(code, TARGET): name for code, name, _ in ARROWS.values()},
     **{(code, HALF_TARGET): name for code, name, direction in HALVES.values() if direction in ("Left", "Right")},
+    (5, CMD | SHIFT): "Go to Folder",
+    (45, CMD | SHIFT): "Ctrl+Shift+N",
+    (36, CMD): "Ctrl+Enter",
+    (51, OPT): "delete previous word",
+    (117, OPT): "delete next word",
+    **{(key, OPT | 0x800000 | shift): action for key in (123, 124)
+       for shift, action in ((0, "move by word"), (SHIFT, "select by word"))},
     (9, CMD | OPT | SHIFT): "paste and match style",
     (49, CMD): "Spotlight", (49, CTRL): "Control+Space",
     (49, CTRL | OPT): "Control+Option+Space",
@@ -102,16 +109,17 @@ BUILTIN = {("1", 48, CMD), ("2", 48, CMD | SHIFT), ("64", 49, CMD),
 ACTIVE_CHECKED = {(ident, 49, flags) for ident in INPUTS for flags in (CTRL, CTRL | OPT)}
 BUILTIN.update((ident, code, TARGET) for ident, (code, _, _) in ARROWS.items())
 BUILTIN.update((ident, code, HALF_TARGET) for ident, (code, _, _) in HALVES.items())
-KEYS = {**LETTERS, " ": 49, "\t": 48, "`": 50,
+KEYS = {**LETTERS, "\r": 36, "\x08": 51, "\x7f": 51, "\uf728": 117, " ": 49, "\t": 48, "`": 50,
         "\uf700": 126, "\uf701": 125, "\uf702": 123, "\uf703": 124}
 KEY_NAMES = {code: key for key, code in LETTERS.items()}
-KEY_NAMES.update({48: "Tab", 49: "Space", 50: "Backtick"})
+KEY_NAMES.update({36: "Return", 51: "Backspace", 117: "Delete", 48: "Tab", 49: "Space", 50: "Backtick"})
 KEY_NAMES.update({code: direction for code, _, direction in ARROWS.values()})
 
 MENU_DOMAINS = (
     "com.apple.finder", "com.apple.TextEdit", "com.apple.Notes", "com.apple.Safari",
     "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
     "org.chromium.Chromium", "org.mozilla.firefox", "com.brave.Browser",
+    "com.raphaelamorim.rio", "org.alacritty", "com.github.wez.wezterm", "net.kovidgoyal.kitty", "co.zeit.hyper",
     "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.microsoft.VSCode", "com.vscodium",
 )
 # Read just the App Shortcuts key in each domain. Never export menu titles.

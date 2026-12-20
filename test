@@ -14,6 +14,7 @@ PYTHON_TOOLS = [
     "generate-karabiner",
     "scripts/generate-karabiner",
     "scripts/check-terminal",
+    "scripts/check-compatibility",
     "scripts/explain-shortcut",
     "scripts/diagnose-bindings",
     "scripts/manage-macos-shortcuts",

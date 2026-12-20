@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Run the repository checks and print a Markdown compatibility report."""
+import argparse
+from datetime import datetime, timezone
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+# Only explicit, self-contained runs. Terminal receivers need a live token.
+DESKTOP = ("dialogs", "textedit", "finder", "finder-views", "finder-editing",
+           "chrome-editing", "chrome-beta-editing", "brave-editing", "safari-editing",
+           "firefox-editing", "code-focus", "codium-focus", "code-daily", "codium-daily")
+SUMMARY = re.compile(r"=== (\d+) passed, (\d+) warnings, (\d+) failures ===")
+
+
+def run(label, command):
+    print("Checking " + label, file=sys.stderr, flush=True)
+    try:
+        result = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors="replace")
+    except OSError:
+        return "FAIL", "Could not start the check"
+    output = result.stdout
+    status = "FAIL" if result.returncode else "PASS"
+    detail = f"Exit code {result.returncode}"
+    if label == "Repository":
+        count = re.search(r"^Ran (\d+) tests? in ", output, re.M)
+        if count:
+            skipped = re.search(r"skipped=(\d+)", output)
+            detail = f"{count[1]} unit tests, {skipped[1] if skipped else 0} skipped"
+        failures = sorted(set(re.findall(r"^(?:FAIL|ERROR): (test_\w+)", output, re.M)))
+        if failures:
+            detail += ". Failed tests include " + ", ".join(failures[:3])
+        if failures or "All repository checks passed." not in output:
+            status = "FAIL"
+    elif label == "Karabiner engine":
+        pairs = re.findall(r"(\d+)/(\d+) passed$", output, re.M)
+        if len(pairs) != 4 or any(a != b or int(b) == 0 for a, b in pairs):
+            status = "FAIL"
+        if pairs:
+            detail = f"{sum(int(a) for a, _ in pairs)}/{sum(int(b) for _, b in pairs)} cases passed"
+    elif label == "Terminal sessions":
+        checks = re.findall(r"^PASS (bash|zsh|vim|less) ", output, re.M)
+        if len(set(checks)) != 4:
+            status = "FAIL"
+        detail = ", ".join(checks) or detail
+    elif label == "macOS setup":
+        summary = SUMMARY.search(output)
+        if not summary:
+            status = "FAIL"
+        else:
+            detail = summary[0].strip("= ")
+            if int(summary[3]):
+                status = "FAIL"
+            elif int(summary[2]) and status == "PASS":
+                status = "WARN"
+    else:
+        lines = output.splitlines()
+        count = sum(line.startswith("PASS ") for line in lines)
+        if "Finished" not in lines or not count or any(line.startswith(("FAIL ", "STOP ")) for line in lines):
+            status = "FAIL"
+        detail = f"{count} checks passed"
+        if "Accessibility permission required" in output:
+            detail = "Enable Accessibility for Linux Keyboard Check"
+    if status != "PASS":
+        detail += ". Review `" + " ".join(command) + "`"
+    return status, detail
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", action="store_true", help="download and compile the macOS Karabiner test engine")
+    parser.add_argument("--sessions", action="store_true", help="also test local Bash, zsh, Vim and less in a PTY")
+    parser.add_argument("--desktop", choices=DESKTOP, nargs="+", default=[],
+                        help="also drive these apps on an unlocked, disposable Mac desktop")
+    args = parser.parse_args()
+    mac = sys.platform == "darwin"
+    if (args.desktop or args.engine) and not mac:
+        parser.error("--desktop and --engine require macOS")
+    print("# Keyboard compatibility\n")
+    system = "macOS " + platform.mac_ver()[0] if mac else platform.system() + " " + platform.release()
+    print(system, "·", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    print("\n| Check | Result | Details |\n|---|---|---|")
+    rows = [("Repository", *run("Repository", ["./test"]))]
+    if mac:
+        rows.append(("macOS setup", *run("macOS setup", ["./verify-macos-setup.sh"])))
+    else:
+        rows.append(("macOS setup", "SKIP", "Requires macOS"))
+    if args.engine:
+        rows.append(("Karabiner engine", *run("Karabiner engine", ["./scripts/check-karabiner-engine"])))
+    else:
+        rows.append(("Karabiner engine", "SKIP", "Use `--engine` on macOS"))
+    if args.sessions:
+        rows.append(("Terminal sessions", *run("Terminal sessions", ["./scripts/check-terminal-sessions", "--home-end"])))
+    else:
+        rows.append(("Terminal sessions", "SKIP", "Use `--sessions` for local PTY checks"))
+    if not args.desktop:
+        rows.append(("Desktop", "SKIP", "Use `--desktop` to select tests on macOS"))
+    for mode in dict.fromkeys(args.desktop):
+        rows.append((mode, *run(mode, ["./scripts/check-desktop", mode])))
+    for label, status, detail in rows:
+        print(f"| {label} | {status} | {detail} |")
+    print("\nPhysical keys and UTM forwarding are outside this run.")
+    return int(any(status == "FAIL" for _, status, _ in rows))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

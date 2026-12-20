@@ -85,6 +85,13 @@ class ShortcutSettingsTests(unittest.TestCase):
         self.assertIn("Saved macOS shortcut 79 uses Control+Left (terminal arrows)", messages)
         self.assertIn("Saved macOS shortcut 60 uses Control+Space", messages)
 
+    def test_panel_chat_and_word_conflicts(self):
+        menus = {"Global": ["@$g", "$@n", "@\r", "~\uf702", "$~\uf703", "~\uf728"]}
+        messages = [message for message, _ in tool["conflicts"]({}, {}, menus)]
+        for label in ("Go to Folder", "Ctrl+Shift+N", "Ctrl+Enter", "move by word",
+                      "select by word", "delete next word"):
+            self.assertTrue(any(label in message for message in messages), label)
+
     def test_menu_modifiers_scopes_and_duplicates(self):
         menus = {"Global": ["@c", "@C", "", "none", "@#1", "@?", "~@\uf702"],
                  "com.google.Chrome.beta": ["$@t", "@$t", "@~$v", "^c", "x"]}

@@ -1,4 +1,4 @@
-// GUI tests send keys to a fixture PID and clicks via guarded window-server hit testing.
+// Keys target a fixture PID except in the guarded dialogs test. Clicks use window-server hit testing.
 // No global event tap, keyboard recording, clipboard reads or permission changes.
 import AppKit
 import ApplicationServices
@@ -860,8 +860,16 @@ func browserEditing(_ mode: String, paste: Bool) throws {
           const title = '\(id)-' + state + '!';
           if (document.title !== title) document.title = title;
         }
+        // Local chat fixture. No form, network request or real message.
+        let chat = '';
         function observe() {
           const field = document.activeElement;
+          if (chat && field.id === chat) {
+            const text = chat === 'multi' ? field.value : field.innerText;
+            if (text === 'one\\ntwo') return report(chat + '-newline');
+            if (text !== 'onetwo') return report(chat + '-unexpected');
+            return;
+          }
           if (field.id === 'rich') {
             if (!field.textContent) return report('paste');
             if (field.textContent !== '\(pasteToken)') return report('unexpected');
@@ -901,7 +909,27 @@ func browserEditing(_ mode: String, paste: Bool) throws {
           }
         }
         addEventListener('keydown', e => {
+          if (chat && e.target.id === chat && e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (e.ctrlKey || e.altKey) return report(chat + '-unexpected');
+            return report(chat + (e.metaKey ? '-command' : '-enter'));
+          }
           if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+          if (e.key === 'h' || e.key === 'i') {
+            e.preventDefault();
+            chat = e.key === 'h' ? 'multi' : 'compose';
+            const box = document.getElementById(chat);
+            box.focus();
+            if (chat === 'multi') {
+              box.value = 'onetwo';
+              box.setSelectionRange(3, 3);
+            } else {
+              box.textContent = 'onetwo';
+              getSelection().collapse(box.firstChild, 3);
+            }
+            return report(chat + '-ready');
+          }
+          chat = '';
           if (!['a','b','c','d','e','f','g'].includes(e.key)) return;
           e.preventDefault();
           const wrapped = e.key === 'f' || e.key === 'g';
@@ -1008,6 +1036,16 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         }
     }
     let command: CGEventFlags = [.maskCommand, .maskNumericPad, .maskSecondaryFn]
+    for (field, trigger) in [("multi", CGKeyCode(4)), ("compose", CGKeyCode(34))] {
+        try browser.key(id, trigger, [])
+        try expect(field + " chat ready", field + "-ready")
+        try browser.key(id, 36, [])
+        try expect(field + " Enter", field + "-enter")
+        try browser.key(id, 36)
+        try expect(field + " Ctrl+Enter sends Command+Enter", field + "-command")
+        try browser.key(id, 36, .maskShift)
+        try expect(field + " Shift+Enter inserts newline", field + "-newline")
+    }
     let fields: [(String, CGKeyCode)] = [("multi-wrap", 3), ("compose-wrap", 5), ("line", 0), ("multi", 11), ("compose", 14)]
     for (field, trigger) in fields {
         let multi = field != "line"
@@ -1364,20 +1402,36 @@ func editorFocus(_ target: Target, _ file: URL, _ original: String) throws {
     try check("leave Find") { focused("AXTextArea", file.lastPathComponent) }
     try key(1)
     try check("Find preserved file") { (try? String(contentsOf: file, encoding: .utf8)) == original }
-    try key(3, cmdShift)
-    try query("Search")
-    try key(18)
-    try editor("Ctrl+1 from search")
-    try key(50, .maskControl)
-    try check("terminal ready") { fm.fileExists(atPath: root.appendingPathComponent("ready-1").path) }
-    try key(3, cmdShift)
-    try check("Ctrl+Shift+F terminal find") { focused("AXTextField", "Find") }
-    try key(53, [])
-    try check("Escape returns to terminal") { focused("AXTextField", "Terminal") }
-    try key(8)
-    try check("terminal receives Ctrl+C") { fm.fileExists(atPath: root.appendingPathComponent("ok-1-0").path) }
-    try key(18)
-    try editor("Ctrl+1 from terminal")
+    // The test shell acknowledges the first three control bytes in order.
+    for (index, code) in [CGKeyCode(8), 0, 11].enumerated() {
+        let round = "round \(index + 1)"
+        try key(3, cmdShift)
+        if index == 0 {
+            try query("Search")
+        } else {
+            try check(round + " workspace search") { focused("AXTextArea", "Search") }
+            try key(0)
+            try key(7, [])
+            try check(round + " search edit") { focused("AXTextArea", "Search", value: "x") }
+        }
+        try key(18)
+        try editor(round + " Ctrl+1 from search")
+        try key(50, .maskControl)
+        try check(round + " terminal ready") {
+            fm.fileExists(atPath: root.appendingPathComponent("ready-1").path)
+                && focused("AXTextField", "Terminal")
+        }
+        try key(3, cmdShift)
+        try check(round + " Ctrl+Shift+F terminal find") { focused("AXTextField", "Find") }
+        try key(53, [])
+        try check(round + " Escape returns to terminal") { focused("AXTextField", "Terminal") }
+        try key(code)
+        try check(round + " terminal receives Ctrl+" + ["C", "A", "B"][index]) {
+            fm.fileExists(atPath: root.appendingPathComponent("ok-1-\(index)").path)
+        }
+        try key(18)
+        try editor(round + " Ctrl+1 from terminal")
+    }
     try key(14, cmdShift)
     try check("Ctrl+Shift+E selects active file") { focused("AXRow", file.lastPathComponent) }
     try key(120, .maskSecondaryFn)
@@ -1567,11 +1621,108 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false, clicks: Boo
     }
 }
 
+// AppKit routes file panels through a separate service. Session events
+// reach the panel only while this test process owns the key window.
+func panels() throws {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    app.finishLaunching()
+    app.activate(ignoringOtherApps: true)
+    let target = Target(pid: ProcessInfo.processInfo.processIdentifier)
+    let ax = AXUIElementCreateApplication(target.pid)
+    func pump(_ duration: Double) {
+        let until = Date(timeIntervalSinceNow: duration)
+        while Date() < until {
+            if let event = app.nextEvent(matching: .any, until: until, inMode: .default, dequeue: true) {
+                app.sendEvent(event)
+            }
+        }
+    }
+    for save in [true, false] {
+        let kind = save ? "Save" : "Open"
+        let parent = root.appendingPathComponent(kind)
+        try fm.createDirectory(at: parent, withIntermediateDirectories: false)
+        let dir = parent.appendingPathComponent("start")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: false)
+        let panel = save ? NSSavePanel() : NSOpenPanel()
+        panel.title = id
+        panel.directoryURL = dir
+        panel.canCreateDirectories = true
+        if save { panel.nameFieldStringValue = "alpha beta" }
+        var response: NSApplication.ModalResponse?
+        panel.begin { response = $0 }
+        defer { if response == nil { panel.cancel(nil) } }
+        func inside(_ place: URL) -> Bool {
+            app.isActive && panel.isVisible && response == nil &&
+                panel.directoryURL?.resolvingSymlinksInPath().path == place.resolvingSymlinksInPath().path
+        }
+        func wait(_ label: String, _ matches: () -> Bool) throws {
+            for _ in 0..<50 {
+                pump(0.1)
+                if matches() { log("PASS " + kind + " " + label); return }
+            }
+            log("FAIL " + kind + " " + label)
+            throw Failure()
+        }
+        func send(_ code: CGKeyCode, _ flags: CGEventFlags, in place: URL) throws {
+            guard inside(place), panel.isKeyWindow, target.title() == id else { throw Failure() }
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+                    else { throw Failure() }
+                event.flags = flags
+                event.post(tap: .cgSessionEventTap)
+            }
+            pump(0.3)
+        }
+        try wait("scratch directory") { inside(dir) && panel.isKeyWindow && target.title() == id }
+        pump(0.5)
+        if save {
+            try send(124, [.maskCommand, .maskNumericPad, .maskSecondaryFn], in: dir)
+            try send(51, .maskAlternate, in: dir)
+            try wait("Ctrl+Backspace in filename") { panel.nameFieldStringValue == "alpha " }
+            try send(7, [], in: dir)
+            try wait("type in filename") { panel.nameFieldStringValue == "alpha x" }
+        }
+        try send(126, [.maskCommand, .maskNumericPad, .maskSecondaryFn], in: dir)
+        try wait("Command+Up returns to parent") { inside(parent) && panel.isKeyWindow && target.title() == id }
+        try send(45, [.maskCommand, .maskShift], in: parent)
+        func newFolder() -> (AXUIElement, AXUIElement)? {
+            guard inside(parent), let focused = attr(ax, "AXFocusedUIElement") else { return nil }
+            let field = focused as! AXUIElement
+            guard attr(field, "AXRole") as? String == "AXTextField",
+                  let container = attr(field, "AXParent") else { return nil }
+            let sheet = container as! AXUIElement
+            guard attr(sheet, "AXRole") as? String == "AXSheet",
+                  let button = attr(sheet, "AXDefaultButton") else { return nil }
+            return (field, button as! AXUIElement)
+        }
+        try wait("Ctrl+Shift+N opens New Folder") { newFolder() != nil }
+        guard let (input, button) = newFolder(),
+              let name = attr(input, "AXValue") as? String, !name.isEmpty,
+              !name.contains("/"), name != ".", name != ".." else { throw Failure() }
+        let child = parent.appendingPathComponent(name)
+        guard !fm.fileExists(atPath: child.path), inside(parent) else { throw Failure() }
+        guard attr(button, "AXTitle") as? String == "Create",
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == target.pid,
+              let (current, action) = newFolder(), CFEqual(input, current), CFEqual(button, action),
+              attr(current, "AXValue") as? String == name else { throw Failure() }
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: down)
+                else { throw Failure() }
+            event.flags = []
+            event.post(tap: .cgSessionEventTap)
+        }
+        try wait("enter created folder") { inside(child) && fm.fileExists(atPath: child.path) }
+        panel.cancel(nil)
+        try wait("cancel panel") { response == .cancel }
+    }
+}
+
 func run() throws {
     let args = CommandLine.arguments
     let pasteModes = ["textedit", "chrome-editing", "chrome-beta-editing", "brave-editing",
                       "safari-editing", "firefox-editing"]
-    let modes = pasteModes + ["finder-views", "finder-clicks", "code-clicks", "codium-clicks",
+    let modes = pasteModes + ["dialogs", "finder-views", "finder-clicks", "code-clicks", "codium-clicks",
                               "chrome-clicks", "chrome-beta-clicks", "brave-clicks",
                               "safari-tabs", "firefox-tabs", "finder", "finder-editing",
                               "chrome", "chrome-beta", "brave", "terminal", "terminal-linux",
@@ -1590,6 +1741,7 @@ func run() throws {
     switch args[1] {
     case "firefox-tabs", "safari-tabs": try browserTabs(safari: args[1] == "safari-tabs")
     case "finder": try finder()
+    case "dialogs": try panels()
     case "finder-views": try finderViews()
     case "finder-clicks": try finderClicks()
     case "code-clicks", "codium-clicks": try editor(args[1] == "codium-clicks", daily: true, clicks: true)

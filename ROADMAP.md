@@ -30,6 +30,18 @@ display actions and VM exclusions. Rectangle actions are verified as commands on
 
 ### Additional checks
 
+- The macOS VM passed 12 checks in the native Open and Save panels,
+  including filename editing, parent navigation, creation of a temporary
+  folder and cancellation. The harness checks the panel directly. Host
+  applications can intercept shortcuts before a panel receives them.
+- Chrome, Chrome Beta, Brave, Firefox and Safari passed local chat checks
+  in both multiline text and rich text fields. Shift+Enter inserted a
+  newline. Printed Ctrl+Enter maps to the Command+Enter event exercised
+  here. Sending a message depends on the website.
+- VS Code and VSCodium each passed three cycles through Search, editor,
+  terminal and terminal Find. A fixture verified the terminal received
+  Ctrl+C, Ctrl+A and Ctrl+B in order after the focus changes.
+
 - The expanded engine suite includes Brave page versus text focus and
   optional terminal Home/End.
 - Portable checks compare the shortcut diagnostic with the expected outputs

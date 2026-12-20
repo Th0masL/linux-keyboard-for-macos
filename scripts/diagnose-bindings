@@ -179,14 +179,59 @@ def profiles(name, apps):
                    "./install-karabiner-config.sh --preview " + shlex.quote(base))
 
 
+def guidance(data):
+    """Report Karabiner's own setup requests, never the caller's permissions."""
+    if not isinstance(data, dict) or not data.get("current_setup"):
+        report("WARN", "Karabiner setup status unavailable", "Review setup in Karabiner-Elements Settings.")
+        return
+    setup = data["current_setup"]
+    actions = {
+        "services": ("background services", "General > Login Items & Extensions"),
+        "accessibility": ("Accessibility permission", "Privacy & Security > Accessibility"),
+        "input_monitoring": ("Input Monitoring permission", "Privacy & Security > Input Monitoring"),
+        "driver_extension": ("virtual keyboard driver approval", "General > Login Items & Extensions > Driver Extensions"),
+    }
+    if setup in actions:
+        need, pane = actions[setup]
+        report("FAIL", "Karabiner needs " + need, "Enable Karabiner-Elements in System Settings > " + pane)
+    elif setup != "none":
+        report("WARN", "Karabiner has an additional setup request", "Open Karabiner-Elements Settings.")
+    state = data.get("core_service_daemon_state") or {}
+    if data.get("console_user_server_karabiner_json_permission_error") or state.get("karabiner_json_permission_error"):
+        report("FAIL", "Karabiner cannot read its configuration", "Check access to ~/.config/karabiner/karabiner.json.")
+    alert = data.get("current_alert")
+    alerts = {
+        "karabiner_json_parse_error": "Karabiner could not parse karabiner.json",
+        "services_not_running": "Karabiner background services are stopped",
+        "driver_version_mismatched": "Karabiner driver version mismatch",
+        "driver_not_connected": "Karabiner driver is disconnected",
+        "virtual_hid_device_service_client_not_connected": "Karabiner virtual keyboard service is disconnected",
+    }
+    if alert in alerts:
+        report("FAIL", alerts[alert], "Open Karabiner-Elements Settings and follow its recovery instructions.")
+    elif alert not in (None, "none"):
+        report("WARN", "Karabiner has a setup alert", "Open Karabiner-Elements Settings for details.")
+    elif setup == "none":
+        if state.get("virtual_hid_keyboard_ready") is False:
+            report("WARN", "Karabiner virtual keyboard is not ready", "Wait for startup and rerun verification.")
+        elif state.get("virtual_hid_keyboard_ready") is True:
+            report("PASS", "Karabiner reports a ready virtual keyboard")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["shells", "profiles"])
+    parser.add_argument("mode", choices=["shells", "profiles", "guidance"])
     parser.add_argument("profile", nargs="?", default="Linux")
     parser.add_argument("apps", nargs="*")
     args = parser.parse_args()
     try:
-        if args.mode == "shells":
+        if args.mode == "guidance":
+            try:
+                data = json.load(sys.stdin)
+            except ValueError:
+                data = {}
+            guidance(data)
+        elif args.mode == "shells":
             shells()
         else:
             profiles(args.profile, args.apps)

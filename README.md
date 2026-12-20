@@ -1257,6 +1257,33 @@ the other word's formatting. These tests use an isolated home
 directory and leave your installed bindings alone. The same
 command runs automatically in GitHub Actions on pushes and pull requests.
 
+### Compatibility report
+
+Run one command to collect the repository results, the installed setup
+on macOS and optional local terminal checks in a Markdown table.
+
+```sh
+./scripts/check-compatibility --sessions > compatibility.md
+```
+
+The report goes to standard output. Progress goes to standard error. Each
+failed row includes the command to run for details. A failed check returns
+a nonzero exit status even if later checks pass. The macOS setup check
+starts login and interactive shells with your normal startup files.
+`--sessions` uses temporary files to test Bash, zsh, Vim and less.
+
+For the additional offline engine suite, add `--engine`. This downloads
+and builds the pinned sources on macOS. To include GUI tests, first build
+and authorize Desktop Check as described below, then select the checks
+explicitly on a disposable, unlocked Mac. Leave the keyboard and mouse alone.
+
+```sh
+./scripts/check-compatibility --sessions --desktop dialogs textedit chrome-editing code-focus
+```
+
+Run `./scripts/check-compatibility --help` for the supported modes.
+The report omits raw logs and never enables clipboard replacement.
+
 ### Karabiner engine checks
 
 On a Mac with Xcode Command Line Tools, run the same additional check used
@@ -1291,12 +1318,15 @@ the separate checks described in [ROADMAP.md](ROADMAP.md).
 
 Use a disposable, unlocked Mac session. The helper needs Accessibility
 permission. The GUI checks temporarily bring the test apps to the front.
-These checks send the **macOS output** of a mapping to a specific process.
+These checks send the **macOS output** of a mapping. Most keyboard events
+target a specific process. The dialogs and click tests use session events
+with focus checks.
 Use the engine and physical checks to test the input side.
 
 ```sh
 ./scripts/check-desktop build
 # Allow Linux Keyboard Check in Privacy & Security → Accessibility.
+./scripts/check-desktop dialogs
 ./scripts/check-desktop finder
 ./scripts/check-desktop finder-views
 ./scripts/check-desktop finder-editing
@@ -1351,7 +1381,12 @@ The checker verifies the active fixture title and the app under the pointer
 before clicking. Use a disposable session and leave the mouse and keyboard
 alone during the check.
 
-Each browser editing check runs 86 editing cases and two page scroll
+The browser editing checks also use a local chat fixture in a text area
+and a rich text field. They verify Enter, a real newline with Shift+Enter
+and Command+Enter from printed Control+Enter. Nothing is submitted.
+A website decides which combination sends a message.
+
+Each browser editing check runs 86 other editing cases and two page scroll
 checks. It verifies focus, caret movement, selection and word deletion
 in a single-line input, a text area and an editable HTML block containing
 bold and italic words. Both multiline editors also run with a paragraph
@@ -1380,6 +1415,12 @@ The check first verifies that normal paste preserves styled text. It then
 checks that Ctrl+Shift+V inserts the same words in the destination style.
 Keep the test window focused and avoid copying anything during the check.
 
+The `dialogs` check opens native Save and Open panels in a temporary
+directory. It edits the filename, uses Command+Up to reach the parent,
+creates a subfolder with Command+Shift+N and Return, then cancels the
+panel. It needs English labels and checks the Create button before
+confirming. Individual apps may handle these keys differently.
+
 The `finder-views` check opens separate temporary folders in icon, list,
 column and gallery view. It verifies the focused role and selected item,
 renames a scratch folder and checks Enter in each view, including Right
@@ -1395,8 +1436,9 @@ bindings and relaunch the apps before testing.
 
 The `code-focus` and `codium-focus` checks use a temporary project and
 isolated profiles with extensions disabled. They check word selection and
-deletion in Settings search, Find and workspace Search. They distinguish workspace
-Search from terminal Find, check Ctrl+C after dismissing Find, and verify
+deletion in Settings search, Find and workspace Search. They switch between
+Search, the editor, the terminal and terminal Find three times. The terminal
+must receive Ctrl+C, Ctrl+A and Ctrl+B in order. The checks also verify
 opening and renaming a scratch file in Explorer. Use U.S. input and
 English UI labels.
 
@@ -1435,6 +1477,14 @@ To inspect the currently installed macOS configuration:
 ```sh
 ./verify-macos-setup.sh
 ```
+
+The installer runs this same verifier after installation. It reports
+Karabiner setup requests for background services, Accessibility, Input
+Monitoring and driver approval. It also checks driver connection alerts,
+configuration access and virtual keyboard readiness when the CLI provides
+them. Missing status produces a warning. No permission is granted by the
+verifier. The shortcut audit includes word editing, Go to Folder, new folder
+and Command+Enter.
 
 The verifier checks the active input source first. If unavailable, it labels
 the last saved layout separately. Disabled Left and Right window tiling
@@ -1520,6 +1570,7 @@ still need manual review. A warning indicates a potential conflict.
 | `scripts/check-desktop` | build or run optional macOS GUI checks |
 | `tests/desktop.swift` and `tests/editor_probe.py` | foreground fixtures and isolated terminal receiver |
 | `scripts/check-terminal-sessions` | automatic shell and Vim checks locally, over SSH and inside tmux |
+| `scripts/check-compatibility` | Markdown report for repository, installation and selected checks |
 | `scripts/check-karabiner-engine` | build and run the upstream macOS engine tests |
 | `tests/karabiner_engine.py` | physical shortcut fixtures and output comparisons |
 | `scripts/generate-karabiner` | dependency-free Python source of truth |

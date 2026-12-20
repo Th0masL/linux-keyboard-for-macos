@@ -27,6 +27,26 @@ class DiagnosticsTests(unittest.TestCase):
     def report(self, *args):
         return subprocess.check_output([SCRIPT, *args], env=self.env, text=True, timeout=30)
 
+    def test_setup_guidance(self):
+        def inspect(data):
+            return subprocess.check_output([SCRIPT, "guidance"], input=json.dumps(data),
+                                           env=self.env, text=True)
+        for setup, issue in (("accessibility", "Accessibility"), ("input_monitoring", "Input Monitoring"),
+                             ("services", "background services"), ("driver_extension", "driver approval")):
+            with self.subTest(setup=setup):
+                result = inspect({"current_setup": setup})
+                self.assertIn("FAIL", result)
+                self.assertIn(issue, result)
+        self.assertIn("unavailable", inspect({}))
+        data = {"current_setup": "none", "core_service_daemon_state": {"virtual_hid_keyboard_ready": True}}
+        self.assertIn("PASS", inspect(data))
+        data["core_service_daemon_state"]["virtual_hid_keyboard_ready"] = False
+        self.assertIn("WARN", inspect(data))
+        data["current_alert"] = "driver_version_mismatched"
+        self.assertIn("version mismatch", inspect(data))
+        data["console_user_server_karabiner_json_permission_error"] = True
+        self.assertIn("cannot read", inspect(data))
+
     def exercise(self, shell, override):
         (self.settings / "shell-bindings.json").write_text(json.dumps({shell: {}}))
         (self.settings / "options.json").write_text('{"linux_terminal_keys":true}')

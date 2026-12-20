@@ -108,7 +108,7 @@ case "$layout" in
   *) warn "$origin is $layout" "terminal arrows fall back to Control+arrows. Check Mission Control and Windows shortcuts." ;;
 esac
 APPS=()
-for app in "Hyper" "Firefox Nightly" "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Visual Studio Code" \
+for app in "Hyper" "Firefox Nightly" "Terminal" "iTerm" "Ghostty" "Alacritty" "kitty" "WezTerm" "Rio" "Visual Studio Code" \
            "VSCodium" "IntelliJ IDEA" "PyCharm" "WebStorm" "PhpStorm" "GoLand" "Sublime Text" \
            "Safari" "Google Chrome" "Google Chrome Beta" "Google Chrome Dev" \
            "Google Chrome Canary" "Chromium" "Firefox" "Brave Browser" "UTM" "VMware Fusion" \
@@ -119,7 +119,7 @@ for app in "Hyper" "Firefox Nightly" "Terminal" "iTerm" "Ghostty" "Alacritty" "k
     bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" 2>/dev/null || true)"
     printf '  %s (%s)\n' "$app" "$bundle"
     case "$app" in
-      Terminal|iTerm|Ghostty|Alacritty|kitty|WezTerm|Hyper) APPS+=("terminal=$bundle") ;;
+      Terminal|iTerm|Ghostty|Alacritty|kitty|WezTerm|Hyper|Rio) APPS+=("terminal=$bundle") ;;
       Safari|Google*|Chromium|Firefox*|"Brave Browser") APPS+=("browser=$bundle") ;;
     esac
     break
@@ -374,6 +374,7 @@ diagnose() {
   while IFS=$'\t' read -r status message hint; do
     case "$status" in
       PASS) ok "$message" ;;
+      FAIL) bad "$message" "$hint" ;;
       WARN) warn "$message" "$hint" ;;
       INFO) printf '  INFO  %s%s\n' "$message" "${hint:+ — $hint}" ;;
     esac
@@ -397,20 +398,17 @@ else
     *) warn "Could not read the function-key setting" "check Karabiner-Elements 15.2.3+ and Keyboard Shortcuts > Function Keys" ;;
   esac
   # Older CLI versions and non-desktop sessions may lack setup guidance.
-  setup="$("$CLI" --show-settings-window-guidance 2>/dev/null |
-    plutil -extract current_setup raw -o - - 2>/dev/null || true)"
-  # The console server can run before macOS allows the virtual keyboard.
+  guidance="$("$CLI" --show-settings-window-guidance 2>/dev/null)" || guidance=""
+  diagnose guidance <<< "$guidance"
   if systemextensionsctl list 2>/dev/null | grep -F 'org.pqrs.Karabiner-DriverKit-VirtualHIDDevice' | grep -Fq 'waiting for user'; then
     bad "Karabiner virtual keyboard driver is waiting for approval" \
         "enable it in System Settings > General > Login Items & Extensions > Driver Extensions"
-  elif [[ "$setup" == "accessibility" ]]; then
-    bad "Karabiner needs Accessibility permission" \
-        "enable Karabiner-Elements in System Settings > Privacy & Security > Accessibility"
-  elif pgrep -qf 'karabiner_console_user_server|Karabiner-Console-User-Server'; then
+  fi
+  if pgrep -qf 'karabiner_console_user_server|Karabiner-Console-User-Server'; then
     ok "Karabiner console user server running"
   else
     bad "Karabiner console user server is not running" \
-        "grant Input Monitoring and enable the driver extension"
+        "open Karabiner-Elements Settings and check background services"
   fi
   cur="$("$CLI" --show-current-profile-name 2>/dev/null)"
   if [[ "$cur" == "$PROFILE" ]]; then
