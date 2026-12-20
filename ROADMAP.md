@@ -48,10 +48,17 @@ display actions and VM exclusions. Rectangle actions are verified as commands on
   checks with and without tmux. With the optional Home/End and GNU nano
   bindings together, VS Code and VSCodium both saved the expected edits in
   GNU nano under Bash and zsh.
-- The VM preview identified all four Mission Control and both Input Sources
-  shortcuts. Applying and restoring those entries passed in a disposable
-  macOS preferences domain. The real settings remained unchanged. Activation
-  after login and live rollback still need verification.
+- The VM activated all four Mission Control changes and disabled both Input
+  Sources shortcuts after a new login. After restoring the backup and signing
+  in again, all 34 tracked active entries matched the original snapshot.
+  The six saved preferences also matched, including inherited defaults.
+  Windows > Halves still reserved all four Control+arrows in that run.
+- With `--halves`, all ten changes activated after login. Finder tiled left
+  and right. Apple Terminal received all four simulated native Control+arrows,
+  encoding Up/Down like plain arrows. Replaying the project's U.S. output
+  produced the expected modified xterm bytes in all four directions. The
+  backup restored all ten saved entries. After the next login, all 34 tracked
+  shortcuts matched the pre-test snapshot, including all four Halves entries.
 
 ### Everyday shortcut audit
 

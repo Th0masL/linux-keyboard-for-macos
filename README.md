@@ -815,7 +815,7 @@ can interpret the keys independently.
 ## Manual macOS settings
 
 The installer leaves these settings alone. The verifier checks them.
-An [optional tool](#preview-macos-shortcut-changes) covers Mission Control and Input Sources.
+An [optional tool](#preview-macos-shortcut-changes) covers Mission Control, Input Sources and Windows > Halves.
 
 | Pane | Setting |
 |---|---|
@@ -850,14 +850,20 @@ preview. It needs the Xcode Command Line Tools. The tool looks for the four
 enabled Mission Control actions on their original Control+arrows and proposes
 Command+Option+arrows. It also proposes turning off input switching on
 Control+Space or Control+Option+Space. Keep those shortcuts if you rely on
-them to change keyboard layouts. Windows > Halves remains manual.
+them to change keyboard layouts.
 
-**Experimental.** The tool passed a save and restore test in a disposable
-macOS preferences domain. Live activation after login is still unverified.
+Add `--halves` to include Windows > Halves on macOS 15 or newer. This moves
+Left and Right to Control+Option+Command+Left/Right and disables Top and
+Bottom when they use Control+Up/Down. Fill and Return to Previous Size
+stay unchanged. Without this flag the tool leaves all four Halves alone,
+so they may still intercept Control+arrows.
+
 Close System Settings first. Use the same user account for both steps.
 
 ```sh
-./scripts/manage-macos-shortcuts --apply
+# Preview and apply all eligible changes, including Halves
+./scripts/manage-macos-shortcuts --halves
+./scripts/manage-macos-shortcuts --halves --apply
 # To undo, substitute the backup path printed when applying
 ./scripts/manage-macos-shortcuts --restore "/path/to/shortcuts-example.plist"
 ```

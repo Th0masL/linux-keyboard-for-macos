@@ -58,6 +58,31 @@ class ShortcutSettingsTests(unittest.TestCase):
         self.assertEqual(changes, {"79": row(123, 0x980000)})
         self.assertEqual(saved["79"], {"enabled": True})
 
+    def test_halves_and_original_shortcuts_together(self):
+        saved = {"240": {"enabled": True}, "242": row(126, 0x840000), "237": row(3, 0x840000)}
+        live = {"240": (1, 123, 0x840000), "241": (1, 124, 0x840000),
+                "242": (1, 126, 0x840000), "243": (1, 125, 0x840000),
+                "79": (1, 123, 0x840000), "237": (1, 3, 0x840000)}
+        changes = tool["plan"](saved, live, halves=True)
+        self.assertEqual(changes, {"240": row(123, 0x9C0000), "241": row(124, 0x9C0000),
+                                   "242": dict(row(126, 0x840000), enabled=False),
+                                   "243": dict(row(125, 0x840000), enabled=False),
+                                   "79": row(123, 0x980000)})
+        updated = {**saved, **changes}
+        self.assertEqual(tool["plan"](updated, live, halves=True), {})
+        with tempfile.TemporaryDirectory() as folder:
+            snapshot = plistlib.loads(tool["backup"](saved, changes, Path(folder)).read_bytes())
+        self.assertEqual(tool["restored"](updated, snapshot), saved)
+        updated["241"] = row(124, 0x980000)
+        with self.assertRaisesRegex(ValueError, "241 changed"):
+            tool["restored"](updated, snapshot)
+
+    def test_halves_protect_occupied_disabled_and_custom_rows(self):
+        live = {"240": (1, 123, 0x840000), "241": (0, 124, 0x840000),
+                "242": (1, 126, 0x980000), "243": (1, 125, 0x840000),
+                "500": (1, 123, 0x9C0000)}
+        self.assertEqual(tool["plan"]({"243": row(125, 0x980000)}, live, halves=True), {})
+
     def test_scoped_reversible(self):
         saved = {"32": row(126, 0x840000), "60": row(49, 0x040000), "99": row(5, 0)}
         saved["60"]["value"]["parameters"][0] = 32

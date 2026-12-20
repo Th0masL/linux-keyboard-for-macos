@@ -151,7 +151,7 @@ if [[ -n "$DUMP" ]]; then
     ok "nothing is bound to a plain [2]+arrow (terminal arrows are safe)"
   else
     bad "macOS shortcuts own a plain [2]+arrow: ${BLOCKERS% }" \
-        "rebind Mission Control and Windows > Halves > Left and Right as described in README.md. Disable Top and Bottom to free terminal arrows"
+        "preview Mission Control and Windows > Halves changes with ./scripts/manage-macos-shortcuts --halves or follow README.md"
   fi
 
   # Input-source shortcuts can be reassigned. Check the actual chord

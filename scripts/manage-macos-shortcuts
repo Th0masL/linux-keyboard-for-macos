@@ -12,6 +12,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 ARROWS = {"32": (126, "Mission Control", "Up"), "33": (125, "Application windows", "Down"),
           "79": (123, "Move left a space", "Left"), "81": (124, "Move right a space", "Right")}
+HALVES = {"240": (123, "Windows > Halves > Left", "Left"),
+          "241": (124, "Windows > Halves > Right", "Right"),
+          "242": (126, "Windows > Halves > Top", "Up"),
+          "243": (125, "Windows > Halves > Bottom", "Down")}
+HALF_TARGET = 0x9C0000
 INPUTS = {"60", "61"}
 CONTROL, TARGET = 0x840000, 0x980000
 # Read and write only the symbolic hotkey dictionary. Never import an entire
@@ -64,22 +69,30 @@ def active_rows():
     return rows
 
 
-def plan(saved, live):
+def plan(saved, live, halves=False):
+    arrows = {**ARROWS, **HALVES} if halves else ARROWS
     changes = {}
-    for ident in [*ARROWS, *sorted(INPUTS)]:
+    for ident in [*arrows, *sorted(INPUTS)]:
         if ident not in live:
             continue
         enabled, key, flags = live[ident]
         if not enabled:
             continue
-        if ident in ARROWS:
-            code, name, direction = ARROWS[ident]
+        target = None
+        if ident in arrows:
+            code, name, direction = arrows[ident]
             if (key, flags) != (code, CONTROL):
                 continue
-            if any(on and k == key and m == TARGET for on, k, m in live.values()):
-                print(f"Skip {name}. Command+Option+{direction} is already assigned.")
-                continue
-            action = f"{name} -> Command+Option+{direction}"
+            if ident in ("242", "243"):
+                action = f"Disable {name} on Control+{direction}"
+            else:
+                target = HALF_TARGET if ident in HALVES else TARGET
+                prefix = "Control+Option+Command" if ident in HALVES else "Command+Option"
+                chord = f"{prefix}+{direction}"
+                if any(on and k == key and m == target for on, k, m in live.values()):
+                    print(f"Skip {name}. {chord} is already assigned.")
+                    continue
+                action = f"{name} -> {chord}"
         else:
             if key != 49 or flags not in (0x040000, 0x0C0000):
                 continue
@@ -94,8 +107,8 @@ def plan(saved, live):
                 len(params) != 3 or params[1:] != [key, flags]):
             print(f"Skip {ident}. Saved and active shortcuts differ.")
             continue
-        if ident in ARROWS:
-            params[2] = TARGET
+        if target is not None:
+            params[2] = target
         else:
             row["enabled"] = False
         print(action)
@@ -115,7 +128,7 @@ def backup(saved, changes, directory):
 
 def restored(saved, snapshot):
     previous, installed = snapshot["previous"], snapshot["installed"]
-    if not installed or not previous.keys() <= installed.keys() <= ARROWS.keys() | INPUTS:
+    if not installed or not previous.keys() <= installed.keys() <= ARROWS.keys() | HALVES.keys() | INPUTS:
         raise ValueError("invalid shortcut backup")
     result = saved.copy()
     for ident, expected in installed.items():
@@ -132,10 +145,14 @@ def restored(saved, snapshot):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--halves", action="store_true",
+                        help="also move Left/Right Halves and disable Top/Bottom on Control+arrows")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="back up affected entries and save changes")
     mode.add_argument("--restore", type=Path, metavar="BACKUP", help="undo a previous apply")
     args = parser.parse_args()
+    if args.restore and args.halves:
+        parser.error("--restore uses the entries in the backup. Omit --halves")
     if sys.platform != "darwin" or os.getuid() == 0:
         parser.error("run as the logged-in user on macOS")
     try:
@@ -146,12 +163,13 @@ def main():
                 print("Already restored.")
                 return
         else:
-            changes = plan(saved, active_rows())
+            changes = plan(saved, active_rows(), halves=args.halves)
             if not changes:
                 print("No eligible shortcuts to change.")
                 return
             if not args.apply:
-                print("Preview only. Use --apply to back up and save these changes.")
+                flags = "--halves --apply" if args.halves else "--apply"
+                print(f"Preview only. Use {flags} to back up and save these changes.")
                 return
             path = backup(saved, changes, Path.home() / ".config/linux-keyboard-for-macos/backups")
             print("Backup:", path, flush=True)
