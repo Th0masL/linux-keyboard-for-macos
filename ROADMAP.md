@@ -10,7 +10,7 @@ and still need a physical test.
   focus clauses in the generated configuration.
 - **Engine** tests replay physical key events through Karabiner 17.0.0
   with simulated application and input-source changes. The macOS VM passed
-  3,234 cases per profile, including terminal sequences, Finder, navigation,
+  3,298 cases per profile, including terminal sequences, Finder, navigation,
   window shortcuts and UTM passthrough. These checks end at the output queue.
 - **Behavior** tests send events to a real text component or bytes to a
   shell and check the resulting selection, text or command line.
@@ -24,9 +24,34 @@ and still need a physical test.
 
 ## Latest validation boundary
 
-The VM passed **3,234 default cases and 129 custom cases per profile** in
+The VM passed **3,298 default cases and 149 custom cases per profile** in
 the Karabiner engine. Local choices include Super taps, app pins,
 display actions and VM exclusions. Rectangle actions are verified as commands only.
+
+### Additional checks
+
+- The expanded engine suite includes Brave page versus text focus and
+  optional terminal Home/End.
+- Portable checks compare the shortcut diagnostic with the expected outputs
+  for single shortcuts. The VM opened a background tab, foreground tab and
+  new window in Chrome, selected separate rows and a range in Finder, and
+  navigated to a JavaScript definition in VS Code and VSCodium. These tests
+  send the expected macOS modifiers. Physical clicks remain unverified.
+- On the VM, Chrome, Firefox and Safari passed 18 checks each on the local
+  formatted text fixture, including selection across bold and plain text.
+  Linux Chromium, Firefox and WebKit passed eight checks each. Browser-specific
+  web apps remain untested.
+- Linux passed 21 shell edits per shell, five Vim edits, less navigation
+  and the GNU nano suite with xterm Home/End, directly and over localhost
+  SSH, both with and without tmux.
+- SSH to the macOS VM also passed the same shell, Vim, less and GNU nano
+  checks with and without tmux. With the optional Home/End and GNU nano
+  bindings together, VS Code and VSCodium both saved the expected edits in
+  GNU nano under Bash and zsh.
+- The VM preview identified all four Mission Control and both Input Sources
+  shortcuts. Applying and restoring those entries passed in a disposable
+  macOS preferences domain. The real settings remained unchanged. Activation
+  after login and live rollback still need verification.
 
 ### Everyday shortcut audit
 

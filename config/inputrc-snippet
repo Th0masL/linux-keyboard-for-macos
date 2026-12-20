@@ -11,6 +11,12 @@
 "\ed": kill-word
 "\e[3~": delete-char
 "\C-a": beginning-of-line
+"\eOH": beginning-of-line
+"\e[H": beginning-of-line
+"\e[1~": beginning-of-line
 "\C-e": end-of-line
+"\eOF": end-of-line
+"\e[F": end-of-line
+"\e[4~": end-of-line
 "\C-l": clear-screen
 "\C-r": reverse-search-history

@@ -14,7 +14,13 @@ if [ -n "${BASH_VERSION:-}" ]; then
       bind '"\ed": kill-word'
       bind '"\e[3~": delete-char'
       bind '"\C-a": beginning-of-line'
+      bind '"\eOH": beginning-of-line'
+      bind '"\e[H": beginning-of-line'
+      bind '"\e[1~": beginning-of-line'
       bind '"\C-e": end-of-line'
+      bind '"\eOF": end-of-line'
+      bind '"\e[F": end-of-line'
+      bind '"\e[4~": end-of-line'
       bind '"\C-l": clear-screen'
       bind '"\C-r": reverse-search-history'
       ;;

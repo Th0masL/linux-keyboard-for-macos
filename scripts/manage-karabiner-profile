@@ -78,26 +78,35 @@ EXTRA_TERMINALS = {
 }
 
 
-def linux_terminal_rule(bundles: list[str]) -> dict[str, Any]:
+def linux_terminal_rule(bundles: list[str], home_end: bool = False) -> dict[str, Any]:
     """Encode xterm input for selected terminals. The foreground program interprets it."""
     patterns = ["^" + re.escape(bundle) + "$" for bundle in bundles]
     actions = []
-    for key, fn, sequence in (
+    sequences = (
         ("delete_or_backspace", False, "\x1b\x7f"),
         ("delete_or_backspace", True, "\x1b[3;5~"),
         ("delete_forward", False, "\x1b[3;5~"),
         ("delete_forward", True, "\x1b[3;5~"),
         ("left_arrow", True, "\x1b[1;5H"), ("home", False, "\x1b[1;5H"),
         ("right_arrow", True, "\x1b[1;5F"), ("end", False, "\x1b[1;5F"),
-    ):
+    )
+    if home_end:
+        sequences = (
+            ("home", False, "\x1bOH"), ("left_arrow", True, "\x1bOH"),
+            ("end", False, "\x1bOF"), ("right_arrow", True, "\x1bOF"),
+        )
+    for key, fn, sequence in sequences:
         codes = {"\x1b": "escape", "\x7f": "delete_or_backspace", "[": "open_bracket",
                  ";": "semicolon", "~": "grave_accent_and_tilde"}
         output = []
         for char in sequence:
             event = {"key_code": codes.get(char, char.lower()), "repeat": False}
-            if char in "~HF":
+            if char in "~OHF":
                 event["modifiers"] = ["left_shift"]
             output.append(event)
+        mandatory = [] if home_end else ["command"]
+        if fn:
+            mandatory.append("fn")
         actions.append({
             "type": "basic",
             "conditions": [
@@ -105,16 +114,17 @@ def linux_terminal_rule(bundles: list[str]) -> dict[str, Any]:
                 {"type": "input_source_if", "input_sources": [{"input_source_id": r"^com\.apple\.keylayout\.(US|ABC)$"}]},
             ],
             "from": {"key_code": key, "modifiers": {
-                "mandatory": ["command", "fn"] if fn else ["command"], "optional": ["caps_lock"]}},
+                "mandatory": mandatory, "optional": ["caps_lock"]}},
             "to": output,
         })
-    return {"description": "terminal: Linux word deletion and file navigation",
+    label = "terminal: xterm Home and End" if home_end else "terminal: Linux word deletion and file navigation"
+    return {"description": label,
             "manipulators": actions}
 
 
 def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) -> None:
     """Apply local choices to a fresh copy. Keep the repository portable."""
-    known = {"spotlight_clipboard", "workspace_page_keys", "exclude", "pinned", "tap_super", "disable_groups", "terminal", "rectangle_displays",
+    known = {"terminal_home_end", "spotlight_clipboard", "workspace_page_keys", "exclude", "pinned", "tap_super", "disable_groups", "terminal", "rectangle_displays",
              "linux_terminal_keys", "linux_editor_terminal_keys", "linux_terminal_apps", "linux_remote_keys"}
     unknown = settings.keys() - known
     if unknown:
@@ -154,6 +164,12 @@ def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) 
         raise ValueError("linux_terminal_apps must be an array of iterm2, ghostty, wezterm or kitty")
     selected = ["com.apple.Terminal"] if linux_keys else []
     selected.extend(EXTRA_TERMINALS[app] for app in dict.fromkeys(apps))
+    home_end = settings.get("terminal_home_end", False)
+    if not isinstance(home_end, bool):
+        raise ValueError("terminal_home_end must be a boolean")
+    if home_end:
+        targets = list(dict.fromkeys(["com.apple.Terminal", *selected]))
+        rules.insert(1 if variant else 0, linux_terminal_rule(targets, home_end=True))
     if selected:
         rules.insert(1 if variant else 0, linux_terminal_rule(selected))
 
@@ -217,7 +233,7 @@ def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) 
             "to_if_alone": [{"key_code": "spacebar", "modifiers": ["left_command"]}],
             "parameters": {"basic.to_if_alone_timeout_milliseconds": 250},
         }]})
-    if variant and (exclusions or pinned or tap or rectangle or selected or clipboard or pages):
+    if variant and (exclusions or pinned or tap or rectangle or selected or home_end or clipboard or pages):
         passthrough = rules[0]
         if not passthrough["description"].startswith("UTM:"):
             raise ValueError("expected the UTM passthrough rule first")

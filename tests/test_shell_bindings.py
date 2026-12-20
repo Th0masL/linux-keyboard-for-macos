@@ -432,7 +432,7 @@ PS1='READY> '
             deadline = time.monotonic() + 4
             # History search and clear-screen redraw the prompt before Enter.
             marker = b"READY> " if data == b"source ./init" else b"LINE_SAVED"
-            while marker not in output:
+            while marker not in output or (marker == b"LINE_SAVED" and b"READY>" not in output.split(marker, 1)[1]):
                 self.assertTrue(time.monotonic() < deadline and select.select([master], [], [], 4)[0],
                                 (shell, data, output))
                 output += os.read(master, 4096)
@@ -489,6 +489,12 @@ PS1='READY> '
                 for mux in [None] + (["tmux"] if shutil.which("tmux") else []):
                     with self.subTest(shell=shell, tmux=mux):
                         SESSIONS["run"](shell, None, mux, full=True)
+
+    @unittest.skipUnless(shutil.which("less"), "less unavailable")
+    def test_less_home_end(self):
+        for mux in [None] + (["tmux"] if shutil.which("tmux") else []):
+            with self.subTest(tmux=mux):
+                SESSIONS["run"]("less", None, mux)
 
     def test_bash(self):
         self.exercise("bash", ".bashrc")

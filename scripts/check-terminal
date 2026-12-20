@@ -50,6 +50,8 @@ def read_key(fd: int) -> bytes:
     return data
 
 
+HOME_END = [("Globe/Fn + Left", b"\x1bOH"), ("Globe/Fn + Right", b"\x1bOF")]
+
 LINUX_KEYS = [
     ("Left Control + Delete (backspace)", b"\x1b\x7f"),
     ("Left Control + Globe/Fn + Delete", b"\x1b[3;5~"),
@@ -167,6 +169,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, help="write per-shortcut results as TSV")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--home-end", action="store_true", help="check the optional xterm Home/End bytes")
     mode.add_argument("--linux-keys", action="store_true", help="test the four optional terminal shortcuts")
     mode.add_argument("--desktop-linux-keys", action="store_true", help="Desktop Check for optional sequences")
     mode.add_argument("--desktop", action="store_true", help="macOS Desktop Check, fixed output chords only")
@@ -182,6 +185,7 @@ def main() -> int:
     fd = sys.stdin.fileno()
     original = termios.tcgetattr(fd)
     rows: list[str] = []
+    cases = HOME_END if args.home_end else LINUX_KEYS if args.linux_keys or args.desktop_linux_keys else CASES
     try:
         tty.setraw(fd)
         if args.desktop or args.desktop_linux_keys:
@@ -189,12 +193,12 @@ def main() -> int:
         elif args.clipboard:
             clipboard(fd, rows)
         else:
-            run(fd, rows, LINUX_KEYS if args.linux_keys else CASES)
+            run(fd, rows, cases)
     finally:
         termios.tcsetattr(fd, termios.TCSAFLUSH, original)
 
     passed = sum(row.startswith("PASS") for row in rows)
-    total = 1 if args.clipboard else len(LINUX_KEYS if args.linux_keys or args.desktop_linux_keys else CASES)
+    total = 1 if args.clipboard else len(cases)
     print(f"{passed}/{total} passed, {len(rows)} checked.")
     if args.report:
         header = "Result\tShortcut\tExpected\tReceived" if args.clipboard else (

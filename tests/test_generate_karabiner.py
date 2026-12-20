@@ -305,12 +305,12 @@ class GeneratorTests(unittest.TestCase):
         # and focus contexts that distinguish the generated rules.
         apps = ["com.apple.Notes", "com.apple.finder", "com.apple.Terminal", "com.microsoft.VSCode", "com.apple.TextEdit",
                 "com.jetbrains.WebStorm", "com.sublimetext.4", "com.utmapp.UTM", "com.google.Chrome",
-                "org.mozilla.firefox", "com.apple.Safari", "example.App"]
+                "org.mozilla.firefox", "com.apple.Safari", "com.brave.Browser", "example.App"]
         for profile in generator.build()["profiles"][1:]:
             mappings = [m for r in profile["complex_modifications"]["rules"] for m in r["manipulators"]]
             for app in apps:
                 roles = ["AXList", "AXOutline", "AXTextField", None] if app == "com.apple.finder" else [None]
-                if app in ("com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox", "com.apple.Notes"):
+                if app in ("com.google.Chrome", "com.brave.Browser", "com.apple.Safari", "org.mozilla.firefox", "com.apple.Notes"):
                     roles += ["AXWebArea", "AXTextField", "AXTextArea"]
                 layouts = ["US", "USInternational-PC", "German"] if app == "com.apple.Terminal" else ["US"]
                 for role in roles:

@@ -14,6 +14,7 @@ import time
 
 CONFIG = Path(__file__).resolve().parents[1] / "config"
 UP, DOWN, RIGHT, LEFT = (b"\x1b[1;5" + bytes([i]) for i in range(65, 69))
+HOME, END = b"\x1bOH", b"\x1bOF"
 DELETE = b"\x1b[3~"
 SHELL_CASES = [
     (b"emit prefix first", "prefix first"),
@@ -36,9 +37,11 @@ SHELL_CASES = [
     (b"emit one two\x1bbX", "one Xtwo"),
     (b"emit one two\x1bb\x1bb\x1bfX", "oneX two"),
     (b"emit clear\x0cX", "clearX"),  # Ctrl+L must preserve the input
+    (b"one two" + HOME + b"emit " + END + b"X", "one twoX"),
 ]
 # In Vim Insert mode Ctrl+Right goes to the next word start.
 VIM_CASES = [
+    (b"one two" + HOME + b"X" + END + b"Y", "Xone twoY"),
     (b"one two" + LEFT + b"X", "one Xtwo"),
     (b"one two" + LEFT + LEFT + RIGHT + b"X", "one Xtwo"),
     (b"one two\x17X", "one X"),
@@ -77,19 +80,21 @@ FULL_EDITS = [
 ]
 
 
-def full_edits(desktop=False):
+def full_edits(desktop=False, home_end=False):
     lines = []
     for label, keys, _ in FULL_EDITS:
         if desktop and label == "Home and End":
             # Use distinct physical keys even though they emit Ctrl+A/E.
             keys = keys.replace(b"\x01", b"\x1b[H").replace(b"\x05", b"\x1b[F")
+        elif home_end and label == "Home and End":
+            keys = keys.replace(b"\x01", HOME).replace(b"\x05", END)
         lines.append(keys)
     # Reset nano's preferred column before placing each page marker.
     return (b"\x05\r".join(lines) + b"\x1b[1;5HSTART\x1b[1;5FEND"
             b"\x1b[1;5H\x16\x01PAGE\x19\x01TOP\x0f\r\x18")
 
 
-def full_nano_session(master, receive):
+def full_nano_session(master, receive, home_end):
     """Edit a multi-page document, then verify the interactive shell is usable."""
     receive(b"INIT_READY")
     os.write(master, b"source ./init\r")
@@ -97,7 +102,7 @@ def full_nano_session(master, receive):
     if b"PICO" in banner.upper():
         os.write(master, b"\x18")
         raise RuntimeError("the full suite requires GNU nano on the target PATH")
-    os.write(master, full_edits())
+    os.write(master, full_edits(home_end=home_end))
     receive(b"SHELL_READY>")
     # Interrupt the foreground process. The ready string must not appear
     # literally in the echoed command line.
@@ -137,6 +142,9 @@ def script(program, tmux, full=False, nano_path="nano"):
         setup = "touch results"
         # Apple's nano is Pico and interprets GNU's -I differently.
         command = shlex.quote(nano_path) + " results"
+    elif program == "less":
+        setup = "awk 'BEGIN {for (i=0;i<100;i++) printf \"ROW%03d\\n\",i}' > page; touch results"
+        command = "less -X page"
     elif program == "vim":
         setup = "echo VIM_READY > results"
         command = "vim -Nu NONE -i NONE -n -N results"
@@ -183,7 +191,7 @@ printf 'END_RESULTS\\n'
 """
 
 
-def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano"):
+def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano", home_end=False):
     command = script(program, tmux, full, nano_path)
     args = ["/bin/sh", "-c", command]
     if host:
@@ -191,7 +199,7 @@ def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano"):
     master, slave = pty.openpty()
     try:
         proc = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave,
-                                preexec_fn=(lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0)) if full else None,
+                                preexec_fn=(lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0)) if full or program == "less" else None,
                                 start_new_session=True, env=dict(os.environ, TERM="xterm-256color"))
     except OSError:
         os.close(master)
@@ -217,7 +225,7 @@ def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano"):
 
     try:
         if full:
-            full_nano_session(master, receive)
+            full_nano_session(master, receive, home_end)
         elif program == "nano":
             banner = receive(b"Exit")
             if linux_keys and b"PICO" in banner.upper():
@@ -233,6 +241,14 @@ def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano"):
                 cases = [(keys, expected) for _, keys, expected in NANO_CASES]
                 edits = b"\x05\r".join(keys for keys, _ in cases)
             os.write(master, edits + b"\x0f\r\x18")
+        elif program == "less":
+            receive(b"ROW000")
+            os.write(master, END)
+            receive(b"ROW099")
+            os.write(master, HOME)
+            receive(b"ROW000")
+            os.write(master, b"q")
+            cases = []
         elif program == "vim":
             receive(b"VIM_READY")
             cases = VIM_CASES
@@ -244,7 +260,11 @@ def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano"):
             cases = SHELL_CASES
             for keys, _ in cases:
                 os.write(master, keys + b"\r")
-                receive(b"LINE_SAVED")
+                # Wait until the shell has returned to its line editor. Sending
+                # Ctrl+R while the tty is still in canonical mode loses it.
+                reply = receive(b"LINE_SAVED")
+                if b"SHELL_READY>" not in reply.split(b"LINE_SAVED", 1)[1]:
+                    receive(b"SHELL_READY>")
             os.write(master, b"exit\r")
         output = receive(b"END_RESULTS").replace(b"\r", b"")
         actual = output.split(b"BEGIN_RESULTS\n")[-1].split(b"END_RESULTS")[0].decode().splitlines()
@@ -276,6 +296,8 @@ def run(program, host, tmux, linux_keys=False, full=False, nano_path="nano"):
             proc.wait()
     if full:
         print(f"PASS {program}: 23 GNU nano shortcuts, Ctrl+C interrupt and shell editing after exit")
+    elif program == "less":
+        print("PASS less (End to final row, Home to first row)")
     elif linux_keys:
         print("PASS GNU nano word deletion in both directions and file start/end")
     elif program == "nano":
@@ -290,6 +312,7 @@ def main():
     parser.add_argument("--tmux", nargs="?", const="tmux", metavar="PATH", help="run inside tmux")
     parser.add_argument("--nano-path", default="nano", help="absolute path to nano on the target")
     group = parser.add_mutually_exclusive_group()
+    parser.add_argument("--home-end", action="store_true", help="include less or test xterm Home/End in --nano-full")
     group.add_argument("--nano", action="store_true", help="also check nano (GNU nano or Pico)")
     group.add_argument("--nano-only", action="store_true", help="check only nano (GNU nano or Pico)")
     group.add_argument("--linux-keys", action="store_true", help="test four optional xterm sequences with GNU nano")
@@ -304,11 +327,15 @@ def main():
         print("Testing editor bytes only. Requires GNU nano, not Pico.")
     elif args.nano or args.nano_only:
         print("Testing terminal bytes, not physical keys. Ctrl+Globe+Left/Right require a physical check.")
+    if args.home_end and not args.nano_full:
+        if args.nano_only or args.linux_keys or args.nano:
+            parser.error("use --nano-full --home-end for xterm Home/End in GNU nano")
+        programs.append("less")
     if args.nano:
         programs.append("nano")
     for program in programs:
         try:
-            run(program, args.ssh, args.tmux, args.linux_keys, args.nano_full, args.nano_path)
+            run(program, args.ssh, args.tmux, args.linux_keys, args.nano_full, args.nano_path, args.home_end)
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
             parser.exit(1, f"FAIL {program}: {error}\n")
 

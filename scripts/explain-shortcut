@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Trace one printed Apple key combination through this project's rules. Read only."""
+import argparse
+from pathlib import Path
+import re
+import runpy
+
+HERE = Path(__file__).resolve().parent
+manager = runpy.run_path(str(HERE / "manage-karabiner-profile"))
+APPS = {
+    "terminal": "com.apple.Terminal", "iterm2": "com.googlecode.iterm2",
+    "chrome": "com.google.Chrome", "chrome-beta": "com.google.Chrome.beta",
+    "brave": "com.brave.Browser", "firefox": "org.mozilla.firefox",
+    "safari": "com.apple.Safari", "textedit": "com.apple.TextEdit",
+    "alacritty": "org.alacritty", "hyper": "co.zeit.hyper", "notes": "com.apple.Notes",
+    "finder": "com.apple.finder", "utm": "com.utmapp.UTM",
+    "vscode": "com.microsoft.VSCode", "vscodium": "com.vscodium", "codium": "com.vscodium",
+    **manager["EXTRA_TERMINALS"],
+}
+MODS = ("control", "command", "shift", "option")
+ALIASES = {"ctrl": "control", "cmd": "command", "opt": "option", "globe": "fn",
+           "space": "spacebar", "enter": "return_or_enter", "return": "return_or_enter",
+           "backspace": "delete_or_backspace", "delete": "delete_or_backspace",
+           "forward_delete": "delete_forward", "pageup": "page_up", "pagedown": "page_down",
+           "backtick": "grave_accent_and_tilde", "esc": "escape", "/": "slash", ".": "period",
+           ",": "comma", "-": "hyphen", "=": "equal_sign", "[": "open_bracket", "]": "close_bracket",
+           **{k: k + "_arrow" for k in ("left", "right", "up", "down")}}
+KEYS = (set(ALIASES.values()) - set(MODS) - {"fn"}) | {
+    "home", "end", "tab", "insert", "print_screen", "click", "semicolon", "quote", "backslash"
+}
+
+
+def parse(chord):
+    parts = [x.strip().lower().replace(" ", "_") for x in chord.split("+")]
+    key = ALIASES.get(parts[-1], parts[-1])
+    if key not in KEYS and not re.fullmatch(r"[a-z0-9]|f(?:[1-9]|1[0-9]|2[0-4])", key):
+        raise ValueError("use one non-modifier key or Click after the modifiers")
+    mods = []
+    for part in parts[:-1]:
+        side = "right_" if part.startswith("right_") else "left_"
+        base = re.sub("^(left_|right_)", "", part)
+        name = ALIASES.get(base, base)
+        if name not in (*MODS, "fn"):
+            raise ValueError("use printed modifiers Ctrl, Cmd, Option, Shift or Globe")
+        mods.append(name if name == "fn" else side + name)
+    if len(set(map(generic, mods))) != len(mods):
+        raise ValueError("use each modifier once")
+    return mods, key
+
+
+def generic(mod):
+    return re.sub("^(left_|right_)", "", mod)
+
+
+def applies(m, app, layout, standard, role):
+    for c in m.get("conditions", []):
+        kind = c["type"]
+        if kind.startswith("frontmost_application_"):
+            match = any(re.search(p, app) for p in c["bundle_identifiers"])
+        elif kind.startswith("input_source_"):
+            match = any(re.search(p["input_source_id"], "com.apple.keylayout." + layout)
+                        for p in c["input_sources"])
+        elif kind.startswith("variable_"):
+            match = c["value"] == {"system.use_fkeys_as_standard_function_keys": standard,
+                                    "accessibility.focused_ui_element.role_string": role}[c["name"]]
+        else:
+            raise ValueError("unsupported condition " + kind)
+        if match != kind.endswith("_if"):
+            return False
+    return True
+
+
+def trace(profile, mods, key, app, layout="US", standard=False, role=None):
+    rotate = {m["from"]["key_code"]: m["to"][0]["key_code"] for m in profile["simple_modifications"]}
+    rules = [(r["description"], m) for r in profile["complex_modifications"]["rules"]
+             for m in r["manipulators"] if m["from"]["key_code"] in {key, *rotate.values()}
+             and applies(m, app, layout, standard, role)]
+    held = []
+    labels = []
+    for physical in mods:
+        mapped = rotate.get(physical, physical)
+        for label, m in rules:
+            if m["from"]["key_code"] == mapped and label.startswith("UTM:"):
+                mapped = m["to"][0]["key_code"]
+                labels.append(label)
+                break
+        held.append(mapped)
+    for label, m in rules:
+        src = m["from"]
+        if src["key_code"] != key:
+            continue
+        required = src.get("modifiers", {}).get("mandatory", [])
+        if len(required) == len(held) and all(any(x in (mod, generic(mod)) for mod in held) for x in required):
+            return held, labels + [label], m["to"]
+    return held, labels, [{"key_code": key, "modifiers": held}]
+
+
+def show(event):
+    if "shell_command" in event:
+        return "launch action (not executed): " + event["shell_command"]
+    return "+".join([*event.get("modifiers", []), event["key_code"]])
+
+
+def terminal_bytes(events):
+    # Decode only the simple text and control sequences synthesized by our rules.
+    data = bytearray()
+    for event in events:
+        key = event.get("key_code", "")
+        mods = {generic(m) for m in event.get("modifiers", [])}
+        if mods == {"control"} and re.fullmatch("[a-z]", key):
+            data.append(ord(key) - 96)
+        elif mods == {"control", "shift"} and key == "6":
+            data.append(30)
+        elif mods == {"shift"} and key == "grave_accent_and_tilde":
+            data.append(126)
+        elif mods == {"shift"} and re.fullmatch("[a-z]", key):
+            data.append(ord(key.upper()))
+        elif not mods and re.fullmatch("[a-z0-9]", key):
+            data.append(ord(key))
+        elif not mods and key in ("escape", "open_bracket", "semicolon", "delete_or_backspace"):
+            data.append({"escape": 27, "open_bracket": 91, "semicolon": 59, "delete_or_backspace": 127}[key])
+        else:
+            return None
+    return bytes(data)
+
+
+def editor(event):
+    if "key_code" not in event:
+        return
+    names = {"control": "ctrl", "command": "cmd", "option": "alt", "delete_or_backspace": "backspace",
+             "delete_forward": "delete", "spacebar": "space", "page_up": "pageup", "page_down": "pagedown"}
+    mods = {generic(m) for m in event.get("modifiers", [])}
+    key = event["key_code"].replace("_arrow", "")
+    if "fn" in mods and key in ("left", "right", "up", "down", "delete_or_backspace"):
+        mods.remove("fn")
+        key = {"left":"home", "right":"end", "up":"pageup", "down":"pagedown",
+               "delete_or_backspace":"delete"}[key]
+    keys = {names.get(x, x) for x in [*mods, key]}
+    bindings = runpy.run_path(str(HERE / "manage-editor-keybindings"))["reference_bindings"]()
+    for b in bindings:
+        if set(b["key"].split("+")) == keys:
+            text = b.get("args", {}).get("text")
+            print("Project binding when", b["when"], "->", b["command"], repr(text) if text is not None else "")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("chord", help="printed Apple keys, e.g. Ctrl+Left or Right Cmd+Tab")
+    parser.add_argument("--app", required=True, help="app alias or bundle ID")
+    parser.add_argument("--profile", help="defaults to the installed selection, or Linux")
+    parser.add_argument("--role", help="AXWebArea, AXTextArea, AXList, etc.")
+    parser.add_argument("--layout", default="US")
+    parser.add_argument("--standard", action="store_true", help="standard F1-F12 mode")
+    a = parser.parse_args()
+    try:
+        mods, key = parse(a.chord)
+        app = APPS.get(a.app.lower(), a.app)
+        if "." not in app:
+            raise ValueError("unknown app. Use a bundle ID or " + ", ".join(sorted(APPS)))
+        live = manager["LIVE"]
+        config = manager["read_json"](live) if live.exists() else {}
+        profiles = manager["profiles"](config)
+        active = next((p["name"] for p in profiles if p.get("selected")), None)
+        name = a.profile or active or "Linux"
+        if not a.profile and active and active not in ("Linux", "Linux (except UTM)"):
+            installed = manager["find_profile"](config, active)
+            if manager["comparable"](installed) != manager["comparable"](manager["reference_profile"](active)):
+                name = "Linux"
+        profile = manager["reference_profile"](name)
+        print(f"Project profile {name} | {app} | {a.layout} | {a.role or 'unspecified focus'} | "
+              + ("standard F-keys" if a.standard else "media keys"))
+        actual = manager["find_profile"](config, name)
+        if not actual or manager["comparable"](actual) != manager["comparable"](profile):
+            print("Preview only. Installed profile missing or different. Check ./install-karabiner-config.sh --preview Linux")
+        if active and active != name:
+            print("Currently selected:", active)
+        held, labels, events = trace(profile, mods, key, app, a.layout, a.standard, a.role)
+        print("Printed keys:", "+".join([*mods, key]))
+        print("Held modifiers:", ", ".join(held) or "none")
+        for label in dict.fromkeys(labels):
+            print("Rule:", label)
+        print("Expected output:", " then ".join(map(show, events)))
+        if app in (APPS["vscode"], APPS["codium"]) and len(events) == 1:
+            editor(events[0])
+        if app in {APPS[k] for k in ("terminal", "alacritty", "hyper", *manager["EXTRA_TERMINALS"])}:
+            data = terminal_bytes(events)
+            if data and a.layout in ("US", "ABC"):
+                print("Expected terminal bytes:", data.hex(" "))
+            if any("control" in map(generic, e.get("modifiers", [])) and
+                   e.get("key_code", "").endswith("_arrow") for e in events):
+                print("Check Mission Control and Windows > Halves for Control+arrow conflicts.")
+        if key == "click":
+            print("The application handles the click using these modifiers.")
+        focus_apps = ("chrome", "chrome-beta", "brave", "safari", "firefox", "finder", "notes")
+        if not a.role and app in {APPS[k] for k in focus_apps} and key in (
+                "home", "end", "left_arrow", "right_arrow", "up_arrow", "down_arrow",
+                "return_or_enter", "delete_or_backspace"):
+            print("Focus can change the result. Compare --role AXWebArea, AXTextArea or AXList.")
+        if key.startswith("f") and key[1:].isdigit():
+            print("Check Globe and --standard. macOS can intercept function keys.")
+        print("Prediction only. Run ./verify-macos-setup.sh on the Mac to check system conflicts.")
+    except (ValueError, KeyError, OSError, TypeError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()

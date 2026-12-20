@@ -364,15 +364,15 @@ def layout(except_utm: bool) -> dict[str, Any]:
 
     # AppKit and VS Code use their own bindings. Browsers and Sublime
     # need explicit translations for both compact and full keyboards.
-    # Chrome and Firefox use native Home/End on a page. Safari
+    # Chromium and Firefox use native Home/End on a page. Safari
     # scrolls with Command+Up/Down. Keep line navigation for unknown focus.
     focused_page = [{"type": "variable_if", "name": ROLE, "value": "AXWebArea"}]
-    native_page = condition("frontmost_application_if", CHROME + FIREFOX) + focused_page
+    native_page = condition("frontmost_application_if", CHROMIUM + FIREFOX) + focused_page
     safari_page = IF_SAFARI + focused_page
-    page_apps = [*CHROME, *FIREFOX, r"^com\.apple\.Safari$"]
+    page_apps = BROWSERS
     field = condition("frontmost_application_if", page_apps) + [
         {"type": "variable_unless", "name": ROLE, "value": "AXWebArea"}]
-    other = condition("frontmost_application_if", [app for app in BROWSERS + SUBLIME if app not in page_apps])
+    other = condition("frontmost_application_if", SUBLIME)
     for source, key, vertical, fn in (
         ("left_arrow", "left_arrow", "up_arrow", "fn"),
         ("right_arrow", "right_arrow", "down_arrow", "fn"),

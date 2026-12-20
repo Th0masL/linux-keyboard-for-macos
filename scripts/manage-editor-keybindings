@@ -257,6 +257,12 @@ def reference_bindings() -> list[dict[str, Any]]:
     settings = json.loads(OPTIONS.read_bytes())
     if not isinstance(settings, dict) or not isinstance(settings.get("linux_editor_terminal_keys", False), bool):
         raise ValueError(f"expected boolean linux_editor_terminal_keys in {OPTIONS}")
+    if not isinstance(settings.get("terminal_home_end", False), bool):
+        raise ValueError(f"expected boolean terminal_home_end in {OPTIONS}")
+    if settings.get("terminal_home_end"):
+        for binding in bindings:
+            if binding.get("when") == "terminalFocus" and binding["key"] in ("home", "end"):
+                binding["args"]["text"] = "\x1bOH" if binding["key"] == "home" else "\x1bOF"
     if not settings.get("linux_editor_terminal_keys"):
         return bindings
     sequences = {"cmd+backspace": "\x1b\x7f", "cmd+delete": "\x1b[3;5~",

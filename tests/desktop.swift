@@ -1,4 +1,4 @@
-// Optional GUI tests. Send fixed macOS outputs directly to a fixture's PID.
+// GUI tests send keys to a fixture PID and clicks via guarded window-server hit testing.
 // No global event tap, keyboard recording, clipboard reads or permission changes.
 import AppKit
 import ApplicationServices
@@ -261,11 +261,157 @@ func chromiumName(_ mode: String) -> String {
     return mode.hasPrefix("chrome-beta") ? "Google Chrome Beta" : "Google Chrome"
 }
 
+// Mouse checks require the target app and the fixture window to remain active.
+func click(_ target: Target, _ expected: String, _ point: CGPoint, _ flags: CGEventFlags) throws {
+    guard point.x.isFinite, point.y.isFinite else { throw Failure() }
+    // macOS needs window-server hit testing for mouse events. Confirm the
+    // topmost element at the point belongs to the disposable target.
+    func ownsPoint() -> Bool {
+        var hit: AXUIElement?
+        var owner: pid_t = 0
+        guard target.title().contains(expected),
+              AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x),
+                                               Float(point.y), &hit) == .success,
+              let element = hit, AXUIElementGetPid(element, &owner) == .success else { return false }
+        return owner == target.pid
+    }
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        guard type == .leftMouseUp || ownsPoint(),
+              let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                                  mouseCursorPosition: point, mouseButton: .left) else { throw Failure() }
+        event.flags = flags
+        event.setIntegerValueField(.mouseEventClickState, value: 1)
+        event.post(tap: .cgSessionEventTap)
+        if type != .leftMouseDown { pauseFor(type == .mouseMoved ? 0.4 : 0.08) }
+    }
+}
+
+func center(_ pos: CFTypeRef, _ size: CFTypeRef) throws -> CGPoint {
+    var point = CGPoint.zero
+    var bounds = CGSize.zero
+    guard AXValueGetValue(pos as! AXValue, .cgPoint, &point),
+          AXValueGetValue(size as! AXValue, .cgSize, &bounds),
+          bounds.width > 0, bounds.height > 0 else { throw Failure() }
+    return CGPoint(x: point.x + bounds.width/2, y: point.y + bounds.height/2)
+}
+
+func finderClicks() throws {
+    let names = ["-A", "-B", "-C"].map { id + $0 }
+    let folders = names.map { root.appendingPathComponent($0) }
+    for folder in folders { try fm.createDirectory(at: folder, withIntermediateDirectories: false) }
+    NSWorkspace.shared.activateFileViewerSelecting([folders[0]])
+    guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        else { throw Failure() }
+    let f = Target(pid: finder.processIdentifier)
+    try check("scratch folder") { f.title() == id }
+    try f.key(id, 19) // list view
+    let app = AXUIElementCreateApplication(f.pid)
+    func rows() -> [String: (AXUIElement, AXUIElement)] {
+        var items = [String: (AXUIElement, AXUIElement)]()
+        func visit(_ node: AXUIElement, _ row: AXUIElement?, _ depth: Int) {
+            guard depth > 0 else { return }
+            let role = attr(node, "AXRole") as? String
+            if let row = row, let name = attr(node, "AXValue") as? String, names.contains(name) {
+                items[name] = (row, node)
+            }
+            for child in attr(node, "AXChildren") as? [AXUIElement] ?? [] {
+                visit(child, role == "AXRow" ? node : row, depth - 1)
+            }
+        }
+        if f.title() == id, let window = attr(app, "AXFocusedWindow") {
+            visit(window as! AXUIElement, nil, 14)
+        }
+        return items
+    }
+    try check("three disposable rows") { rows().count == 3 }
+    func select(_ index: Int, _ flags: CGEventFlags, _ expected: [Int], _ label: String) throws {
+        guard let (_, item) = rows()[names[index]], let pos = attr(item, "AXPosition"),
+              let size = attr(item, "AXSize") else { throw Failure() }
+        try click(f, id, try center(pos, size), flags)
+        try check(label) {
+            let selected = rows().filter { (attr($0.value.0, "AXSelected") as? Bool) == true }
+            return Set(selected.keys) == Set(expected.map { names[$0] })
+        }
+    }
+    try select(2, .maskCommand, [0, 2], "Ctrl+click adds a separate row")
+    try select(0, [], [0], "single selection")
+    try select(2, .maskShift, [0, 1, 2], "Shift+click selects a range")
+    try f.key(id, 13)
+}
+
+func editorClicks(_ target: Target, _ original: String, _ save: (String, String) throws -> Void) throws {
+    // With screen reader support the accessible input follows the active
+    // line and spans the longest line. The reference on line two is longer
+    // than half the declaration, so the center falls inside the symbol.
+    try target.key(id, 119, [.maskCommand, .maskSecondaryFn, .maskNumericPad])
+    pauseFor(1)
+    guard let focused = attr(AXUIElementCreateApplication(target.pid), "AXFocusedUIElement")
+        else { throw Failure() }
+    let field = focused as! AXUIElement
+    guard let value = attr(field, "AXValue") as? String, value.hasSuffix("exampleReferenceToAlpha"),
+          let pos = attr(field, "AXPosition"), let size = attr(field, "AXSize") else {
+        log("STOP editor did not expose the reference line")
+        throw Failure()
+    }
+    pauseFor(1)
+    try click(target, id, try center(pos, size), .maskCommand)
+    pauseFor(1)
+    try target.key(id, 115, [.maskSecondaryFn, .maskNumericPad])
+    try target.key(id, 7, [])
+    try save("Ctrl+click definition", "x" + original)
+}
+
+func browserClicks(_ b: Target) throws {
+    let app = AXUIElementCreateApplication(b.pid)
+    func link(_ element: AXUIElement, depth: Int) -> AXUIElement? {
+        guard depth > 0 else { return nil }
+        if attr(element, "AXRole") as? String == "AXLink",
+           (attr(element, "AXURL") as? URL)?.lastPathComponent == "clicked.html" { return element }
+        for child in attr(element, "AXChildren") as? [AXUIElement] ?? [] {
+            if let found = link(child, depth: depth - 1) { return found }
+        }
+        return nil
+    }
+    for flags: CGEventFlags in [.maskCommand, [.maskCommand, .maskShift], .maskShift] {
+        guard b.title().contains(id + "-1!"),
+              let win = attr(app, "AXFocusedWindow"),
+              let item = link(win as! AXUIElement, depth: 20),
+              let pos = attr(item, "AXPosition"), let size = attr(item, "AXSize") else {
+            log("STOP missing fixture link")
+            throw Failure()
+        }
+        try click(b, id + "-1!", try center(pos, size), flags)
+        pauseFor(0.7)
+        if flags == .maskCommand {
+            try check("Ctrl+click keeps the original tab active") { b.title().contains(id + "-1!") }
+            try b.key(id, 19)
+        }
+        let label = flags == .maskShift ? "Shift+click window" :
+            (flags == .maskCommand ? "Ctrl+click background tab" : "Ctrl+Shift+click foreground tab")
+        try check(label) {
+            b.title().contains(id + "-clicked") &&
+                (attr(app, "AXWindows") as? [AXUIElement])?.count == (flags == .maskShift ? 2 : 1)
+        }
+        try b.key(id, 13)
+        try check("return to original tab") { b.title().contains(id + "-1!") }
+        pauseFor(0.4)
+    }
+}
+
 func chromium(_ mode: String) throws {
     let p = Process()
     let profile = root.appendingPathComponent("profile")
     var pages = [String]()
-    for i in 1...10 {
+    let clicks = mode.hasSuffix("-clicks")
+    if clicks {
+        let start = root.appendingPathComponent("start.html")
+        let next = root.appendingPathComponent("clicked.html")
+        try "<title>\(id)-1!</title><a style='font-size:35px' href='clicked.html'>\(id)</a>"
+            .write(to: start, atomically: true, encoding: .utf8)
+        try "<title>\(id)-clicked</title>".write(to: next, atomically: true, encoding: .utf8)
+        pages.append(start.absoluteString)
+    }
+    for i in 1...10 where !clicks {
         let page = root.appendingPathComponent("tab\(i).html")
         let html = """
             <!doctype html><title>\(id)-\(i)</title>
@@ -295,6 +441,7 @@ func chromium(_ mode: String) throws {
     let b = Target(pid: p.processIdentifier)
     try check("local fixtures", attempts: 300) { b.title().contains(id) }
     pauseFor(1)
+    if clicks { return try browserClicks(b) }
     // A tenth tab distinguishes Cmd+9 (last) from the ninth position.
     let digits: [CGKeyCode] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
     for (index, key) in digits.enumerated() {
@@ -524,6 +671,7 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         <style>body{height:500vh} textarea{display:block;width:40em;height:7em}</style>
         <input id="line" aria-label="\(id)" autofocus><textarea id="multi"></textarea>
         <div contenteditable="true" id="rich"></div>
+        <div contenteditable="true" style="white-space:pre-wrap" id="compose"></div>
         <script>
         function report(state) {
           const title = '\(id)-' + state + '!';
@@ -541,14 +689,26 @@ func browserEditing(_ mode: String, paste: Bool) throws {
               s.color === base.color && s.fontSize === base.fontSize);
             return report(rich ? 'rich' : plain ? 'plain' : 'mixed');
           }
-          if (field.matches('input,textarea')) {
-            const multi = field.id === 'multi';
-            const value = field.value;
+          if (field.matches('input,textarea,#compose')) {
+            const multi = field.id !== 'line';
+            const rich = field.id === 'compose';
+            const value = rich ? field.innerText.replace(/\\u00a0/g, ' ') : field.value;
             let edit = 'unexpected';
             if (value === (multi ? 'top\\nalpha beta\\nend' : 'alpha beta')) edit = 'original';
             if (value === (multi ? 'top\\n beta\\nend' : ' beta')) edit = 'backward';
             if (value === (multi ? 'top\\nalpha\\nend' : 'alpha')) edit = 'forward';
-            report([field.id, field.selectionStart, field.selectionEnd, edit].join(':'));
+            let start = field.selectionStart, end = field.selectionEnd;
+            if (rich) {
+              const sel = getSelection();
+              if (!sel.rangeCount || !field.contains(sel.anchorNode)) return;
+              const range = sel.getRangeAt(0);
+              const prefix = document.createRange();
+              prefix.selectNodeContents(field);
+              prefix.setEnd(range.startContainer, range.startOffset);
+              start = prefix.toString().length;
+              end = start + range.toString().length;
+            }
+            report([field.id, start, end, edit].join(':'));
           } else {
             const bottom = document.documentElement.scrollHeight - innerHeight;
             report(scrollY <= 1 ? 'top' : scrollY >= bottom - 1 ? 'bottom' : 'middle');
@@ -556,9 +716,14 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         }
         addEventListener('keydown', e => {
           if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-          if (!['a','b','c','d'].includes(e.key)) return;
+          if (!['a','b','c','d','e'].includes(e.key)) return;
           e.preventDefault();
-          if (e.key === 'd') {
+          if (e.key === 'e') {
+            const box = document.getElementById('compose');
+            box.innerHTML = 'top\\n<b>alpha</b> beta\\nend';
+            box.focus();
+            getSelection().collapse(box.querySelector('b').firstChild, 5);
+          } else if (e.key === 'd') {
             const box = document.getElementById('rich');
             box.textContent = '';
             box.focus();
@@ -645,13 +810,14 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         }
     }
     let command: CGEventFlags = [.maskCommand, .maskNumericPad, .maskSecondaryFn]
-    for multi in [false, true] {
-        let field = multi ? "multi" : "line"
+    let fields: [(String, CGKeyCode)] = [("line", 0), ("multi", 11), ("compose", 14)]
+    for (field, trigger) in fields {
+        let multi = field != "line"
         let pos = multi ? 9 : 5
         let start = multi ? 4 : 0
         let end = multi ? 14 : 10
         func reset() throws {
-            try browser.key(id, multi ? 11 : 0, [])
+            try browser.key(id, trigger, [])
             try expect("reset", "\(field):\(pos):\(pos):original")
         }
         let option: CGEventFlags = [.maskAlternate, .maskNumericPad, .maskSecondaryFn]
@@ -666,7 +832,18 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         for (key, label, edge, flags) in moves {
             for shift in [false, true] {
                 try reset()
-                if label == "Home" && !shift { try expectRole(multi ? "AXTextArea" : "AXTextField") }
+                if label == "Home" && !shift {
+                    if field == "compose" {
+                        // AXWebArea would select the page-scroll rule instead of line navigation.
+                        try check(name + " rich text has editing focus") {
+                            guard let focused = attr(AXUIElementCreateApplication(browser.pid), "AXFocusedUIElement"),
+                                  let role = attr(focused as! AXUIElement, "AXRole") as? String else { return false }
+                            return role != "AXWebArea"
+                        }
+                    } else {
+                        try expectRole(multi ? "AXTextArea" : "AXTextField")
+                    }
+                }
                 try browser.key(id, key, shift ? flags.union(.maskShift) : flags)
                 let anchor = shift ? pos : edge
                 try expect(field + (shift ? " Shift+" : " ") + label,
@@ -933,7 +1110,7 @@ func dailyEditor(_ target: Target, _ file: URL, _ original: String,
 
 // Launch one scratch file with an isolated user-data directory. Only the
 // bundled test probe is configured as a shell in this temporary profile.
-func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false) throws {
+func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false, clicks: Bool = false) throws {
     let relative = codium ? "VSCodium.app/Contents/MacOS/VSCodium"
                           : "Visual Studio Code.app/Contents/MacOS/Code"
     let paths = [fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
@@ -947,7 +1124,8 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false) throws {
     try fm.copyItem(at: resources.appendingPathComponent(nano ? "nano.json" : "vscode-keybindings.json"),
                     to: user.appendingPathComponent("keybindings.json"))
     let file = root.appendingPathComponent(id + (daily ? ".js" : ".txt"))
-    let original = daily ? "const alpha = 1;\nconst beta = alpha;" : "alpha beta gamma"
+    let original = clicks ? "const exampleReferenceToAlpha = 1;\nexampleReferenceToAlpha" :
+        daily ? "const alpha = 1;\nconst beta = alpha;" : "alpha beta gamma"
     try original.write(to: file, atomically: true, encoding: .utf8)
     let files = nano ? ["nano_probe.py", "check-terminal-sessions"] : ["editor_probe.py", "check-terminal"]
     for name in files {
@@ -972,6 +1150,7 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false) throws {
         "terminal.integrated.enablePersistentSessions": false,
         "window.restoreWindows": "none", "files.hotExit": "off"
     ]
+    if clicks { settings["editor.accessibilitySupport"] = "on" }
     if daily {
         // Only a manual Ctrl+Space should complete the test prefix.
         settings["editor.quickSuggestions"] = false
@@ -983,6 +1162,7 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false) throws {
     p.arguments = ["--user-data-dir=" + profile.path, "--disable-extensions",
                    "--extensions-dir=" + root.appendingPathComponent("extensions").path,
                    "--skip-welcome", "--skip-release-notes", "--new-window", file.path]
+    if clicks { p.arguments?.append("--force-renderer-accessibility") }
     p.standardOutput = FileHandle.nullDevice
     p.standardError = FileHandle.nullDevice
     try p.run()
@@ -1008,6 +1188,10 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false) throws {
     func save(_ name: String, _ expected: String) throws {
         try target.key(id, 1)
         try check(name) { (try? String(contentsOf: file, encoding: .utf8)) == expected }
+    }
+    if clicks {
+        try editorClicks(target, original, save)
+        return
     }
     if daily {
         try dailyEditor(target, file, original, save)
@@ -1092,7 +1276,9 @@ func run() throws {
     let args = CommandLine.arguments
     let pasteModes = ["textedit", "chrome-editing", "chrome-beta-editing", "brave-editing",
                       "safari-editing", "firefox-editing"]
-    let modes = pasteModes + ["safari-tabs", "firefox-tabs", "finder", "finder-editing",
+    let modes = pasteModes + ["finder-clicks", "code-clicks", "codium-clicks",
+                              "chrome-clicks", "chrome-beta-clicks", "brave-clicks",
+                              "safari-tabs", "firefox-tabs", "finder", "finder-editing",
                               "chrome", "chrome-beta", "brave", "terminal", "terminal-linux",
                               "code", "codium", "code-nano", "codium-nano", "code-daily", "codium-daily"]
     let paste = args.count == 4 && args[3] == "--replace-clipboard" && pasteModes.contains(args[1])
@@ -1109,9 +1295,12 @@ func run() throws {
     switch args[1] {
     case "firefox-tabs", "safari-tabs": try browserTabs(safari: args[1] == "safari-tabs")
     case "finder": try finder()
+    case "finder-clicks": try finderClicks()
+    case "code-clicks", "codium-clicks": try editor(args[1] == "codium-clicks", daily: true, clicks: true)
     case "textedit" where paste: try textEditPaste()
     case "finder-editing", "textedit": try nativeEditing(args[1] == "finder-editing")
-    case "chrome", "chrome-beta", "brave": try chromium(args[1])
+    case "chrome", "chrome-beta", "brave", "chrome-clicks", "chrome-beta-clicks", "brave-clicks":
+        try chromium(args[1])
     case "chrome-editing", "chrome-beta-editing", "brave-editing", "safari-editing", "firefox-editing": try browserEditing(args[1], paste: paste)
     case "code", "codium": try editor(args[1] == "codium")
     case "code-daily", "codium-daily": try editor(args[1] == "codium-daily", daily: true)

@@ -34,7 +34,7 @@ KEYWORDS = re.compile(
 )
 WORD_STYLE = re.compile(r"\bzstyle\b.*\b(?:word-style|word-chars|skip-whitespace-first)\b")
 KEYS = re.compile(
-    r"(?:\^\[|\\[eE]|\\033|\\x1[bB]|\x1b)(?:\[1;5[ABCD]|\[3~|[bdf])"
+    r"(?:\^\[|\\[eE]|\\033|\\x1[bB]|\x1b)(?:\[1;5[ABCD]|\[[134]~|[O\[][HF]|[bdf])"
     r"|(?:\^|\\[cC]-)[wWaAeElLrRuUkK](?!\w)"
 )
 

@@ -79,6 +79,11 @@ CEOF
         -framework SkyLight -framework CoreGraphics -framework Carbon 2>/dev/null
 }
 
+if [[ "$PROFILE" == "--dump-shortcuts" ]]; then
+  build_helper && "$HELPER"
+  exit $?
+fi
+
 echo
 echo "=== macOS setup check (profile: $PROFILE) ==="
 echo

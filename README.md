@@ -177,6 +177,7 @@ All settings are optional. Save a JSON object in
               "com.microsoft.rdc.macos", "com.apple.ScreenSharing"],
   "pinned": {"1": "com.apple.finder", "2": "com.apple.Terminal"},
   "tap_super": false,
+  "terminal_home_end": false,
   "linux_terminal_keys": false,
   "linux_editor_terminal_keys": false,
   "linux_terminal_apps": [],
@@ -202,6 +203,7 @@ All settings are optional. Save a JSON object in
 - `rectangle_displays` uses [Rectangle's URL actions](https://github.com/rxhanson/Rectangle#url-actions)
   for Super+Shift+Left/Right to move to the previous/next display.
   Enable this only if you already use Rectangle.
+- `terminal_home_end` sends [xterm Home and End](#optional-terminal-home-and-end) for full-screen terminal programs.
 - `linux_terminal_keys` enables [GNU nano shortcuts in Apple Terminal](#optional-gnu-nano-shortcuts-in-apple-terminal).
 - `linux_editor_terminal_keys` enables the [same shortcuts in VS Code and VSCodium terminals](#gnu-nano-in-vs-code-and-vscodium).
 - `linux_terminal_apps` selects [additional terminals](#other-terminals-ssh-and-tmux) for the four GNU nano shortcuts.
@@ -250,6 +252,23 @@ These need no rules at all. The positional remapping alone puts them on `[1]`.
 | Address bar | `Ctrl+L` | `Cmd+L` | `[1]+L` |
 | Toggle comment | `Ctrl+/` | `Cmd+/` | `[1]+/` |
 
+### Clicks with modifiers
+
+Use the printed Left Control key with a primary click. The Linux profiles
+already turn it into Command, so the pointer needs no separate remapping.
+
+| Printed keys | Expected action with default app settings |
+|---|---|
+| Control+click on a browser link | Open a background tab |
+| Control+Shift+click on a browser link | Open a foreground tab |
+| Shift+click on a browser link | Open a window |
+| Control+click in Finder | Toggle one item in the selection |
+| Shift+click in Finder list view | Extend the selection to that row |
+| Control+click on a symbol in VS Code or VSCodium | Go to definition if the language service supports it |
+
+Custom mouse settings can change these actions. With `Linux (except UTM)`,
+the host forwards the physical modifiers while UTM is focused.
+
 ### Text navigation
 
 Hold Shift with Home, End, Ctrl+Home or Ctrl+End to extend the selection.
@@ -268,10 +287,10 @@ require an actual Insert key.
 | Document start / end | `Ctrl+Home` / `Ctrl+End` | `Cmd+↑/↓` | `[1]+Fn+←/→` |
 | Paragraph boundaries in TextEdit, Notes text areas and supported browsers | `Ctrl+↑/↓` | `Option+↑/↓` | `[1]+↑/↓`, add Shift to select |
 
-In Chrome, Chromium, Firefox and Safari, Home and End scroll to the top
+In Chrome, Chromium, Brave, Firefox and Safari, Home and End scroll to the top
 and bottom when Karabiner reports page focus (`AXWebArea`). Ctrl+Home and
 Ctrl+End do the same there. Safari uses Command+Up/Down for page scrolling.
-Chrome, Chromium and Firefox use native Home/End. In text fields and when
+Chrome, Chromium, Brave and Firefox use native Home/End. In text fields and when
 the focus role is unavailable, the table above applies. Shift selection
 shortcuts stay the same. In Notes, the paragraph shortcut applies only
 when the note body has focus (`AXTextArea`).
@@ -795,7 +814,8 @@ can interpret the keys independently.
 
 ## Manual macOS settings
 
-The installer cannot set these. The verifier checks them.
+The installer leaves these settings alone. The verifier checks them.
+An [optional tool](#preview-macos-shortcut-changes) covers Mission Control and Input Sources.
 
 | Pane | Setting |
 |---|---|
@@ -822,6 +842,32 @@ do not. Every arrow key carries the function bit, so `Ctrl+↑` and `fn+Ctrl+↑
 are indistinguishable to macOS. Left enabled, they silently swallow the
 `Control`+arrow events Karabiner sends to your terminal, breaking word movement
 and history search with no visible cause.
+
+### Preview macOS shortcut changes
+
+Run `./scripts/manage-macos-shortcuts` without arguments for a read-only
+preview. It needs the Xcode Command Line Tools. The tool looks for the four
+enabled Mission Control actions on their original Control+arrows and proposes
+Command+Option+arrows. It also proposes turning off input switching on
+Control+Space or Control+Option+Space. Keep those shortcuts if you rely on
+them to change keyboard layouts. Windows > Halves remains manual.
+
+**Experimental.** The tool passed a save and restore test in a disposable
+macOS preferences domain. Live activation after login is still unverified.
+Close System Settings first. Use the same user account for both steps.
+
+```sh
+./scripts/manage-macos-shortcuts --apply
+# To undo, substitute the backup path printed when applying
+./scripts/manage-macos-shortcuts --restore "/path/to/shortcuts-example.plist"
+```
+
+The tool skips disabled and customized shortcuts, mismatched saved and live
+values, and targets occupied by another active symbolic shortcut. It backs up
+only affected entries in `~/.config/linux-keyboard-for-macos/backups/`.
+Restore refuses to overwrite a later edit to an affected entry. Sign out and
+back in after applying or restoring and run `./verify-macos-setup.sh`.
+Uninstalling the Karabiner profiles leaves these separate settings in place.
 
 ### Switching Spaces
 
@@ -864,6 +910,26 @@ To remove it, turn the option off, reinstall the profiles, remove the
 Accessibility entry and move the helper to Trash.
 
 ## Verification and tests
+
+### Explain a shortcut
+
+Use the printed Apple key names. Modifiers default to the left side.
+`Delete` means the key marked ⌫ and `Forward Delete` means ⌦.
+
+```sh
+./scripts/explain-shortcut --app terminal Ctrl+Left
+./scripts/explain-shortcut --app vscode Globe+Left
+./scripts/explain-shortcut --app chrome-beta --role AXWebArea Globe+Right
+./scripts/explain-shortcut --app utm --profile 'Linux (except UTM)' Ctrl+Click
+```
+
+The diagnostic reads the project rules and local options, warns about a
+missing or different installed profile, and shows the held modifiers and
+expected output. It can also show terminal bytes and matching editor bindings.
+Use `--layout ABC`, `--standard` for standard F-keys or `--role AXTextArea`
+for a text field. The defaults assume U.S. input, media keys and unknown
+focus. This predicts one shortcut at a time. It does not collect keystrokes,
+execute mapped actions or detect interception by another app.
 
 ### Short physical check
 
@@ -917,6 +983,34 @@ Double-click the generated word, press physical Left Control+Shift+C, then
 Left Control+Shift+V. This replaces the clipboard, including a shared VM
 clipboard. The checker compares the pasted word with the generated token
 and records only the outcome. Escape cancels the check.
+
+### Optional terminal Home and End
+
+For Vim, less and other full-screen programs, set `"terminal_home_end": true`
+in [local settings](#local-settings-and-additional-vm-clients), rerun
+`./install-karabiner-config.sh Linux` and open a fresh shell. Install the
+[shell bindings](#shell-bindings) on each machine where you want prompt
+support. They accept xterm sequences and the forms tmux can send instead.
+
+Home and End (also Globe+Left/Right) now send `ESC O H` and `ESC O F` in
+Apple Terminal and the apps selected in `linux_terminal_apps` on U.S. and
+ABC layouts. VS Code and VSCodium send those bytes directly when the
+integrated terminal has focus. This option is independent of the GNU nano
+settings. Ctrl+A and Ctrl+E keep working. To revert, set the option to
+`false` and reinstall.
+
+```sh
+./scripts/check-terminal --home-end
+./scripts/check-terminal-sessions --home-end
+./scripts/check-terminal-sessions --home-end --tmux
+./scripts/check-terminal-sessions --home-end --ssh user@host --tmux
+./scripts/check-terminal-sessions --nano-full --home-end
+```
+
+The first command checks the two physical shortcuts. The default 38-key
+check expects the original Ctrl+A/E bytes. The session checks inject bytes
+directly into Bash, zsh, Vim Insert mode and less, or into GNU nano with
+`--nano-full`. In less, End shows the last row and Home returns to the first.
 
 ### SSH, tmux, Vim and nano checks
 
@@ -1147,6 +1241,12 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-desktop chrome
 ./scripts/check-desktop chrome-beta
 ./scripts/check-desktop brave
+./scripts/check-desktop chrome-clicks
+./scripts/check-desktop chrome-beta-clicks
+./scripts/check-desktop brave-clicks
+./scripts/check-desktop finder-clicks
+./scripts/check-desktop code-clicks
+./scripts/check-desktop codium-clicks
 ./scripts/check-desktop chrome-editing
 ./scripts/check-desktop chrome-beta-editing
 ./scripts/check-desktop brave-editing
@@ -1173,9 +1273,17 @@ reload, Find, address focus, history navigation, tab switching and movement,
 window closing, source, downloads and history. If Brave asks to close all
 tabs, the checker verifies the dialog and cancels it.
 
+The `-clicks` checks use temporary links, folders or a JavaScript file.
+These checks move the pointer and send clicks through the macOS session.
+The checker verifies the active fixture title and the app under the pointer
+before clicking. Use a disposable session and leave the mouse and keyboard
+alone during the check.
+
 The browser editing checks verify the focus role, caret,
 selection and word deletion in single-line and multiline fields, paragraph
 movement and selection in multiline fields, then page scrolling.
+They also check movement, selection and word deletion in a local editable
+HTML block with bold text. Custom web editors may handle keys differently.
 Chrome, Chrome Beta and Brave use temporary profiles with
 the apps in `/Applications`. Safari and Firefox open a local test page in
 your browser, which may record it in history. Finish any first-run prompts
@@ -1257,7 +1365,8 @@ setup not stored in a file you control.
   keyboards. Use Fn+arrows for navigation and the number shortcuts for
   screenshots. In terminal apps, `Fn+←/→` maps to
   `Ctrl+A/E` so it works at Bash and Zsh prompts without dotfile changes. That
-  mapping is not a universal Home/End replacement inside Vim, less or tmux.
+  mapping can behave differently in Vim, less or tmux. Try the
+  [optional terminal setting](#optional-terminal-home-and-end) for these programs.
 * Alt+Tab uses the macOS app switcher. Alt+backtick switches windows
   within the current app. A single switcher listing every window across
   apps requires a separate utility such as [AltTab](https://github.com/lwouis/alt-tab-macos).

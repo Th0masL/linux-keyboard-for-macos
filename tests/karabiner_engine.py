@@ -180,13 +180,13 @@ def base_cases(passthrough):
         for key in ("g", "h", "n", "left_shift+n", "left_shift+k", "left_shift+slash"):
             yield app, "left_control+" + key, "left_command+" + key
 
-    for app in ("com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.sublimetext.4"):
+    for app in ("com.apple.Safari", "com.google.Chrome", "com.brave.Browser", "org.mozilla.firefox", "com.sublimetext.4"):
         for edge, line, doc in (("home", "left_arrow", "up_arrow"), ("end", "right_arrow", "down_arrow")):
             for source in (edge, "fn+" + line):
                 for shift in ("", "left_shift+"):
                     yield app, shift + source, "left_command+" + shift + line
                     yield app, "left_control+" + shift + source, "left_command+" + shift + doc
-                    if app in ("com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox"):
+                    if app != "com.sublimetext.4":
                         for role in ("AXWebArea", "AXTextField", "AXTextArea"):
                             page = role == "AXWebArea" and not shift
                             for modifier, arrow in (("", line), ("left_control+", doc)):
@@ -463,10 +463,19 @@ def normalized(expected):
     return result
 
 
+OPTIONAL_SETTINGS = {
+    "exclude": ["com.google.Chrome", "com.vmware.fusion"], "tap_super": True,
+    "spotlight_clipboard": True, "workspace_page_keys": True,
+    "pinned": {"1": "com.apple.Terminal"}, "rectangle_displays": True,
+    "terminal_home_end": True, "linux_terminal_keys": True, "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty"],
+}
+
 def optional_cases(passthrough):
     for app in ("com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
                 "com.github.wez.wezterm", "net.kovidgoyal.kitty"):
         yield from terminal_options(app)
+        for key, suffix in (("home", "h"), ("end", "f"), ("fn+left_arrow", "h"), ("fn+right_arrow", "f")):
+            yield app, key, "escape left_shift+o left_shift+" + suffix
     yield "org.alacritty", "left_control+delete_or_backspace", "left_control+w"
     yield from desktop_options(passthrough)
 
@@ -548,14 +557,11 @@ def main():
     profiles = json.loads(CONFIG.read_text())["profiles"]
     failures = 0
     customize = runpy.run_path(str(CONFIG.parents[1] / "scripts/manage-karabiner-profile"))["customize"]
-    settings = {"exclude": ["com.google.Chrome", "com.vmware.fusion"], "tap_super": True, "spotlight_clipboard": True, "workspace_page_keys": True,
-                "pinned": {"1": "com.apple.Terminal"}, "rectangle_displays": True,
-                "linux_terminal_keys": True, "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty"]}
     for name in ("Linux", "Linux (except UTM)"):
         profile, = [p for p in profiles if p["name"] == name]
         with tempfile.TemporaryDirectory() as folder:
             failures += run(engine, profile, Path(folder))
-        customize(profile, name.endswith("(except UTM)"), settings)
+        customize(profile, name.endswith("(except UTM)"), OPTIONAL_SETTINGS)
         print("With local options:", end=" ", flush=True)
         with tempfile.TemporaryDirectory() as folder:
             failures += run(engine, profile, Path(folder), optional_cases)

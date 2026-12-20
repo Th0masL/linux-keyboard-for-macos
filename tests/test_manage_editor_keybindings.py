@@ -115,6 +115,17 @@ class EditorKeybindingManagerTests(unittest.TestCase):
 
         self.reference.write_text(json.dumps(bindings, indent=2) + "\n", encoding="utf-8")
 
+    def test_optional_home_end_only_changes_integrated_terminals(self):
+        manager.REFERENCE = ROOT / "config/vscode-keybindings.json"
+        original = manager.reference_bindings()
+        manager.OPTIONS.write_text('{"terminal_home_end":true}')
+        changed = manager.reference_bindings()
+        self.assertEqual([b for b in changed if b not in original],
+                         [self.binding("home", "\x1bOH"), self.binding("end", "\x1bOF")])
+        manager.OPTIONS.write_text('{"terminal_home_end":1}')
+        with self.assertRaises(ValueError):
+            manager.reference_bindings()
+
     def test_linux_keys_are_scoped_and_reversible(self):
         manager.REFERENCE = ROOT / "config/vscode-keybindings.json"
         for path in (self.code, self.codium):

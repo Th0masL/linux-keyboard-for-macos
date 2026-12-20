@@ -71,6 +71,7 @@ class InstallationTests(unittest.TestCase):
                     live.write_text(json.dumps(content))
                     new_options = json.loads(example)
                     new_options["tap_super"] = True
+                    new_options["terminal_home_end"] = True
                     new_options["linux_terminal_keys"] = True
                     new_options["linux_editor_terminal_keys"] = True
                     options.write_text(json.dumps(new_options))
@@ -83,6 +84,8 @@ class InstallationTests(unittest.TestCase):
             self.assertIn("Apple_Terminal:*|vscode:*", (options.parent / "zshrc.zsh").read_text())
             for profile in json.loads(live.read_text())["profiles"]:
                 if profile["name"].startswith("Linux"):
+                    self.assertTrue(any("terminal: xterm Home and End" in rule["description"]
+                                        for rule in profile["complex_modifications"]["rules"]))
                     self.assertTrue(any("terminal: Linux word deletion" in rule["description"]
                                         for rule in profile["complex_modifications"]["rules"]))
             self.assertEqual(run(manager, "active"), "Linux (except UTM)")
