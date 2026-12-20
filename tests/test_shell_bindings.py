@@ -322,8 +322,9 @@ class ShellTests(unittest.TestCase):
     def exercise(self, shell, startup, linux_keys=False):
         if linux_keys:
             self.directory.mkdir(parents=True)
-            (self.directory / "options.json").write_text('{"linux_terminal_keys": true}')
-            self.env["TERM_PROGRAM"] = "Apple_Terminal"
+            program = self.env.setdefault("TERM_PROGRAM", "Apple_Terminal")
+            setting = "linux_editor_terminal_keys" if program == "vscode" else "linux_terminal_keys"
+            (self.directory / "options.json").write_text(json.dumps({setting: True}))
         if startup == ".inputrc":
             shutil.copyfile(ROOT / "config/inputrc-snippet", self.home / startup)
             self.env["INPUTRC"] = str(self.home / startup)
@@ -377,6 +378,15 @@ PS1='READY> '
 
     def test_linux_keys_bash(self):
         self.exercise("bash", ".bashrc", True)
+
+    def test_editor_terminal_bash(self):
+        self.env["TERM_PROGRAM"] = "vscode"
+        self.exercise("bash", ".bashrc", True)
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh unavailable")
+    def test_editor_terminal_zsh(self):
+        self.env["TERM_PROGRAM"] = "vscode"
+        self.exercise("zsh", ".zshrc", True)
 
     @unittest.skipUnless(shutil.which("zsh"), "zsh unavailable")
     def test_linux_keys_zsh(self):

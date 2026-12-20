@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-# Optional xterm sequences for Apple Terminal.
-if [ -n "${BASH_VERSION:-}" ] && [ "${TERM_PROGRAM:-}" = Apple_Terminal ]; then
+# Optional xterm sequences for the selected terminal applications.
+if [ -n "${BASH_VERSION:-}" ]; then
   case $- in
     *i*)
       bind '"\e\C-?": unix-word-rubout'

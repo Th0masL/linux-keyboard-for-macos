@@ -176,6 +176,7 @@ All settings are optional. Save a JSON object in
   "pinned": {"1": "com.apple.finder", "2": "com.apple.Terminal"},
   "tap_super": false,
   "linux_terminal_keys": false,
+  "linux_editor_terminal_keys": false,
   "rectangle_displays": false,
   "disable_groups": []
 }
@@ -193,6 +194,7 @@ All settings are optional. Save a JSON object in
   for Super+Shift+Left/Right to move to the previous/next display.
   Enable this only if you already use Rectangle.
 - `linux_terminal_keys` enables [GNU nano shortcuts in Apple Terminal](#optional-gnu-nano-shortcuts-in-apple-terminal).
+- `linux_editor_terminal_keys` enables the [same shortcuts in VS Code and VSCodium terminals](#gnu-nano-in-vs-code-and-vscodium).
 - `disable_groups` removes groups of Karabiner rules from both profiles.
   Names are `browser`, `finder`, `terminal`, `window`, `editing`, `fkeys`,
   `Sublime Text`, `JetBrains macOS keymap` and `VS Code and VSCodium`.
@@ -833,6 +835,29 @@ In stock Pico, use Ctrl+W followed by Ctrl+Y for file start or Ctrl+V for
 file end. To cut a word, start with no active mark, press Ctrl+Shift+6,
 move by word, **check the selection**, then press Ctrl+K. An existing mark
 can turn that sequence into a whole-line cut.
+
+#### GNU nano in VS Code and VSCodium
+
+Set `"linux_editor_terminal_keys": true` in the same options file to enable
+the four sequences in both integrated terminals. This option is independent
+of `linux_terminal_keys`. To enable both, merge these fields into your existing
+`~/.config/linux-keyboard-for-macos/options.json`.
+
+```json
+{
+  "linux_terminal_keys": true,
+  "linux_editor_terminal_keys": true
+}
+```
+
+Run the two installation commands above. Open a new integrated terminal
+and run `./scripts/check-terminal-sessions --linux-keys` to check GNU nano,
+then `./scripts/check-terminal --linux-keys` to verify the physical keys.
+VS Code and VSCodium send the sequences directly when the terminal has focus.
+The editor text area keeps its normal bindings. Bash and zsh select their
+matching bindings using `TERM_PROGRAM=vscode`. Check the editor in remote
+sessions too. Every program in the integrated terminal receives these keys,
+including SSH clients. Leave this option off for Pico.
 
 ### Repository checks
 

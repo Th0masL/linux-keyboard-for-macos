@@ -269,6 +269,7 @@ class KarabinerProfileManagerTests(unittest.TestCase):
     def test_reject_invalid_settings_before_writing(self):
         for options in ({"pinned": {"2": "com.Test;exit"}}, {"pinned": {"10": "a.b"}},
                         {"tap_super": 1}, {"linux_terminal_keys": "yes"},
+                        {"linux_editor_terminal_keys": 1},
                         {"exclude": [".*"]}, {"disable_groups": ["UTM"]},
                         {"unknown": "flag"}, {"rectangle_displays": 1}, {"terminal": "a.b; exit"}):
             manager.write_json(manager.OPTIONS, options)

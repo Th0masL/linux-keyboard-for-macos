@@ -394,14 +394,13 @@ echo "[6/6] VS Code and VSCodium"
 # those need opposite behaviour for the same keys. So VS Code carries its own
 # bindings, scoped with "when" clauses. vscode-keybindings.json in this repo is
 # the reference copy.
-REF="$HERE/config/vscode-keybindings.json"
 EDITOR_MANAGER="$HERE/scripts/manage-editor-keybindings"
 
 check_code_bindings() {
   local label="$1" config="$2" audit_output n MISSING leak
   if [[ ! -f "$config" ]]; then
     warn "no $label keybindings.json" \
-         "copy $REF to \"$config\" (skip if you do not use $label)"
+         "run ./scripts/manage-editor-keybindings install (skip if you do not use $label)"
     return
   elif [[ ! -x "$EDITOR_MANAGER" ]]; then
     warn "editor key-binding manager is missing" "expected executable at $EDITOR_MANAGER"
@@ -424,7 +423,7 @@ check_code_bindings() {
       [[ -n "$line" ]] && printf '        missing: %s\n' "$line"
     done <<< "$MISSING"
     bad "$label is missing some reference bindings (listed above)" \
-        "copy $REF over \"$config\""
+        "run ./scripts/manage-editor-keybindings install"
   fi
 
   # A binding with no "when" applies in the terminal too, which would break

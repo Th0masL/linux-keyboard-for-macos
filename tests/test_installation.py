@@ -69,9 +69,11 @@ class InstallationTests(unittest.TestCase):
                     settings = json.loads(example)
                     settings["tap_super"] = True
                     settings["linux_terminal_keys"] = True
+                    settings["linux_editor_terminal_keys"] = True
                     options.write_text(json.dumps(settings))
             self.assertIn("Apple_Terminal", (options.parent / "bashrc.bash").read_text())
             self.assertIn("Apple_Terminal", (options.parent / "zshrc.zsh").read_text())
+            self.assertIn("Apple_Terminal|vscode", (options.parent / "zshrc.zsh").read_text())
             for profile in json.loads(live.read_text())["profiles"]:
                 if profile["name"].startswith("Linux"):
                     self.assertTrue(any("Apple Terminal Linux" in rule["description"]

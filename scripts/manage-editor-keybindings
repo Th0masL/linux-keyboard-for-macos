@@ -16,6 +16,7 @@ from typing import Any
 
 
 HERE = Path(__file__).resolve().parent
+OPTIONS = Path.home() / ".config/linux-keyboard-for-macos/options.json"
 REFERENCE = HERE.parent / "config/vscode-keybindings.json"
 STATE = (
     Path.home()
@@ -249,9 +250,28 @@ def detected_targets(state: dict[str, Any]) -> list[tuple[str, Path]]:
     return targets
 
 
+def reference_bindings() -> list[dict[str, Any]]:
+    bindings = parse_bindings(REFERENCE.read_text(encoding="utf-8"), REFERENCE)
+    if not OPTIONS.is_file():
+        return bindings
+    settings = json.loads(OPTIONS.read_bytes())
+    if not isinstance(settings, dict) or not isinstance(settings.get("linux_editor_terminal_keys", False), bool):
+        raise ValueError(f"expected boolean linux_editor_terminal_keys in {OPTIONS}")
+    if not settings.get("linux_editor_terminal_keys"):
+        return bindings
+    sequences = {"cmd+backspace": "\x1b\x7f", "cmd+delete": "\x1b[3;5~",
+                 "cmd+home": "\x1b[1;5H", "cmd+end": "\x1b[1;5F"}
+    bindings = [item for item in bindings
+                if item.get("when") != "terminalFocus" or item.get("key") not in sequences]
+    bindings.extend({"key": key, "command": "workbench.action.terminal.sendSequence",
+                     "args": {"text": text}, "when": "terminalFocus"}
+                    for key, text in sequences.items())
+    return bindings
+
+
 def install() -> int:
     reference_text = REFERENCE.read_text(encoding="utf-8")
-    reference = parse_bindings(reference_text, REFERENCE)
+    reference = reference_bindings()
     state = read_state()
     targets = detected_targets(state)
     if not targets:
@@ -392,7 +412,7 @@ def uninstall() -> int:
 
 
 def check() -> int:
-    reference = parse_bindings(REFERENCE.read_text(encoding="utf-8"), REFERENCE)
+    reference = reference_bindings()
     state = read_state()
     failures = 0
     targets = detected_targets(state)
@@ -424,7 +444,7 @@ def check() -> int:
 
 
 def audit(path: Path) -> int:
-    reference = parse_bindings(REFERENCE.read_text(encoding="utf-8"), REFERENCE)
+    reference = reference_bindings()
     bindings = parse_bindings(path.read_text(encoding="utf-8"), path)
 
     def projected(binding: dict[str, Any]) -> dict[str, Any]:

@@ -82,6 +82,7 @@ class EditorKeybindingManagerTests(unittest.TestCase):
         self.code = self.root / "Code/User/keybindings.json"
         self.codium = self.root / "VSCodium/User/keybindings.json"
         manager.REFERENCE = self.reference
+        manager.OPTIONS = self.root / "options.json"
         manager.STATE = self.state
         manager.EDITORS = {"VS Code": self.code, "VSCodium": self.codium}
         self.write_reference([self.binding("cmd+c", "\u0003")])
@@ -102,6 +103,31 @@ class EditorKeybindingManagerTests(unittest.TestCase):
         import json
 
         self.reference.write_text(json.dumps(bindings, indent=2) + "\n", encoding="utf-8")
+
+    def test_linux_keys_are_scoped_and_reversible(self):
+        manager.REFERENCE = ROOT / "config/vscode-keybindings.json"
+        for path in (self.code, self.codium):
+            path.parent.mkdir(parents=True)
+            path.write_text('[{"key":"ctrl+9","command":"custom"}]\n')
+        manager.install()
+        before = self.code.read_text()
+        manager.OPTIONS.write_text('{"linux_editor_terminal_keys":true}')
+        self.assertEqual(manager.check(), 1)
+        manager.install()
+        self.assertEqual(manager.check(), 0)
+        for path in (self.code, self.codium):
+            bindings = manager.parse_bindings(path.read_text(), path)
+            for key, text in (("cmd+backspace", "\x1b\x7f"), ("cmd+delete", "\x1b[3;5~"),
+                              ("cmd+home", "\x1b[1;5H"), ("cmd+end", "\x1b[1;5F")):
+                self.assertEqual([item for item in bindings if item.get("key") == key
+                                  and item.get("when") == "terminalFocus"], [self.binding(key, text)])
+            original = manager.parse_bindings(before, path)
+            self.assertEqual([b for b in bindings if b.get("when") != "terminalFocus"],
+                             [b for b in original if b.get("when") != "terminalFocus"])
+        manager.OPTIONS.unlink()
+        manager.install()
+        self.assertEqual(self.code.read_text(), before)
+        self.assertEqual(self.codium.read_text(), before)
 
     def test_crlf_survives_reinstall_and_uninstall(self) -> None:
         self.code.parent.mkdir(parents=True)

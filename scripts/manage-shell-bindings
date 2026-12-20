@@ -177,8 +177,15 @@ def binding_data(shell: str, source: str) -> bytes:
     options = DIRECTORY / "options.json"
     if source != "inputrc-snippet" and options.is_file():
         settings = json.loads(options.read_bytes())
+        programs = []
         if settings.get("linux_terminal_keys") is True and "terminal" not in settings.get("disable_groups", []):
-            data += (CONFIG / f"apple-terminal.{shell}").read_bytes()
+            programs.append("Apple_Terminal")
+        if settings.get("linux_editor_terminal_keys") is True:
+            programs.append("vscode")
+        if programs:
+            data += b'\ncase "${TERM_PROGRAM:-}" in\n' + "|".join(programs).encode() + b")\n"
+            data += (CONFIG / f"terminal-keys.{shell}").read_bytes()
+            data += b"\n;;\nesac\n"
     return data
 
 

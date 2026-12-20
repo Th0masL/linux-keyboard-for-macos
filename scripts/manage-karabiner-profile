@@ -106,7 +106,7 @@ def linux_terminal_rule() -> dict[str, Any]:
 def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) -> None:
     """Apply local choices to a fresh copy. Keep the repository portable."""
     known = {"exclude", "pinned", "tap_super", "disable_groups", "terminal", "rectangle_displays",
-             "linux_terminal_keys"}
+             "linux_terminal_keys", "linux_editor_terminal_keys"}
     unknown = settings.keys() - known
     if unknown:
         raise ValueError(f"unknown options in {OPTIONS}: {sorted(unknown)}")
@@ -136,6 +136,8 @@ def customize(profile: dict[str, Any], variant: bool, settings: dict[str, Any]) 
     linux_keys = settings.get("linux_terminal_keys", False)
     if not isinstance(linux_keys, bool):
         raise ValueError("linux_terminal_keys must be a boolean")
+    if not isinstance(settings.get("linux_editor_terminal_keys", False), bool):
+        raise ValueError("linux_editor_terminal_keys must be a boolean")
     if linux_keys:
         rules.insert(1 if variant else 0, linux_terminal_rule())
 
