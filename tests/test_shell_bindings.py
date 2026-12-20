@@ -116,6 +116,22 @@ class ShellTests(unittest.TestCase):
         rc.write_text("zstyle '*' word-style standard\n")
         self.assertIn(".zshrc:1  zstyle", self.manage("install", "zsh"))
 
+    @unittest.skipUnless(os.uname().sysname == "Darwin" and Path("/usr/bin/pico").exists(),
+                         "requires Apple's Pico")
+    def test_pico_recommendation_uses_path_without_starting_editor(self):
+        executable = self.home / "nano"
+        executable.symlink_to("/usr/bin/pico")
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+        output = self.manage("install", "zsh")
+        self.assertIn("brew install nano", output)
+        self.assertIn("check-terminal-sessions --linux-keys", output)
+        self.assertNotIn("brew install nano", self.manage("check", "zsh", success=False))
+        executable.unlink()
+        executable.write_text('#!/bin/sh\ntouch "$HOME/editor-started"\n')
+        executable.chmod(0o700)
+        self.assertNotIn("brew install nano", self.manage("install", "zsh"))
+        self.assertFalse((self.home / "editor-started").exists())
+
     def test_decline_and_preserve_symlink(self):
         target = self.home / "dotfile"
         target.write_text("# custom\n")
@@ -303,7 +319,11 @@ class ShellTests(unittest.TestCase):
         self.assertEqual([line for line in lines if line.startswith('"')],
                          [line.strip()[6:-1] for line in bash.splitlines() if "bind '" in line])
 
-    def exercise(self, shell, startup):
+    def exercise(self, shell, startup, linux_keys=False):
+        if linux_keys:
+            self.directory.mkdir(parents=True)
+            (self.directory / "options.json").write_text('{"linux_terminal_keys": true}')
+            self.env["TERM_PROGRAM"] = "Apple_Terminal"
         if startup == ".inputrc":
             shutil.copyfile(ROOT / "config/inputrc-snippet", self.home / startup)
             self.env["INPUTRC"] = str(self.home / startup)
@@ -340,12 +360,27 @@ PS1='READY> '
                 output += os.read(master, 4096)
 
         send(b"source ./init")
+        if linux_keys:
+            for keys, expected in [
+                (b"emit one two-three\x1b\x7fX", "one X"),
+                (b"emit one two\x1b[1;5D\x1b[3;5~X", "one X"),
+                (b"one two\x1b[1;5Hemit \x1b[1;5FX", "one twoX"),
+            ]:
+                send(keys)
+                self.assertEqual((self.home / "results").read_text().splitlines()[-1], expected, keys)
         for keys, expected in SESSIONS["SHELL_CASES"]:
             send(keys)
             self.assertEqual((self.home / "results").read_text().splitlines()[-1], expected, keys)
 
     def test_bash(self):
         self.exercise("bash", ".bashrc")
+
+    def test_linux_keys_bash(self):
+        self.exercise("bash", ".bashrc", True)
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh unavailable")
+    def test_linux_keys_zsh(self):
+        self.exercise("zsh", ".zshrc", True)
 
     def test_inputrc(self):
         self.exercise("bash", ".inputrc")
@@ -363,10 +398,14 @@ PS1='READY> '
 
     @unittest.skipUnless(shutil.which("nano"), "nano unavailable")
     def test_nano_mark_and_navigation(self):
-        # macOS also ships a Pico alias named nano.
-        if os.uname().sysname == "Darwin":
-            self.skipTest("use --nano explicitly with GNU nano on macOS")
-        SESSIONS["run"]("nano", None, None)
+        result = subprocess.run([ROOT / "scripts/check-terminal-sessions", "--nano-only"],
+                                capture_output=True, text=True, timeout=40)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS Ctrl+Shift+6 mark and Ctrl+K cut", result.stdout)
+        self.assertIn("PASS Ctrl+U paste", result.stdout)
+        self.assertIn("opened search", result.stdout)
+        self.assertIn("left the word intact", result.stdout)
+        self.assertNotIn("PASS vim", result.stdout)
 
     @unittest.skipUnless(shutil.which("tmux"), "tmux unavailable")
     def test_tmux(self):

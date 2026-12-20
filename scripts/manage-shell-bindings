@@ -172,6 +172,16 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def binding_data(shell: str, source: str) -> bytes:
+    data = (CONFIG / source).read_bytes()
+    options = DIRECTORY / "options.json"
+    if source != "inputrc-snippet" and options.is_file():
+        settings = json.loads(options.read_bytes())
+        if settings.get("linux_terminal_keys") is True and "terminal" not in settings.get("disable_groups", []):
+            data += (CONFIG / f"apple-terminal.{shell}").read_bytes()
+    return data
+
+
 def write(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
@@ -227,7 +237,7 @@ def manage(action: str, selected: str) -> int:
                 raise ValueError(f"refusing to overwrite unmanaged file: {dest}")
             if entry and not created and digest(current) != entry["files"][name]:
                 raise ValueError(f"managed file edited: {dest}. Restore it before retrying.")
-            data = (CONFIG / source).read_bytes() if action != "uninstall" else b""
+            data = binding_data(shell, source) if action != "uninstall" else b""
             if action == "check":
                 if created or current != data:
                     raise ValueError(f"missing or outdated bindings in {dest}")

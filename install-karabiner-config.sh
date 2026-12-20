@@ -41,6 +41,24 @@ if [[ ! -x "$CLI" ]]; then
 fi
 DEFAULT_PROFILE="Linux"
 SHELL_MANAGER="$HERE/scripts/manage-shell-bindings"
+
+recommend_gnu_nano() {
+  # Pico can open the editor even with --version. Compare executables instead.
+  local editor
+  [[ "$(uname -s)" == Darwin ]] || return 0
+  editor="$(type -P nano)" || return 0
+  [[ "$editor" -ef /usr/bin/pico ]] || return 0
+  echo
+  echo "Optional GNU nano support"
+  echo "$editor currently opens Apple's Pico. GNU nano supports Linux word deletion and file navigation in Apple Terminal."
+  echo "To install GNU nano with Homebrew, run 'brew install nano' (https://formulae.brew.sh/formula/nano)."
+  if [[ -x /opt/homebrew/bin/nano || -x /usr/local/bin/nano ]]; then
+    echo "Another nano is already present. Check 'type -a nano' and put GNU nano's directory before /usr/bin in PATH."
+  fi
+  echo "Open a new terminal and run ./scripts/check-terminal-sessions --linux-keys from this repository."
+  echo "Keep linux_terminal_keys off until the test passes. See README.md for setup."
+}
+
 case "${1:-}" in
   --preview)
     "$GENERATOR" --check
@@ -49,7 +67,11 @@ case "${1:-}" in
   --install-shell-bindings|--check-shell-bindings|--uninstall-shell-bindings)
     action="${1#--}"
     shift
-    exec "$SHELL_MANAGER" "${action%-shell-bindings}" "$@"
+    "$SHELL_MANAGER" "${action%-shell-bindings}" "$@"
+    if [[ "$action" == install-shell-bindings ]]; then
+      recommend_gnu_nano
+    fi
+    exit 0
     ;;
 esac
 
@@ -183,6 +205,7 @@ echo
 "$APPKIT_BINDINGS" install
 echo
 "$EDITOR_BINDINGS" install
+recommend_gnu_nano
 echo
 echo "Verifying the installed configuration..."
 VERIFY_RC=0

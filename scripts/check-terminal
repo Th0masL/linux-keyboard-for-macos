@@ -48,15 +48,24 @@ def read_key(fd: int) -> bytes:
     return data
 
 
-def run(fd: int, rows: list[str]) -> None:
+LINUX_KEYS = [
+    ("Left Control + Delete (backspace)", b"\x1b\x7f"),
+    ("Left Control + Globe/Fn + Delete", b"\x1b[3;5~"),
+    ("Left Control + Globe/Fn + Left", b"\x1b[1;5H"),
+    ("Left Control + Globe/Fn + Right", b"\x1b[1;5F"),
+]
+
+
+def run(fd: int, rows: list[str], cases=CASES) -> None:
     def line(text: str) -> None:
         print(text, end="\r\n", flush=True)
 
     line("Terminal Check   /   Use the printed Mac key labels.")
     line("Tap each shortcut once. Esc exits. Space skips after the first check.")
-    line("If Control+C does nothing, exit and check the active profile.")
-    for i, (prompt, expected) in enumerate(CASES, 1):
-        line(f"[{i:02}/{len(CASES)}]  {prompt}")
+    if cases is CASES:
+        line("If Control+C does nothing, exit and check the active profile.")
+    for i, (prompt, expected) in enumerate(cases, 1):
+        line(f"[{i:02}/{len(cases)}]  {prompt}")
         mismatch = None
         while True:
             actual = read_key(fd)
@@ -156,6 +165,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, help="write per-shortcut results as TSV")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--linux-keys", action="store_true", help="test the four optional Apple Terminal shortcuts")
     mode.add_argument("--desktop", action="store_true", help="macOS Desktop Check, fixed output chords only")
     mode.add_argument("--clipboard", action="store_true", help="test copying and pasting a fresh token")
     args = parser.parse_args()
@@ -176,12 +186,12 @@ def main() -> int:
         elif args.clipboard:
             clipboard(fd, rows)
         else:
-            run(fd, rows)
+            run(fd, rows, LINUX_KEYS if args.linux_keys else CASES)
     finally:
         termios.tcsetattr(fd, termios.TCSAFLUSH, original)
 
     passed = sum(row.startswith("PASS") for row in rows)
-    total = 1 if args.clipboard else len(CASES)
+    total = 1 if args.clipboard else len(LINUX_KEYS if args.linux_keys else CASES)
     print(f"{passed}/{total} passed, {len(rows)} checked.")
     if args.report:
         header = "Result\tShortcut\tExpected\tReceived" if args.clipboard else (

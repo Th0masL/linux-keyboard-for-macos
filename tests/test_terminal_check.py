@@ -57,6 +57,13 @@ class TerminalCheckTests(unittest.TestCase):
         rows = self.exercise([(b"\r\n\r\nKeyboard", b"private text")], 1, "--clipboard")
         self.assertEqual(rows, ["FAIL\tCopy then paste\ttest token\tmismatch"])
 
+    def test_linux_keys(self):
+        values = [b"\x1b\x7f", b"\x1b[3;5~", b"\x1b[1;5H", b"\x1b[1;5F"]
+        rows = self.exercise([(f"[{i:02}/4]".encode(), data)
+                              for i, data in enumerate(values, 1)], 0, "--linux-keys")
+        self.assertEqual(len(rows), 4)
+        self.assertTrue(all(row.startswith("PASS") for row in rows))
+
     def test_all_bytes(self):
         values = [bytes([x]) for x in [3, 1, 2, *range(4, 27), 30, 23]]
         values.extend([b"\x1b[3~", b"\x1bd", b"\x01", b"\x05"])

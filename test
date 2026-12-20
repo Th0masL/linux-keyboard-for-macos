@@ -23,7 +23,8 @@ PYTHON_TOOLS = [
     "scripts/manage-editor-keybindings",
 ]
 BASH_SCRIPTS = ["scripts/check-karabiner-engine", "scripts/check-desktop",
-                 "config/bashrc-snippet.bash", "install-karabiner-config.sh", "verify-macos-setup.sh"]
+                 "config/bashrc-snippet.bash", "config/apple-terminal.bash",
+                 "install-karabiner-config.sh", "verify-macos-setup.sh"]
 SH_SCRIPTS = ["generate-karabiner.sh"]
 
 
@@ -53,6 +54,7 @@ def main() -> int:
             run("Desktop Check type checking", ["swiftc", "-typecheck", "tests/desktop.swift"])
         if shutil.which("zsh"):
             run("Zsh syntax", ["zsh", "-n", "config/zshrc-snippet.zsh"])
+            run("Zsh Terminal syntax", ["zsh", "-n", "config/apple-terminal.zsh"])
         shellcheck = shutil.which("shellcheck")
         if shellcheck:
             run("ShellCheck", [shellcheck, *BASH_SCRIPTS, *SH_SCRIPTS])

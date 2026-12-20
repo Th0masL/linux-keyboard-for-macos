@@ -175,6 +175,7 @@ All settings are optional. Save a JSON object in
               "com.microsoft.rdc.macos", "com.apple.ScreenSharing"],
   "pinned": {"1": "com.apple.finder", "2": "com.apple.Terminal"},
   "tap_super": false,
+  "linux_terminal_keys": false,
   "rectangle_displays": false,
   "disable_groups": []
 }
@@ -191,6 +192,7 @@ All settings are optional. Save a JSON object in
 - `rectangle_displays` uses [Rectangle's URL actions](https://github.com/rxhanson/Rectangle#url-actions)
   for Super+Shift+Left/Right to move to the previous/next display.
   Enable this only if you already use Rectangle.
+- `linux_terminal_keys` enables [GNU nano shortcuts in Apple Terminal](#optional-gnu-nano-shortcuts-in-apple-terminal).
 - `disable_groups` removes groups of Karabiner rules from both profiles.
   Names are `browser`, `finder`, `terminal`, `window`, `editing`, `fkeys`,
   `Sublime Text`, `JetBrains macOS keymap` and `VS Code and VSCodium`.
@@ -745,7 +747,7 @@ Left Control+Shift+V. This replaces the clipboard, including a shared VM
 clipboard. The checker compares the pasted word with the generated token
 and records only the outcome. Escape cancels the check.
 
-### SSH, tmux, Vim and GNU nano checks
+### SSH, tmux, Vim and nano checks
 
 Run any of these from the repository. Replace `user@host` with an SSH
 destination that already accepts non-interactive logins.
@@ -754,16 +756,25 @@ destination that already accepts non-interactive logins.
 ./scripts/check-terminal-sessions
 ./scripts/check-terminal-sessions --tmux
 ./scripts/check-terminal-sessions --nano
+./scripts/check-terminal-sessions --nano-only
 ./scripts/check-terminal-sessions --ssh user@host
 ./scripts/check-terminal-sessions --ssh user@host --tmux
 ```
 
-The checker needs Python 3 on the client and Bash, zsh and Vim on the
-target. With `--tmux`, it starts a private server on the target using a
-temporary socket and an empty configuration. Supply `--tmux /path/to/tmux`
-if the executable is outside the target’s PATH. Add `--nano` on targets
-with GNU nano to exercise selection, cut, paste and navigation. Pico
-shipped as `nano` on some Macs has different behavior.
+Use `--nano-only` for an unattended check of the target's `nano` command,
+including Apple's Pico. It opens a scratch document in a temporary home,
+replays terminal bytes, saves with Ctrl+O and Enter, exits with Ctrl+X and
+compares the saved lines. It checks word movement, Delete, Home/End, mark,
+cut and paste. The two NOTE lines describe expected limitations. The project's
+Ctrl+Backspace sequence opens search and Ctrl+Globe+Backspace leaves the word
+intact. These results count as expected behavior for the test. Unexpected
+edits fail the check. Test Ctrl+Globe+Left/Right on the physical keyboard.
+
+The checker needs Python 3 on the client. The default suite uses Bash, zsh
+and Vim on the target. Add `--nano` to include the editor test. With
+`--tmux`, it starts a private server on the target using a temporary socket
+and an empty configuration. Supply `--tmux /path/to/tmux` if the executable
+is outside the target’s PATH.
 
 The checker sends the expected terminal bytes through a pseudo-terminal.
 It sources the repository’s shell snippets in temporary sessions, then
@@ -777,6 +788,51 @@ moves to the start of the next word in the Vim test and to the end of
 the current word in the shell test. The shell mappings for Home, End
 and Ctrl+Delete send Ctrl+A, Ctrl+E and Escape followed by d. In Vim,
 use Normal mode `0`, `$` and `dw` for line start, line end and word deletion.
+
+#### Optional GNU nano shortcuts in Apple Terminal
+
+Keep this setting off for macOS Pico. On some Macs `/usr/bin/nano` points
+to Pico. Pico can insert literal characters such as `5~` for the sequences
+below. When the installer detects Apple's Pico on your PATH, it recommends
+[GNU nano from Homebrew](https://formulae.brew.sh/formula/nano). Run
+`brew install nano` if needed. The installer leaves packages, PATH and
+Apple's system editor untouched. Open a new terminal, check `type -a nano`
+and make sure GNU nano is first on PATH. Then run `./scripts/check-terminal-sessions --linux-keys`. It saves and
+checks a scratch document using all four sequences.
+
+To opt in, add `"linux_terminal_keys": true` to the existing JSON object in
+`~/.config/linux-keyboard-for-macos/options.json`. If it doesn't exist, use
+`{"linux_terminal_keys": true}`. Run the following in a terminal on the Mac
+and open a fresh Apple Terminal window afterward.
+
+```sh
+./install-karabiner-config.sh --install-shell-bindings both
+./install-karabiner-config.sh Linux
+```
+
+| Physical shortcut | Terminal bytes | GNU nano | Bash and zsh prompt |
+|---|---|---|---|
+| Ctrl+Backspace | ESC DEL | Cut previous word | Delete previous word |
+| Ctrl+Globe+Backspace | ESC [ 3 ; 5 ~ | Cut next word | Delete next word |
+| Ctrl+Globe+Left | ESC [ 1 ; 5 H | File start | Line start |
+| Ctrl+Globe+Right | ESC [ 1 ; 5 F | File end | Line end |
+
+Run `./scripts/check-terminal --linux-keys` for the four physical keys.
+The default 36-key check expects the original deletion sequences.
+Ctrl+W still sends the search shortcut in nano.
+
+The option applies to **every tab in Apple Terminal** on U.S. and ABC layouts.
+Karabiner sees the terminal application. The foreground program interprets
+the bytes, so switching tabs needs no shared editor flag. SSH, tmux and other
+programs in those tabs receive the new sequences too. Prompt bindings rely
+on `TERM_PROGRAM=Apple_Terminal`. This option leaves VS Code, VSCodium and
+other terminal apps alone. Remove the setting and repeat both install steps
+to restore the defaults.
+
+In stock Pico, use Ctrl+W followed by Ctrl+Y for file start or Ctrl+V for
+file end. To cut a word, start with no active mark, press Ctrl+Shift+6,
+move by word, **check the selection**, then press Ctrl+K. An existing mark
+can turn that sequence into a whole-line cut.
 
 ### Repository checks
 

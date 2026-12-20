@@ -36,20 +36,24 @@ VIM_CASES = [
 ]
 
 
-# GNU nano names Ctrl+6 "Set Mark". Exercise selection, cut and paste
-# using only nano's private cutbuffer and a new scratch document.
+# Each edit starts on a fresh line. Inserting X exposes the cursor position.
 NANO_CASES = [
-    (b"one two" + LEFT + b"X", "one Xtwo"),
-    (b"one two" + LEFT + DELETE, "one wo"),
-    (b"one two\x01X\x05Y", "Xone twoY"),
-    (b"one two" + LEFT + b"\x1e\x05\x0bX\x15", "one Xtwo"),
+    ("Ctrl+Left", b"one two" + LEFT + b"X", "one Xtwo"),
+    ("Ctrl+Right", b"one two\x01" + RIGHT + b"X", "one Xtwo"),
+    ("Delete", b"one two" + LEFT + DELETE, "one wo"),
+    ("Home and End", b"one two\x01X\x05Y", "Xone twoY"),
+    ("Ctrl+Shift+6 mark and Ctrl+K cut", b"one two" + LEFT + b"\x1e\x05\x0bX", "one X"),
+    ("Ctrl+U paste", b"one two" + LEFT + b"\x1e\x05\x0bX\x15", "one Xtwo"),
+    ("Ctrl+Backspace (^W)", b"one two\x01\x17two\rX", "one Xtwo"),
+    ("Ctrl+Globe+Backspace (Esc d)", b"one two\x01\x1bdX", "Xone two"),
 ]
 
 
 def script(program, tmux):
     if program == "nano":
         setup = "touch results"
-        command = "nano -I results"
+        # Apple's nano is Pico and interprets GNU's -I differently.
+        command = "nano results"
     elif program == "vim":
         setup = "echo VIM_READY > results"
         command = "vim -Nu NONE -i NONE -n -N results"
@@ -86,7 +90,7 @@ printf 'END_RESULTS\\n'
 """
 
 
-def run(program, host, tmux):
+def run(program, host, tmux, linux_keys=False):
     command = script(program, tmux)
     args = ["/bin/sh", "-c", command]
     if host:
@@ -119,9 +123,20 @@ def run(program, host, tmux):
 
     try:
         if program == "nano":
-            receive(b"^X")
-            cases = NANO_CASES
-            os.write(master, b"\x05\r".join(keys for keys, _ in cases) + b"\x18y\r")
+            banner = receive(b"Exit")
+            if linux_keys and b"PICO" in banner.upper():
+                os.write(master, b"\x18")
+                receive(b"END_RESULTS")
+                raise RuntimeError("Pico detected. Keep linux_terminal_keys off until nano runs GNU nano.")
+            if linux_keys:
+                # GNU nano's Ctrl+End goes to the empty line after the last newline.
+                edits = (b"one two\x1b\x7fX\rone two\x01\x1b[3;5~Y"
+                         b"\x1b[1;5HSTART\x1b[1;5FEND")
+                expected = ["STARTone X", "Ytwo", "END"]
+            else:
+                cases = [(keys, expected) for _, keys, expected in NANO_CASES]
+                edits = b"\x05\r".join(keys for keys, _ in cases)
+            os.write(master, edits + b"\x0f\r\x18")
         elif program == "vim":
             receive(b"VIM_READY")
             cases = VIM_CASES
@@ -137,7 +152,19 @@ def run(program, host, tmux):
             os.write(master, b"exit\r")
         output = receive(b"END_RESULTS").replace(b"\r", b"")
         actual = output.split(b"BEGIN_RESULTS\n")[-1].split(b"END_RESULTS")[0].decode().splitlines()
-        expected = [line for _, line in cases]
+        if not linux_keys:
+            expected = [line for _, line in cases]
+        if program == "nano" and not linux_keys:
+            for index, (label, _, wanted) in enumerate(NANO_CASES):
+                got = actual[index] if index < len(actual) else None
+                if got != wanted:
+                    print(f"FAIL {label}: expected {wanted!r}, received {got!r}")
+                elif label.startswith("Ctrl+Backspace"):
+                    print(f"NOTE {label} opened search instead of deleting a word")
+                elif label.startswith("Ctrl+Globe"):
+                    print(f"NOTE {label} left the word intact")
+                else:
+                    print(f"PASS {label}")
         if actual != expected:
             raise RuntimeError(f"expected {expected!r}, received {actual!r}")
         if proc.wait(timeout=5):
@@ -149,21 +176,33 @@ def run(program, host, tmux):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
-    print(f"PASS {program} ({len(cases)} lines)", flush=True)
+    if linux_keys:
+        print("PASS GNU nano word deletion in both directions and file start/end")
+    elif program == "nano":
+        print(f"Saved and verified {len(NANO_CASES)} edits. Both word-deletion shortcuts have limitations.", flush=True)
+    else:
+        print(f"PASS {program} ({len(cases)} lines)", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ssh", metavar="HOST", help="use an existing non-interactive SSH login")
     parser.add_argument("--tmux", nargs="?", const="tmux", metavar="PATH", help="run inside tmux")
-    parser.add_argument("--nano", action="store_true", help="also check GNU nano (not Pico)")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--nano", action="store_true", help="also check nano (GNU nano or Pico)")
+    group.add_argument("--nano-only", action="store_true", help="check only nano (GNU nano or Pico)")
+    group.add_argument("--linux-keys", action="store_true", help="test four optional xterm sequences with GNU nano")
     args = parser.parse_args()
-    programs = ["bash", "zsh", "vim"]
+    programs = ["nano"] if args.nano_only or args.linux_keys else ["bash", "zsh", "vim"]
+    if args.linux_keys:
+        print("Testing editor bytes only. Requires GNU nano, not Pico.")
+    elif args.nano or args.nano_only:
+        print("Testing terminal bytes, not physical keys. Ctrl+Globe+Left/Right require a physical check.")
     if args.nano:
         programs.append("nano")
     for program in programs:
         try:
-            run(program, args.ssh, args.tmux)
+            run(program, args.ssh, args.tmux, args.linux_keys)
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
             parser.exit(1, f"FAIL {program}: {error}\n")
 
