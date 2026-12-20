@@ -111,7 +111,7 @@ def clipboard(fd: int, rows: list[str]) -> None:
     print(f"{result}   Terminal clipboard round trip\r", flush=True)
 
 
-def desktop(fd: int, rows: list[str]) -> None:
+def desktop(fd: int, rows: list[str], linux_keys=False) -> None:
     """Acknowledge one fixed output at a time through the foreground window title."""
     token = str(uuid.uuid4())
     helper = Path(__file__).with_name("check-desktop")
@@ -120,10 +120,10 @@ def desktop(fd: int, rows: list[str]) -> None:
     child = None
     print("\033[22;2t", end="", flush=True)
     try:
-        for i, (prompt, expected) in enumerate(CASES, 1):
+        for i, (prompt, expected) in enumerate(LINUX_KEYS if linux_keys else CASES, 1):
             print(f"\033]2;KeyboardCheck-{token}-{i:02}!\007", end="", flush=True)
             if i == 1:
-                child = subprocess.Popen([helper, "terminal", token])
+                child = subprocess.Popen([helper, "terminal-linux" if linux_keys else "terminal", token])
             for _ in range(60):
                 if select.select([fd], [], [], 0.1)[0]:
                     break
@@ -165,7 +165,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, help="write per-shortcut results as TSV")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--linux-keys", action="store_true", help="test the four optional Apple Terminal shortcuts")
+    mode.add_argument("--linux-keys", action="store_true", help="test the four optional terminal shortcuts")
+    mode.add_argument("--desktop-linux-keys", action="store_true", help="Desktop Check for optional sequences")
     mode.add_argument("--desktop", action="store_true", help="macOS Desktop Check, fixed output chords only")
     mode.add_argument("--clipboard", action="store_true", help="test copying and pasting a fresh token")
     args = parser.parse_args()
@@ -181,8 +182,8 @@ def main() -> int:
     rows: list[str] = []
     try:
         tty.setraw(fd)
-        if args.desktop:
-            desktop(fd, rows)
+        if args.desktop or args.desktop_linux_keys:
+            desktop(fd, rows, args.desktop_linux_keys)
         elif args.clipboard:
             clipboard(fd, rows)
         else:
@@ -191,7 +192,7 @@ def main() -> int:
         termios.tcsetattr(fd, termios.TCSAFLUSH, original)
 
     passed = sum(row.startswith("PASS") for row in rows)
-    total = 1 if args.clipboard else len(LINUX_KEYS if args.linux_keys else CASES)
+    total = 1 if args.clipboard else len(LINUX_KEYS if args.linux_keys or args.desktop_linux_keys else CASES)
     print(f"{passed}/{total} passed, {len(rows)} checked.")
     if args.report:
         header = "Result\tShortcut\tExpected\tReceived" if args.clipboard else (

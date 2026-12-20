@@ -107,7 +107,7 @@ class ShellTests(unittest.TestCase):
         self.assertFalse((self.directory / "bashrc.bash").exists())
         self.assertFalse((self.home / ".zshrc").exists())
         self.suggest(["y\n"])
-        self.assertIn("Apple_Terminal|vscode", (self.directory / "zshrc.zsh").read_text())
+        self.assertIn("Apple_Terminal:*|vscode:*", (self.directory / "zshrc.zsh").read_text())
         self.assertFalse(self.suggest([]))
 
     def test_suggest_skips_disabled_and_unconfirmed_options(self):
@@ -373,12 +373,12 @@ class ShellTests(unittest.TestCase):
         self.assertEqual([line for line in lines if line.startswith('"')],
                          [line.strip()[6:-1] for line in bash.splitlines() if "bind '" in line])
 
-    def exercise(self, shell, startup, linux_keys=False):
+    def exercise(self, shell, startup, linux_keys=False, settings=None):
         if linux_keys:
             self.directory.mkdir(parents=True)
             program = self.env.setdefault("TERM_PROGRAM", "Apple_Terminal")
             setting = "linux_editor_terminal_keys" if program == "vscode" else "linux_terminal_keys"
-            (self.directory / "options.json").write_text(json.dumps({setting: True}))
+            (self.directory / "options.json").write_text(json.dumps(settings or {setting: True}))
         if startup == ".inputrc":
             shutil.copyfile(ROOT / "config/inputrc-snippet", self.home / startup)
             self.env["INPUTRC"] = str(self.home / startup)
@@ -426,6 +426,46 @@ PS1='READY> '
         for keys, expected in SESSIONS["SHELL_CASES"]:
             send(keys)
             self.assertEqual((self.home / "results").read_text().splitlines()[-1], expected, keys)
+
+    def test_disabled_terminal_apps(self):
+        self.directory.mkdir(parents=True)
+        options = self.directory / "options.json"
+        options.write_text(json.dumps({"disable_groups": ["terminal"], "linux_terminal_apps": ["wezterm"]}))
+        self.manage("install", "bash")
+        self.assertNotIn("WezTerm", (self.directory / "bashrc.bash").read_text())
+
+    def test_reject_shell_pattern_in_terminal_apps(self):
+        self.directory.mkdir(parents=True)
+        (self.directory / "options.json").write_text('{"linux_terminal_apps":["*"]}')
+        self.manage("install", "bash", success=False)
+        self.assertFalse((self.directory / "bashrc.bash").exists())
+
+    def test_iterm2(self):
+        self.env["TERM_PROGRAM"] = "iTerm.app"
+        self.exercise("bash", ".bashrc", True, {"linux_terminal_apps": ["iterm2"]})
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh unavailable")
+    def test_kitty(self):
+        self.env.update(KITTY_WINDOW_ID="1", TERM_PROGRAM="")
+        self.exercise("zsh", ".zshrc", True, {"linux_terminal_apps": ["kitty"]})
+
+    def test_ssh_keys(self):
+        self.env.update(SSH_TTY="/dev/ttys001", TERM_PROGRAM="")
+        self.exercise("bash", ".bashrc", True, {"linux_remote_keys": True})
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh unavailable")
+    def test_tmux_keys(self):
+        self.env.update(TMUX="/tmp/socket,1,2", TERM_PROGRAM="tmux")
+        self.exercise("zsh", ".zshrc", True, {"linux_remote_keys": True})
+
+    @unittest.skipUnless(shutil.which("nano") and Path(shutil.which("nano")).resolve().name != "pico",
+                         "GNU nano unavailable")
+    def test_full_nano(self):
+        for shell in ("bash", "zsh"):
+            if shutil.which(shell):
+                for mux in [None] + (["tmux"] if shutil.which("tmux") else []):
+                    with self.subTest(shell=shell, tmux=mux):
+                        SESSIONS["run"](shell, None, mux, full=True)
 
     def test_bash(self):
         self.exercise("bash", ".bashrc")

@@ -26,6 +26,8 @@ PLIST
     mkdir -p "$bundle/Contents/Resources"
     cp "$here/config/vscode-keybindings.json" "$here/scripts/check-terminal" \
        "$here/tests/editor_probe.py" "$bundle/Contents/Resources/"
+    cp "$here/tests/nano_probe.py" "$here/scripts/check-terminal-sessions" "$bundle/Contents/Resources/"
+    python3 -I "$here/tests/nano_probe.py" --build "$bundle/Contents/Resources"
     swiftc "$here/tests/desktop.swift" -o "$bundle/Contents/MacOS/LinuxKeyboardCheck"
     codesign --force --sign "${DESKTOP_CHECK_IDENTITY:--}" "$bundle"
     codesign --verify --strict "$bundle"
@@ -39,16 +41,16 @@ PLIST
     fi
     echo "Built $app"
     exit 0 ;;
-  finder|chrome|code|codium) ;;
-  terminal) [[ $# == 2 && "$2" =~ ^[0-9a-f-]{36}$ ]] || exit 2 ;;
-  *) echo "usage: $0 build | finder | chrome | code | codium" >&2; exit 2 ;;
+  finder|chrome|code|codium|code-nano|codium-nano) ;;
+  terminal|terminal-linux) [[ $# == 2 && "$2" =~ ^[0-9a-f-]{36}$ ]] || exit 2 ;;
+  *) echo "usage: $0 build | finder | chrome | code | codium | code-nano | codium-nano" >&2; exit 2 ;;
 esac
 codesign --verify --strict "$app"
 mkdir -p "$HOME/Library/Logs"
 mkdir "$log.lock" || exit 1
 trap 'rmdir "$log.lock"' EXIT
 token="$(uuidgen)"
-if [[ "$1" == terminal ]]; then
+if [[ "$1" == terminal || "$1" == terminal-linux ]]; then
   token="$2"
 fi
 open -g -n -W "$app" --args "$1" "$token"

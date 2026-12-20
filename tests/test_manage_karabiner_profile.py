@@ -266,10 +266,21 @@ class KarabinerProfileManagerTests(unittest.TestCase):
         manager.OPTIONS.unlink()
         self.assertEqual(manager.uninstall(), 0)
 
+    def test_extra_terminal_scope(self):
+        manager.customize(self.layout, False, {"linux_terminal_apps": ["ghostty", "ghostty"]})
+        rules = self.layout["complex_modifications"]["rules"]
+        for action in rules[0]["manipulators"]:
+            self.assertEqual(action["conditions"][0]["bundle_identifiers"], [r"^com\.mitchellh\.ghostty$"])
+
+    def test_remote_keys_do_not_change_karabiner(self):
+        manager.customize(self.layout, False, {"linux_remote_keys": True})
+        self.assertEqual(len(self.layout["complex_modifications"]["rules"]), 1)
+
     def test_reject_invalid_settings_before_writing(self):
         for options in ({"pinned": {"2": "com.Test;exit"}}, {"pinned": {"10": "a.b"}},
                         {"tap_super": 1}, {"linux_terminal_keys": "yes"},
-                        {"linux_editor_terminal_keys": 1},
+                        {"linux_editor_terminal_keys": 1}, {"linux_remote_keys": "yes"},
+                        {"linux_terminal_apps": "kitty"}, {"linux_terminal_apps": ["*"]},
                         {"exclude": [".*"]}, {"disable_groups": ["UTM"]},
                         {"unknown": "flag"}, {"rectangle_displays": 1}, {"terminal": "a.b; exit"}):
             manager.write_json(manager.OPTIONS, options)

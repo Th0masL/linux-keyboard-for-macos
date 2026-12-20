@@ -164,7 +164,7 @@ let letters: [CGKeyCode] = [8, 0, 11, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46,
 
 // Run only with scripts/check-terminal --desktop. The receiver changes
 // its title after verifying each complete byte sequence in raw mode.
-func terminal(_ token: String) throws {
+func terminal(_ token: String, linuxKeys: Bool) throws {
     let allowed = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
                    "com.github.wez.wezterm", "org.alacritty", "io.alacritty", "com.alacritty",
                    "net.kovidgoyal.kitty", "co.zeit.hyper"]
@@ -194,6 +194,14 @@ func terminal(_ token: String) throws {
     for code: CGKeyCode in [0, 11, 8, 2] {
         cases.append([(53, []), (33, []), (18, []), (41, []), (23, []), (code, .maskShift)])
     }
+    if linuxKeys {
+        cases = [
+            [(53, []), (51, [])],
+            [(53, []), (33, []), (20, []), (41, []), (23, []), (50, .maskShift)],
+            [(53, []), (33, []), (18, []), (41, []), (23, []), (4, .maskShift)],
+            [(53, []), (33, []), (18, []), (41, []), (23, []), (3, .maskShift)]
+        ]
+    }
     for (index, strokes) in cases.enumerated() {
         let marker = "KeyboardCheck-" + token + String(format: "-%02d!", index + 1)
         try check("receiver ready \(index + 1)") { target.title().contains(marker) }
@@ -201,9 +209,40 @@ func terminal(_ token: String) throws {
     }
 }
 
+// Translate the bundled GNU nano fixture to US keyboard events. The two
+// unmodified Home/End markers distinguish those keys from Ctrl+A and Ctrl+E.
+func nanoKeys(_ target: Target, _ data: Data) throws {
+    let arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
+    let special: [(String, CGKeyCode, CGEventFlags)] = [
+        ("\u{1b}[H", 115, arrow), ("\u{1b}[F", 119, arrow),
+        ("\u{1b}[1;5H", 115, arrow.union(.maskCommand)),
+        ("\u{1b}[1;5F", 119, arrow.union(.maskCommand)),
+        ("\u{1b}[1;5D", 123, arrow.union(.maskCommand)),
+        ("\u{1b}[1;5C", 124, arrow.union(.maskCommand)),
+        ("\u{1b}[3~", 117, .maskSecondaryFn),
+        ("\u{1b}[3;5~", 117, [.maskCommand, .maskSecondaryFn]),
+        ("\u{1b}\u{7f}", 51, .maskCommand),
+        ("\u{1e}", 22, [.maskCommand, .maskShift]), ("\r", 36, []), (" ", 49, [])
+    ]
+    let alphabet = Array("cabdefghijklmnopqrstuvwxyz".utf8)
+    var input = data[...]
+    while let byte = input.first {
+        if let (sequence, code, flags) = special.first(where: { input.starts(with: $0.0.utf8) }) {
+            try target.key(id, code, flags)
+            input = input.dropFirst(sequence.utf8.count)
+        } else {
+            let lower = byte < 27 ? byte + 96 : byte | 32
+            guard let index = alphabet.firstIndex(of: lower) else { throw Failure() }
+            let flags: CGEventFlags = byte < 27 ? .maskCommand : (byte < 97 ? .maskShift : [])
+            try target.key(id, letters[index], flags)
+            input = input.dropFirst()
+        }
+    }
+}
+
 // Launch one scratch file with an isolated user-data directory. Only the
 // bundled test probe is configured as a shell in this temporary profile.
-func editor(_ codium: Bool) throws {
+func editor(_ codium: Bool, nano: Bool = false) throws {
     let relative = codium ? "VSCodium.app/Contents/MacOS/VSCodium"
                           : "Visual Studio Code.app/Contents/MacOS/Code"
     let paths = [fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
@@ -214,15 +253,16 @@ func editor(_ codium: Bool) throws {
     let profile = root.appendingPathComponent("profile")
     let user = profile.appendingPathComponent("User")
     try fm.createDirectory(at: user, withIntermediateDirectories: true)
-    try fm.copyItem(at: resources.appendingPathComponent("vscode-keybindings.json"),
+    try fm.copyItem(at: resources.appendingPathComponent(nano ? "nano.json" : "vscode-keybindings.json"),
                     to: user.appendingPathComponent("keybindings.json"))
     let file = root.appendingPathComponent(id + ".txt")
     let original = "alpha beta gamma"
     try original.write(to: file, atomically: true, encoding: .utf8)
-    for name in ["editor_probe.py", "check-terminal"] {
+    let files = nano ? ["nano_probe.py", "check-terminal-sessions"] : ["editor_probe.py", "check-terminal"]
+    for name in files {
         try fm.copyItem(at: resources.appendingPathComponent(name), to: root.appendingPathComponent(name))
     }
-    let probe = root.appendingPathComponent("editor_probe.py")
+    let probe = root.appendingPathComponent(files[0])
     let settings: [String: Any] = [
         "workbench.startupEditor": "none", "window.title": id, "update.mode": "none",
         "telemetry.telemetryLevel": "off", "chat.disableAIFeatures": true,
@@ -259,6 +299,17 @@ func editor(_ codium: Bool) throws {
         fm.fileExists(atPath: root.appendingPathComponent(name).path)
     }
     let arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
+    if nano {
+        let data = try Data(contentsOf: resources.appendingPathComponent("nano.keys"))
+        try target.key(id, 50, .maskControl)
+        for shell in ["bash", "zsh"] {
+            try check(shell + " terminal ready") { exists("ready-" + shell) }
+            pauseFor(0.7)
+            try nanoKeys(target, data)
+            try check(shell + " GNU nano saved edits") { exists("ok-" + shell) }
+        }
+        return
+    }
     func save(_ name: String, _ expected: String) throws {
         try target.key(id, 1)
         try check(name) { (try? String(contentsOf: file, encoding: .utf8)) == expected }
@@ -320,7 +371,7 @@ func editor(_ codium: Bool) throws {
 
 func run() throws {
     let args = CommandLine.arguments
-    guard args.count == 3, ["finder", "chrome", "terminal", "code", "codium"].contains(args[1]), UUID(uuidString: args[2]) != nil
+    guard args.count == 3, ["finder", "chrome", "terminal", "terminal-linux", "code", "codium", "code-nano", "codium-nano"].contains(args[1]), UUID(uuidString: args[2]) != nil
         else { throw Failure() }
     log("Testing " + args[1] + " " + args[2])
     guard AXIsProcessTrusted() else {
@@ -334,7 +385,8 @@ func run() throws {
     case "finder": try finder()
     case "chrome": try chrome()
     case "code", "codium": try editor(args[1] == "codium")
-    default: try terminal(args[2])
+    case "code-nano", "codium-nano": try editor(args[1] == "codium-nano", nano: true)
+    default: try terminal(args[2], linuxKeys: args[1] == "terminal-linux")
     }
     log("Finished")
 }

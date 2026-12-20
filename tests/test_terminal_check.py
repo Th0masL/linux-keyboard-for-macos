@@ -92,6 +92,13 @@ class TerminalCheckTests(unittest.TestCase):
             self.assertIn("mismatch", rows[0])
             self.assertNotIn("private", rows[0])
 
+            helper.write_text('#!/bin/sh\n[ "$1" = terminal-linux ] && [ "${#2}" = 36 ] || exit 1\nsleep 0.3\n')
+            optional = runpy.run_path(str(CHECK))["LINUX_KEYS"]
+            keys = [(f"-{i:02}!\x07".encode(), data) for i, (_, data) in enumerate(optional, 1)]
+            rows = self.exercise(keys, 0, "--desktop-linux-keys", checker=copy)
+            self.assertEqual(len(rows), 4)
+            self.assertTrue(all(row.startswith("PASS") for row in rows))
+
     def test_retry_skip_mismatch_and_exit(self):
         rows = self.exercise([
             (b"[01/36]", b"x"), (b"Retry", b"\x03"),

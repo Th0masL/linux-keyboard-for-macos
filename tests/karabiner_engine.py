@@ -375,7 +375,14 @@ def normalized(expected):
 
 
 def optional_cases(passthrough):
-    app = "com.apple.Terminal"
+    for app in ("com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
+                "com.github.wez.wezterm", "net.kovidgoyal.kitty"):
+        yield from terminal_options(app)
+    yield "org.alacritty", "left_control+delete_or_backspace", "left_control+w"
+    yield from desktop_options(passthrough)
+
+
+def terminal_options(app):
     yield app, "left_control+delete_or_backspace", "escape delete_or_backspace"
     yield app, "left_control+w", "left_control+w"
     for key in ("fn+delete_or_backspace", "delete_forward", "fn+delete_forward"):
@@ -383,7 +390,9 @@ def optional_cases(passthrough):
         yield app, "left_control+" + key, "escape d", "USInternational-PC"
     for key, suffix in (("fn+left_arrow", "h"), ("fn+right_arrow", "f"), ("home", "h"), ("end", "f")):
         yield app, "left_control+" + key, "escape open_bracket 1 semicolon 5 left_shift+" + suffix
-    yield "com.googlecode.iterm2", "left_control+delete_or_backspace", "left_control+w"
+
+
+def desktop_options(passthrough):
     for app in ("com.apple.TextEdit", "com.google.Chrome", "com.vmware.fusion", UTM):
         skip = passthrough and app != "com.apple.TextEdit"
         yield app, "left_option", "" if skip else "left_command+spacebar"
@@ -443,7 +452,7 @@ def main():
     customize = runpy.run_path(str(CONFIG.parents[1] / "scripts/manage-karabiner-profile"))["customize"]
     settings = {"exclude": ["com.google.Chrome", "com.vmware.fusion"], "tap_super": True,
                 "pinned": {"1": "com.apple.Terminal"}, "rectangle_displays": True,
-                "linux_terminal_keys": True}
+                "linux_terminal_keys": True, "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty"]}
     for name in ("Linux", "Linux (except UTM)"):
         profile, = [p for p in profiles if p["name"] == name]
         with tempfile.TemporaryDirectory() as folder:

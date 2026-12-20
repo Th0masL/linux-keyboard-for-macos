@@ -177,6 +177,8 @@ All settings are optional. Save a JSON object in
   "tap_super": false,
   "linux_terminal_keys": false,
   "linux_editor_terminal_keys": false,
+  "linux_terminal_apps": [],
+  "linux_remote_keys": false,
   "rectangle_displays": false,
   "disable_groups": []
 }
@@ -195,6 +197,8 @@ All settings are optional. Save a JSON object in
   Enable this only if you already use Rectangle.
 - `linux_terminal_keys` enables [GNU nano shortcuts in Apple Terminal](#optional-gnu-nano-shortcuts-in-apple-terminal).
 - `linux_editor_terminal_keys` enables the [same shortcuts in VS Code and VSCodium terminals](#gnu-nano-in-vs-code-and-vscodium).
+- `linux_terminal_apps` selects [additional terminals](#other-terminals-ssh-and-tmux) for the four GNU nano shortcuts.
+- `linux_remote_keys` enables matching prompt bindings in SSH and tmux sessions on the machine where the shell files are installed.
 - `disable_groups` removes groups of Karabiner rules from both profiles.
   Names are `browser`, `finder`, `terminal`, `window`, `editing`, `fkeys`,
   `Sublime Text`, `JetBrains macOS keymap` and `VS Code and VSCodium`.
@@ -768,6 +772,25 @@ destination that already accepts non-interactive logins.
 ./scripts/check-terminal-sessions --ssh user@host --tmux
 ```
 
+For GNU nano, run the full 23-shortcut check in both Bash and zsh.
+Supply `--nano-path` if the target's default editor is Pico. For example,
+
+```sh
+./scripts/check-terminal-sessions --nano-full
+./scripts/check-terminal-sessions --nano-full --tmux
+./scripts/check-terminal-sessions --nano-full --ssh user@host --tmux
+./scripts/check-terminal-sessions --nano-full --nano-path /opt/homebrew/bin/nano
+```
+
+The check compares saved edits after word movement and deletion, mark,
+cut, uncut, Home, End, Delete, search, help, cancel, Ctrl+A/E/D/R,
+Ctrl+Home/End, page down/up (Ctrl+V/Y), write and exit. It then verifies
+that Ctrl+C interrupts a foreground process and the shell accepts word
+deletion and line navigation again. It loads the optional shell bindings
+in a scratch session regardless of your installed settings. Ctrl+U tests
+nano's own cut buffer. Use `./scripts/check-terminal --clipboard` separately
+for system copy and paste.
+
 Use `--nano-only` for an unattended check of the target's `nano` command,
 including Apple's Pico. It opens a scratch document in a temporary home,
 replays terminal bytes, saves with Ctrl+O and Enter, exits with Ctrl+X and
@@ -875,6 +898,32 @@ matching bindings using `TERM_PROGRAM=vscode`. Check the editor in remote
 sessions too. Every program in the integrated terminal receives these keys,
 including SSH clients. Leave this option off for Pico.
 
+#### Other terminals, SSH and tmux
+
+To enable the same four shortcuts in additional terminal apps on U.S.
+and ABC layouts, merge the relevant names into your options file. For example,
+
+```json
+{
+  "linux_terminal_apps": ["iterm2", "ghostty", "wezterm", "kitty"],
+  "linux_remote_keys": true
+}
+```
+
+Keep only the apps you want. Run both installation commands above and
+open fresh sessions. This list works independently of the Apple Terminal
+and editor settings. Run `./scripts/check-terminal --linux-keys` in each
+app to check the actual bytes. Custom terminal shortcuts may intercept them.
+
+SSH clients and tmux receive the bytes sent by the local terminal.
+The optional `linux_remote_keys` setting adds prompt bindings when
+`SSH_TTY` or `TMUX` is set, even if the original terminal is unknown.
+This affects **all** such interactive sessions on that machine. For a remote
+prompt, set it on the remote machine and run
+`./install-karabiner-config.sh --install-shell-bindings both` there.
+No remote changes are made by the local installer. GNU nano handles its
+own input independently of Bash and zsh.
+
 ### Repository checks
 
 Run the dependency-free repository checks after changing code or mappings:
@@ -936,9 +985,17 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-desktop chrome
 ./scripts/check-desktop code
 ./scripts/check-desktop codium
+# With Homebrew GNU nano and U.S. input
+./scripts/check-desktop code-nano
+./scripts/check-desktop codium-nano
 # In a fresh standalone terminal with a U.S. keyboard layout
 ./scripts/check-terminal --desktop
+./scripts/check-terminal --desktop-linux-keys
 ```
+
+The two nano checks use an isolated copy of the optional editor bindings.
+Each runs GNU nano from Bash and zsh and checks the saved multi-page
+document. They look for nano in /opt/homebrew/bin and /usr/local/bin.
 
 The build installs `~/Applications/Linux Keyboard Check.app`. Build once
 and reuse it. Set `DESKTOP_CHECK_IDENTITY` to an existing code-signing

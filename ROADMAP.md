@@ -10,7 +10,7 @@ and still need a physical test.
   focus clauses in the generated configuration.
 - **Engine** tests replay physical key events through Karabiner 17.0.0
   with simulated application and input-source changes. The macOS VM passed
-  1,679 cases per profile, including terminal sequences, Finder, navigation,
+  1,926 cases per profile, including terminal sequences, Finder, navigation,
   window shortcuts and UTM passthrough. These checks end at the output queue.
 - **Behavior** tests send events to a real text component or bytes to a
   shell and check the resulting selection, text or command line.
@@ -24,11 +24,9 @@ and still need a physical test.
 
 ## Latest validation boundary
 
-The VM passed **1,679 default cases and 24 custom cases per profile** in
-the Karabiner engine. The portable table test covers 1,676 single chords
-per profile. The engine adds three multi-tap and focus-change cases and
-tests local choices such as Super taps, app pins, display actions and VM
-exclusions. Rectangle actions are verified as commands only.
+The VM passed **1,926 default cases and 85 custom cases per profile** in
+the Karabiner engine. Local choices include Super taps, app pins,
+display actions and VM exclusions. Rectangle actions are verified as commands only.
 
 ### Terminal compatibility
 
@@ -38,14 +36,14 @@ Karabiner. It does not show that the host forwarded the physical key.
 
 | Application | Output checks on macOS 26.6.2 | Notes |
 |---|---|---|
-| Apple Terminal | 36/36 | Earlier physical checks also passed across several runs. |
-| iTerm2 3.7.10 | 36/36 | Used a temporary profile with a dynamic title. |
+| Apple Terminal | 36/36 default, 4/4 optional | Earlier physical checks also passed across several runs. |
+| iTerm2 3.7.10 | 36/36 default, 4/4 optional | Used a temporary profile with a dynamic title. |
 | Alacritty 0.17.0 | 36/36 | The installed app identified itself as `org.alacritty`. |
-| Ghostty 1.4.0 | 36/36 | Ctrl+I and Ctrl+M required Tab and Return. |
-| WezTerm 20240203 | 36/36 | Used WebGPU on the VM. Control+6 produced 1e without selecting a tab. |
+| Ghostty 1.4.0 | 36/36 default, 4/4 optional | Ctrl+I and Ctrl+M required Tab and Return. |
+| WezTerm 20240203 | 36/36 default, 4/4 optional | Used WebGPU on the VM. Control+6 produced 1e without selecting a tab. |
 | Kitty 0.51.1 | Engine only | The VM could not create the required OpenGL window. |
 | Hyper | Engine only | No live session tested. |
-| VS Code and VSCodium | 36/36 each plus Ctrl+Space | Native Control+J preserves 0a. The normal sendSequence path converts LF to CR. |
+| VS Code and VSCodium | 36/36 each plus Ctrl+Space | GNU nano 9.4 passed all 23 shortcuts in each editor with Bash and zsh using isolated profiles and the optional terminal bindings. Native Control+J preserves 0a. The normal sendSequence path converts LF to CR. |
 
 ### Other evidence
 
@@ -54,7 +52,7 @@ Karabiner. It does not show that the host forwarded the physical key.
 | Finder file actions | VM Finder reported AXList in icon, column and gallery views and AXOutline in list view. Open worked on a selected scratch folder. Delete Immediately showed the item and Cancel button. Escape preserved the folder. The engine tested positive and missing role conditions. | Actual Finder role delivery from the running Karabiner service, Trash, move, rename and path entry with the new rules. |
 | Browser navigation | An isolated Chrome profile passed back, forward, zoom, reset, address focus, tab selection, tab movement, source, downloads and history. | Firefox's new profile stopped at its terms screen. No acceptance or data clearing was automated. Check Safari, Brave and Firefox on configured profiles. |
 | Native editing | 22 AppKit checks and 12 WebKit checks passed, including paragraph selection and AppKit wrapping. A global Command+Up/Down override broke WebKit document boundaries and was removed. | TextEdit paste formatting and paragraph behavior in Chrome and Firefox. |
-| Terminal automation | GNU nano 7.2 passed four edits on Linux directly and through tmux. The automatic receiver accepted 36 simulated inputs and rejected a mismatch in a pseudo-terminal. | Terminal menu commands, alternate layouts and the untested emulators above. |
+| Terminal automation | GNU nano 7.2 on Linux and 9.4 on macOS passed the 23-shortcut PTY check in Bash and zsh, locally and via SSH, with and without tmux. Linux SSH used localhost. The checks also verified foreground interrupt and prompt editing after exit. The automatic receiver accepted 36 simulated inputs and rejected a mismatch in a pseudo-terminal. | Physical clipboard checks, Kitty on supported graphics hardware and custom terminal configurations. |
 | Desktop | Mappings for minimize, Fill, full screen, screenshots and Force Quit are covered by portable checks. | Inspect output safely before using system actions. No screenshots were taken. Test Rectangle with two displays. |
 | Installation | A temporary home passed preview, two installs, custom settings, selection checks and uninstall. Failed live writes, ownership conflicts and local overrides have regression tests. | Live upgrades with Karabiner running, persistent permissions and real VM client bundle IDs. |
 

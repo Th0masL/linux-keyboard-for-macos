@@ -17,6 +17,7 @@ PYTHON_TOOLS = [
     "scripts/check-terminal-sessions",
     "tests/karabiner_engine.py",
     "tests/editor_probe.py",
+    "tests/nano_probe.py",
     "scripts/manage-shell-bindings",
     "scripts/manage-karabiner-profile",
     "scripts/manage-appkit-keybindings",
