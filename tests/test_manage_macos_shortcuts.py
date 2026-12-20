@@ -38,7 +38,7 @@ class ShortcutSettingsTests(unittest.TestCase):
                 with patch.object(sys, "argv", ["manage-macos-shortcuts", *args]), \
                         patch.object(sys, "platform", "darwin"), patch("os.getuid", return_value=501), \
                         patch.object(Path, "home", return_value=Path(home)), \
-                        patch.dict(main.__globals__, preferences=preferences,
+                        patch.dict(main.__globals__, preferences=preferences, menu_shortcuts=lambda: {},
                                    active_rows=lambda: {"32": (1, 126, 0x840000)}):
                     main()
 
@@ -50,6 +50,59 @@ class ShortcutSettingsTests(unittest.TestCase):
             backup, = backups.glob("shortcuts-*.plist")
             run("--restore", str(backup))
             self.assertEqual(current, original)
+
+    def test_saved_destinations_are_reserved_before_login(self):
+        for ident, flags in (("79", 0x980000), ("240", 0x9C0000)):
+            live = {ident: (1, 123, 0x840000), "510": (0, 123, flags)}
+            saved = {"510": row(123, flags)}
+            log = []
+            self.assertEqual(tool["plan"](saved, live, halves=True, emit=log.append), {})
+            self.assertIn("saved for shortcut 510", log[0])
+            saved["510"]["enabled"] = False
+            self.assertIn(ident, tool["plan"](saved, live, halves=True))
+
+    def test_common_chords_and_expected_owners(self):
+        live = {i: (1, key, flags) for i, key, flags in tool["BUILTIN"]}
+        live.update({"200": (1, 8, 0x100000), "380": (0, 8, 0x100000)})
+        self.assertEqual(list(tool["conflicts"](live, {}, {})), [])
+        live.update({"64": (1, 8, 0x100000), "401": (1, 49, 0x100000),
+                     "402": (1, 8, 0x040000), "403": (1, 123, 0x980000)})
+        saved = {"64": row(8, 0x100000), "380": row(9, 0x100000),
+                 "381": {"enabled": True}, "382": dict(row(1, 0x100000), enabled=False)}
+        warnings = [message for message, _ in tool["conflicts"](live, saved, {})]
+        self.assertEqual(len(warnings), 5)
+        self.assertIn("Active macOS shortcut 64 uses Command+C (Ctrl+C)", warnings)
+        self.assertIn("Active macOS shortcut 401 uses Command+Space (Spotlight)", warnings)
+        self.assertIn("Active macOS shortcut 402 uses Control+C (terminal Ctrl+C)", warnings)
+        self.assertIn("Active macOS shortcut 403 uses Option+Command+Left (Move left a space)", warnings)
+        self.assertIn("Saved macOS shortcut 380 uses Command+V (Ctrl+V)", warnings)
+
+    def test_saved_conflicts_before_login(self):
+        saved = {"60": row(49, 0x040000), "79": row(123, 0x840000)}
+        live = {"60": (1, 49, 0x040000), "79": (1, 123, 0x840000)}
+        self.assertEqual(list(tool["conflicts"](live, saved, {})), [])
+        messages = [msg for msg, _ in tool["conflicts"]({}, saved, {})]
+        self.assertIn("Saved macOS shortcut 79 uses Control+Left (terminal arrows)", messages)
+        self.assertIn("Saved macOS shortcut 60 uses Control+Space", messages)
+
+    def test_menu_modifiers_scopes_and_duplicates(self):
+        menus = {"Global": ["@c", "@C", "", "none", "@#1", "@?", "~@\uf702"],
+                 "com.google.Chrome.beta": ["$@t", "@$t", "@~$v", "^c", "x"]}
+        warnings = [message for message, _ in tool["conflicts"]({}, {}, menus)]
+        self.assertEqual(len(warnings), 5)
+        self.assertIn("App Shortcuts (Global) assigns Command+C (Ctrl+C)", warnings)
+        self.assertIn("App Shortcuts (Global) assigns Option+Command+Left (Move left a space)", warnings)
+        self.assertIn("App Shortcuts (com.google.Chrome.beta) assigns Command+Shift+T (Ctrl+Shift+T)", warnings)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS preferences unavailable")
+    def test_read_only_menu_bridge(self):
+        suite = "org.linuxkeyboard.test." + uuid.uuid4().hex
+        try:
+            subprocess.run(["/usr/bin/defaults", "write", suite, "NSUserKeyEquivalents",
+                            "-dict", "Private Menu Title", "@c"], check=True)
+            self.assertEqual(tool["menu_shortcuts"]([suite]), {suite: ["@c"]})
+        finally:
+            subprocess.run(["/usr/bin/defaults", "delete", suite], check=False)
 
     def test_inherited_space_shortcuts(self):
         saved = {"79": {"enabled": True}, "81": {"enabled": False}}

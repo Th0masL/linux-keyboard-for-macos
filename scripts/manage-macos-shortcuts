@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preview or adjust macOS Control+arrow and input source conflicts for this user."""
+"""Audit common shortcuts and optionally adjust macOS arrow and input source conflicts."""
 import argparse
 from copy import deepcopy
 import os
@@ -74,6 +74,135 @@ def parse_rows(raw):
     return rows
 
 
+# Compare macOS output chords. U.S. / ABC letter positions are also the
+# ones used for the project's terminal escape sequences.
+CMD, SHIFT, CTRL, OPT = 0x100000, 0x020000, 0x040000, 0x080000
+LETTERS = {"A": 0, "S": 1, "D": 2, "F": 3, "Z": 6, "X": 7, "C": 8, "V": 9,
+           "W": 13, "E": 14, "R": 15, "T": 17, "O": 31, "U": 32, "P": 35,
+           "L": 37, "K": 40, "N": 45}
+MODAL = {str(n) for n in range(192, 207)}
+DAILY = {
+    **{(LETTERS[key], CMD): f"Ctrl+{key}" for key in "ACXVZSFWTRLNOP"},
+    **{(LETTERS[key], CMD | SHIFT): f"Ctrl+Shift+{key}" for key in "ZVTFPECW"},
+    **{(LETTERS[key], CTRL): f"terminal Ctrl+{key}" for key in "ACDEKLRUWZ"},
+    **{(code, TARGET): name for code, name, _ in ARROWS.values()},
+    **{(code, HALF_TARGET): name for code, name, direction in HALVES.values() if direction in ("Left", "Right")},
+    (9, CMD | OPT | SHIFT): "paste and match style",
+    (49, CMD): "Spotlight", (49, CTRL): "Control+Space",
+    (49, CTRL | OPT): "Control+Option+Space",
+    (49, CMD | OPT | SHIFT): "editor Ctrl+Space",
+    (48, CMD): "Alt+Tab", (48, CMD | SHIFT): "Alt+Shift+Tab",
+    (48, CTRL): "Ctrl+Tab", (48, CTRL | SHIFT): "Ctrl+Shift+Tab",
+    (50, CTRL): "editor Ctrl+Backtick",
+}
+# Built-in assignments seen on macOS 26. Check the ID *and* the exact chord.
+BUILTIN = {("1", 48, CMD), ("2", 48, CMD | SHIFT), ("64", 49, CMD),
+           ("157", 3, CMD | SHIFT)}
+# The verifier already reports active input-source and Control+arrow conflicts.
+ACTIVE_CHECKED = {(ident, 49, flags) for ident in INPUTS for flags in (CTRL, CTRL | OPT)}
+BUILTIN.update((ident, code, TARGET) for ident, (code, _, _) in ARROWS.items())
+BUILTIN.update((ident, code, HALF_TARGET) for ident, (code, _, _) in HALVES.items())
+KEYS = {**LETTERS, " ": 49, "\t": 48, "`": 50,
+        "\uf700": 126, "\uf701": 125, "\uf702": 123, "\uf703": 124}
+KEY_NAMES = {code: key for key, code in LETTERS.items()}
+KEY_NAMES.update({48: "Tab", 49: "Space", 50: "Backtick"})
+KEY_NAMES.update({code: direction for code, _, direction in ARROWS.values()})
+
+MENU_DOMAINS = (
+    "com.apple.finder", "com.apple.TextEdit", "com.apple.Notes", "com.apple.Safari",
+    "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
+    "org.chromium.Chromium", "org.mozilla.firefox", "com.brave.Browser",
+    "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.microsoft.VSCode", "com.vscodium",
+)
+# Read just the App Shortcuts key in each domain. Never export menu titles.
+MENU_READER = """
+import Foundation
+var result = [String: [String]]()
+for domain in CommandLine.arguments.dropFirst() {
+    let name = domain == "Global" ? kCFPreferencesAnyApplication : domain as CFString
+    if let entries = CFPreferencesCopyValue("NSUserKeyEquivalents" as CFString, name,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String: Any] {
+        result[domain] = entries.values.compactMap { $0 as? String }
+    }
+}
+FileHandle.standardOutput.write(try PropertyListSerialization.data(fromPropertyList: result, format: .xml, options: 0))
+"""
+
+
+def menu_shortcuts(domains=("Global", *MENU_DOMAINS)):
+    return plistlib.loads(subprocess.check_output(
+        ["/usr/bin/swift", "-e", MENU_READER, *domains], stderr=subprocess.PIPE, timeout=15))
+
+
+def menu_chord(value):
+    # AppKit uses explicit modifier prefixes in any order.
+    masks = {"@": CMD, "$": SHIFT, "^": CTRL, "~": OPT}
+    if not value or any(c not in masks for c in value[:-1]):
+        return None
+    key = value[-1].upper()
+    code = KEYS.get(key)
+    if code is None:
+        return None
+    flags = sum(masks[c] for c in set(value[:-1]))
+    if 123 <= code <= 126:
+        flags |= 0x800000
+    return code, flags
+
+
+def chord_name(code, flags):
+    key = KEY_NAMES[code]
+    return "+".join([name for bit, name in ((CTRL, "Control"), (OPT, "Option"), (CMD, "Command"),
+                                            (SHIFT, "Shift")) if flags & bit] + [key])
+
+
+def saved_chords(saved):
+    for ident, row in saved.items():
+        if not isinstance(row, dict) or not row.get("enabled"):
+            continue
+        value = row.get("value")
+        if not isinstance(value, dict) or value.get("type") != "standard":
+            continue
+        params = value.get("parameters")
+        if isinstance(params, list) and len(params) == 3 and all(type(n) is int for n in params[1:]):
+            yield ident, params[1], params[2]
+
+
+def conflicts(live, saved, menus):
+    active = {(i, key, flags) for i, (on, key, flags) in live.items() if on}
+    for state, rows in (("Active", active), ("Saved", set(saved_chords(saved)) - active)):
+        for ident, code, flags in sorted(rows):
+            action = DAILY.get((code, flags))
+            if ident in MODAL or (ident, code, flags) in BUILTIN:
+                continue
+            if state == "Active" and (ident, code, flags) in ACTIVE_CHECKED:
+                continue
+            if state == "Saved" and flags == CONTROL and 123 <= code <= 126:
+                action = "terminal arrows"
+            if not action:
+                continue
+            chord = chord_name(code, flags)
+            detail = f"{chord} ({action})" if action != chord else chord
+            yield (f"{state} macOS shortcut {ident} uses {detail}",
+                   "Review System Settings > Keyboard > Keyboard Shortcuts. Letter positions assume U.S. or ABC.")
+    for domain, entries in sorted(menus.items()):
+        for chord in sorted({menu_chord(entry) for entry in entries} & DAILY.keys()):
+            yield (f"App Shortcuts ({domain}) assigns {chord_name(*chord)} ({DAILY[chord]})",
+                   "Check Keyboard Shortcuts > App Shortcuts. Keep the assignment if it performs the intended action.")
+
+
+def audit(live, saved, structured=False):
+    def warn(message, hint):
+        print(f"{message}\t{hint}" if structured else f"Warning: {message}. {hint}")
+
+    try:
+        menus = menu_shortcuts()
+    except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException, ValueError):
+        warn("Could not read App Shortcuts", "Review Keyboard Shortcuts > App Shortcuts manually.")
+        menus = {}
+    for message, hint in conflicts(live, saved, menus):
+        warn(message, hint)
+
+
 def plan(saved, live, halves=False, emit=print):
     arrows = {**ARROWS, **HALVES} if halves else ARROWS
     changes = {}
@@ -96,6 +225,11 @@ def plan(saved, live, halves=False, emit=print):
                 chord = f"{prefix}+{direction}"
                 if any(on and k == key and m == target for on, k, m in live.values()):
                     emit(f"Skip {name}. {chord} is already assigned.")
+                    continue
+                owner = next((other for other, k, m in saved_chords(saved)
+                              if other != ident and (k, m) == (key, target)), None)
+                if owner is not None:
+                    emit(f"Skip {name}. {chord} is saved for shortcut {owner}.")
                     continue
                 action = f"{name} -> {chord}"
         else:
@@ -185,6 +319,7 @@ def main():
                         help="also move Left/Right Halves and disable Top/Bottom on Control+arrows")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--suggest", action="store_true", help="ask before saving each group in an interactive terminal")
+    mode.add_argument("--audit-stdin", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--pending", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--apply", action="store_true", help="back up affected entries and save changes")
     mode.add_argument("--restore", type=Path, metavar="BACKUP", help="undo a previous apply")
@@ -196,6 +331,9 @@ def main():
     try:
         try:
             saved = read()
+            if args.audit_stdin:
+                audit(parse_rows(sys.stdin.read()), saved, structured=True)
+                return
             if not args.pending and not args.restore:
                 live = active_rows()
         except (OSError, ValueError, plistlib.InvalidFileException, subprocess.CalledProcessError) as error:
@@ -212,6 +350,8 @@ def main():
                 print("Already restored.")
                 return
         else:
+            if not args.apply and not args.suggest:
+                audit(live, saved)
             waiting = pending(saved, live)
             if waiting:
                 print("Saved shortcuts still use their previous bindings. Sign out and back in, then verify again.")

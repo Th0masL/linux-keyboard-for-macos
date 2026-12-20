@@ -291,6 +291,10 @@ def overlaps(scope: str, expected: str) -> bool:
         return False
     if {"editorTextFocus", "terminalFocus"} <= combined:
         return False
+    if "filesExplorerFocus" in right:
+        if left & {"editorTextFocus", "terminalFocus", "openEditorsFocus", "searchViewletFocus"}:
+            return False
+        return bool(left & {"filesExplorerFocus", "explorerViewletFocus", "listFocus", "foldersViewVisible"})
     return bool(left & right & {"editorTextFocus", "terminalFocus", "isMac"})
 
 

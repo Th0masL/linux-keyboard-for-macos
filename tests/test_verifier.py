@@ -41,7 +41,9 @@ chmod +x "$3"
                 args.append("--after-install")
                 (home / "scripts").mkdir()
                 commands["uname"] = "echo Darwin"
-                commands["scripts/manage-macos-shortcuts"] = 'cat >/dev/null; echo "' + pending + '"'
+                commands["scripts/manage-macos-shortcuts"] = (
+                    'cat >/dev/null; if [ "$1" = --audit-stdin ]; then printf "Overlap\\tReview keyboard settings\\n"; '
+                    'else echo "' + pending + '"; fi')
             for name, body in commands.items():
                 path = home / name
                 path.write_text("#!/bin/sh\n" + body + "\n")
@@ -75,9 +77,17 @@ chmod +x "$3"
         report = self.report("", "com.apple.keylayout.ABC",
                              "240\t1\t123\t0x840000\n241\t1\t124\t0x9c0000")
         self.assertIn("Last saved keyboard layout com.apple.keylayout.ABC", report)
-        self.assertIn("macOS shortcuts own a plain [2]+arrow: 240", report)
+        self.assertIn("macOS shortcuts own Control+Left (IDs 240)", report)
         self.assertIn("uses Control+Left (conflicts with terminal arrows)", report)
         self.assertIn("Windows > Halves > Right is bound to Control+Option+Command+Right", report)
+
+    def test_duplicate_arrow_owners(self):
+        rows = "32\t1\t126\t0x840000\n242\t1\t126\t0x840000\n79\t1\t123\t0x840000"
+        report = self.report("com.apple.keylayout.US", "", rows)
+        self.assertIn("macOS shortcuts own Control+Up, Control+Left (IDs 32 242 79)", report)
+        self.assertIn("Mission Control uses Control+Up", report)
+        self.assertIn("set it to Command+Option+Up", report)
+        self.assertIn("Move left a space uses Control+Left", report)
 
     def test_input_sources_follow_assigned_keys(self):
         report = self.report("com.apple.keylayout.US", "",
@@ -92,11 +102,13 @@ chmod +x "$3"
         rows = "32\t1\t126\t0x840000\n240\t1\t123\t0x840000\n60\t1\t49\t0x040000"
         report = self.report("com.apple.keylayout.US", "", rows, pending="32 240 60")
         self.assertIn("awaiting activation", report)
+        self.assertIn("Overlap", report)
+        self.assertIn("Review keyboard settings", report)
         self.assertNotIn("FAIL", report)
         self.assertNotIn("terminal arrows are safe", report)
         self.assertNotIn("does not use Control+Space", report)
         report = self.report("com.apple.keylayout.US", "", rows, pending="32")
-        self.assertIn("macOS shortcuts own a plain [2]+arrow: 240", report)
+        self.assertIn("macOS shortcuts own Control+Left (IDs 240)", report)
         self.assertIn("input-source switching is enabled on Control+Space", report)
 
     def test_missing_source(self):

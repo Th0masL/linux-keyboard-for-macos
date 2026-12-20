@@ -41,9 +41,9 @@ PLIST
     fi
     echo "Built $app"
     exit 0 ;;
-  finder|finder-clicks|code-clicks|codium-clicks|finder-editing|textedit|chrome|chrome-beta|brave|chrome-clicks|chrome-beta-clicks|brave-clicks|chrome-editing|chrome-beta-editing|brave-editing|safari-editing|firefox-editing|safari-tabs|firefox-tabs|code|codium|code-nano|codium-nano|code-daily|codium-daily) ;;
+  finder|finder-clicks|code-clicks|codium-clicks|finder-editing|textedit|chrome|chrome-beta|brave|chrome-clicks|chrome-beta-clicks|brave-clicks|chrome-editing|chrome-beta-editing|brave-editing|safari-editing|firefox-editing|safari-tabs|firefox-tabs|code|codium|code-focus|codium-focus|code-nano|codium-nano|code-daily|codium-daily) ;;
   terminal|terminal-linux) [[ $# == 2 && "$2" =~ ^[0-9a-f-]{36}$ ]] || exit 2 ;;
-  *) echo "usage: $0 build | finder | finder-clicks | code-clicks | codium-clicks | finder-editing | textedit | chrome | chrome-beta | brave | chrome-clicks | chrome-beta-clicks | brave-clicks | chrome-editing | chrome-beta-editing | brave-editing | safari-editing | firefox-editing | safari-tabs | firefox-tabs | code | codium | code-nano | codium-nano | code-daily | codium-daily" >&2; exit 2 ;;
+  *) echo "usage: $0 build | finder | finder-clicks | code-clicks | codium-clicks | finder-editing | textedit | chrome | chrome-beta | brave | chrome-clicks | chrome-beta-clicks | brave-clicks | chrome-editing | chrome-beta-editing | brave-editing | safari-editing | firefox-editing | safari-tabs | firefox-tabs | code | codium | code-focus | codium-focus | code-nano | codium-nano | code-daily | codium-daily" >&2; exit 2 ;;
 esac
 if [[ "$1" != terminal && "$1" != terminal-linux && $# != 1 ]]; then
   case "$1" in

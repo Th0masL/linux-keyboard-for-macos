@@ -145,6 +145,13 @@ if [[ -n "$DUMP" ]]; then
   # confirmed saved fixes from unresolved conflicts in the current session.
   PENDING=""
   if [[ "$(uname -s)" == Darwin && -x "$HERE/scripts/manage-macos-shortcuts" ]]; then
+    if overlaps="$("$HERE/scripts/manage-macos-shortcuts" --audit-stdin <<< "$DUMP" 2>/dev/null)"; then
+      while IFS=$'\t' read -r message hint; do
+        [[ -z "$message" ]] || warn "$message" "$hint"
+      done <<< "$overlaps"
+    else
+      warn "Could not check additional shortcut conflicts" "review Keyboard Shortcuts and App Shortcuts manually"
+    fi
     PENDING="$("$HERE/scripts/manage-macos-shortcuts" --pending <<< "$DUMP" 2>/dev/null)" || PENDING=""
   fi
   pending() { [[ " $PENDING " == *" $1 "* ]]; }
@@ -173,7 +180,11 @@ if [[ -n "$DUMP" ]]; then
   if [[ -z "${ACTIVE_BLOCKERS// /}" ]]; then
     ok "nothing is bound to a plain [2]+arrow (terminal arrows are safe)"
   elif [[ -n "${BLOCKERS// /}" ]]; then
-    bad "macOS shortcuts own a plain [2]+arrow: ${BLOCKERS% }" \
+    blocked_keys="$(awk -v ids=" $BLOCKERS" '
+      BEGIN {dir[123]="Left"; dir[124]="Right"; dir[125]="Down"; dir[126]="Up"}
+      index(ids, " " $1 " ") && !seen[$3]++ {printf "%sControl+%s", sep, dir[$3]; sep=", "}
+    ' <<< "$DUMP")"
+    bad "macOS shortcuts own $blocked_keys (IDs ${BLOCKERS% }). Terminal word movement or history may be affected." \
         "preview Mission Control and Windows > Halves changes with ./scripts/manage-macos-shortcuts --halves or follow README.md"
   fi
 
@@ -208,6 +219,15 @@ if [[ -n "$DUMP" ]]; then
       ok "$label on [1]+[3]+arrow"
     elif [[ "$st" != "1" ]]; then
       warn "$label is disabled" "re-enable it in Keyboard Shortcuts > Mission Control"
+    elif [[ "$mods" == "0x840000" && "$vk" == "$expected_vk" ]]; then
+      local direction
+      case "$vk" in
+        123) direction=Left ;;
+        124) direction=Right ;;
+        125) direction=Down ;;
+        126) direction=Up ;;
+      esac
+      warn "$label uses Control+$direction" "in Keyboard Shortcuts > Mission Control, set it to Command+Option+$direction"
     else
       warn "$label is on an unexpected combination (key code $vk, modifiers $mods)" \
            "expected key code $expected_vk with [1]+[3]"

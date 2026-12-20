@@ -668,7 +668,9 @@ func browserEditing(_ mode: String, paste: Bool) throws {
     let page = root.appendingPathComponent("editing.html")
     let html = """
         <!doctype html><meta charset="utf-8"><title>\(id)-ready!</title>
-        <style>body{height:500vh} textarea{display:block;width:40em;height:7em}</style>
+        <style>body{height:500vh} textarea{display:block;width:40em;height:7em}
+          .wrapped{font:16px monospace;width:12.5ch;box-sizing:content-box;overflow:hidden}
+        </style>
         <input id="line" aria-label="\(id)" autofocus><textarea id="multi"></textarea>
         <div contenteditable="true" id="rich"></div>
         <div contenteditable="true" style="white-space:pre-wrap" id="compose"></div>
@@ -692,11 +694,14 @@ func browserEditing(_ mode: String, paste: Bool) throws {
           if (field.matches('input,textarea,#compose')) {
             const multi = field.id !== 'line';
             const rich = field.id === 'compose';
+            const wrapped = field.classList.contains('wrapped');
             const value = rich ? field.innerText.replace(/\\u00a0/g, ' ') : field.value;
+            const before = wrapped ? 'top\\nfirst words ' : multi ? 'top\\n' : '';
+            const after = wrapped ? ' last words\\nend' : multi ? '\\nend' : '';
             let edit = 'unexpected';
-            if (value === (multi ? 'top\\nalpha beta\\nend' : 'alpha beta')) edit = 'original';
-            if (value === (multi ? 'top\\n beta\\nend' : ' beta')) edit = 'backward';
-            if (value === (multi ? 'top\\nalpha\\nend' : 'alpha')) edit = 'forward';
+            if (value === before + 'alpha beta' + after) edit = 'original';
+            if (value === before + ' beta' + after) edit = 'backward';
+            if (value === before + 'alpha' + after) edit = 'forward';
             let start = field.selectionStart, end = field.selectionEnd;
             if (rich) {
               const sel = getSelection();
@@ -708,7 +713,7 @@ func browserEditing(_ mode: String, paste: Bool) throws {
               start = prefix.toString().length;
               end = start + range.toString().length;
             }
-            report([field.id, start, end, edit].join(':'));
+            report([field.id + (wrapped ? '-wrap' : ''), start, end, edit].join(':'));
           } else {
             const bottom = document.documentElement.scrollHeight - innerHeight;
             report(scrollY <= 1 ? 'top' : scrollY >= bottom - 1 ? 'bottom' : 'middle');
@@ -716,11 +721,15 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         }
         addEventListener('keydown', e => {
           if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-          if (!['a','b','c','d','e'].includes(e.key)) return;
+          if (!['a','b','c','d','e','f','g'].includes(e.key)) return;
           e.preventDefault();
-          if (e.key === 'e') {
+          const wrapped = e.key === 'f' || e.key === 'g';
+          const before = wrapped ? 'top\\nfirst words ' : 'top\\n';
+          const after = wrapped ? ' last words\\nend' : '\\nend';
+          if (e.key === 'e' || e.key === 'g') {
             const box = document.getElementById('compose');
-            box.innerHTML = 'top\\n<b>alpha</b> beta\\nend';
+            box.classList.toggle('wrapped', wrapped);
+            box.innerHTML = before + '<b>alpha</b> <i>beta</i>' + after;
             box.focus();
             getSelection().collapse(box.querySelector('b').firstChild, 5);
           } else if (e.key === 'd') {
@@ -731,11 +740,12 @@ func browserEditing(_ mode: String, paste: Bool) throws {
             document.activeElement.blur();
             scrollTo(0, innerHeight * 2);
           } else {
-            const multi = e.key === 'b';
+            const multi = e.key === 'b' || wrapped;
             const field = document.getElementById(multi ? 'multi' : 'line');
-            field.value = multi ? 'top\\nalpha beta\\nend' : 'alpha beta';
+            field.classList.toggle('wrapped', wrapped);
+            field.value = multi ? before + 'alpha beta' + after : 'alpha beta';
             field.focus();
-            const pos = multi ? 9 : 5;
+            const pos = multi ? before.length + 5 : 5;
             field.setSelectionRange(pos, pos);
           }
           observe();
@@ -773,7 +783,14 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         }
     }
     func expect(_ label: String, _ state: String) throws {
-        try check(name + " " + label) { browser.title().contains(id + "-" + state + "!") }
+        do {
+            try check(name + " " + label) { browser.title().contains(id + "-" + state + "!") }
+        } catch {
+            if let result = browser.title().components(separatedBy: id + "-").dropFirst().first?.split(separator: "!").first {
+                log("Expected \(state), observed \(result)")
+            }
+            throw error
+        }
     }
     try check(name + " local page", attempts: 200) { browser.title().contains(id + "-") }
     pauseFor(0.7)
@@ -810,30 +827,35 @@ func browserEditing(_ mode: String, paste: Bool) throws {
         }
     }
     let command: CGEventFlags = [.maskCommand, .maskNumericPad, .maskSecondaryFn]
-    let fields: [(String, CGKeyCode)] = [("line", 0), ("multi", 11), ("compose", 14)]
+    let fields: [(String, CGKeyCode)] = [("multi-wrap", 3), ("compose-wrap", 5), ("line", 0), ("multi", 11), ("compose", 14)]
     for (field, trigger) in fields {
         let multi = field != "line"
-        let pos = multi ? 9 : 5
-        let start = multi ? 4 : 0
-        let end = multi ? 14 : 10
+        let wrapped = field.hasSuffix("-wrap")
+        let start = wrapped ? 16 : multi ? 4 : 0
+        let pos = start + 5
+        // The soft wrap follows the separator after "beta". End includes
+        // that space, whereas the next word boundary precedes it.
+        let wordEnd = start + 10
+        let lineEnd = wordEnd + (wrapped ? 1 : 0)
+        let paragraphEnd = wrapped ? wordEnd + " last words".count : wordEnd
         func reset() throws {
             try browser.key(id, trigger, [])
             try expect("reset", "\(field):\(pos):\(pos):original")
         }
         let option: CGEventFlags = [.maskAlternate, .maskNumericPad, .maskSecondaryFn]
         var moves: [(CGKeyCode, String, Int, CGEventFlags)] = [
-            (123, "Home", start, command), (124, "End", end, command),
-            (126, "Ctrl+Home", 0, command), (125, "Ctrl+End", multi ? 18 : 10, command),
-            (123, "Ctrl+Left", start, option), (124, "Ctrl+Right", end, option)
+            (123, "Home", start, command), (124, "End", lineEnd, command),
+            (126, "Ctrl+Home", 0, command), (125, "Ctrl+End", multi ? paragraphEnd + 4 : 10, command),
+            (123, "Ctrl+Left", start, option), (124, "Ctrl+Right", wordEnd, option)
         ]
         if multi {
-            moves += [(126, "Ctrl+Up", start, option), (125, "Ctrl+Down", end, option)]
+            moves += [(126, "Ctrl+Up", 4, option), (125, "Ctrl+Down", paragraphEnd, option)]
         }
         for (key, label, edge, flags) in moves {
             for shift in [false, true] {
                 try reset()
                 if label == "Home" && !shift {
-                    if field == "compose" {
+                    if field.hasPrefix("compose") {
                         // AXWebArea would select the page-scroll rule instead of line navigation.
                         try check(name + " rich text has editing focus") {
                             guard let focused = attr(AXUIElementCreateApplication(browser.pid), "AXFocusedUIElement"),
@@ -1108,9 +1130,72 @@ func dailyEditor(_ target: Target, _ file: URL, _ original: String,
     }
 }
 
+func editorFocus(_ target: Target, _ file: URL, _ original: String) throws {
+    let cmdShift: CGEventFlags = [.maskCommand, .maskShift]
+    let app = AXUIElementCreateApplication(target.pid)
+    func focused(_ role: String, _ description: String, value: String? = nil) -> Bool {
+        guard let item = attr(app, "AXFocusedUIElement") else { return false }
+        let element = item as! AXUIElement
+        return attr(element, "AXRole") as? String == role &&
+            (attr(element, "AXDescription") as? String ?? "").hasPrefix(description) &&
+            (value == nil || attr(element, "AXValue") as? String == value)
+    }
+    func key(_ code: CGKeyCode, _ flags: CGEventFlags = .maskCommand) throws {
+        try target.key(id, code, flags)
+    }
+    func editor(_ label: String) throws {
+        try check(label) { focused("AXTextArea", file.lastPathComponent, value: original) }
+    }
+    try key(3, cmdShift)
+    try check("Ctrl+Shift+F workspace search") { focused("AXTextArea", "Search") }
+    try key(0)
+    for code: CGKeyCode in [0, 11, 49, 8, 2] { try key(code, []) }
+    try check("query received text") { focused("AXTextArea", "Search", value: "ab cd") }
+    // Printed Command becomes Option in both project profiles.
+    let word: CGEventFlags = [.maskAlternate, .maskNumericPad, .maskSecondaryFn]
+    try key(123, word)
+    try key(124, word.union(.maskShift))
+    try key(7, [])
+    try check("word selection in search") { focused("AXTextArea", "Search", value: "ab x") }
+    try key(0)
+    try key(7, [])
+    try check("Ctrl+A selects only the query") { focused("AXTextArea", "Search", value: "x") }
+    try key(18)
+    try editor("Ctrl+1 from search")
+    try key(50, .maskControl)
+    try check("terminal ready") { fm.fileExists(atPath: root.appendingPathComponent("ready-1").path) }
+    try key(3, cmdShift)
+    try check("Ctrl+Shift+F terminal find") { focused("AXTextField", "Find") }
+    try key(53, [])
+    try check("Escape returns to terminal") { focused("AXTextField", "Terminal") }
+    try key(8)
+    try check("terminal receives Ctrl+C") { fm.fileExists(atPath: root.appendingPathComponent("ok-1-0").path) }
+    try key(18)
+    try editor("Ctrl+1 from terminal")
+    try key(14, cmdShift)
+    try check("Ctrl+Shift+E selects active file") { focused("AXRow", file.lastPathComponent) }
+    try key(120, .maskSecondaryFn)
+    try check("F2 rename") { focused("AXTextField", "Type file name", value: file.lastPathComponent) }
+    try key(53, [])
+    try check("Escape cancels rename") { focused("AXRow", file.lastPathComponent) }
+    try key(36, [])
+    try editor("Enter opens selected file")
+    try key(14, cmdShift)
+    try check("Explorer refocused") { focused("AXRow", file.lastPathComponent) }
+    try key(120, .maskSecondaryFn)
+    try check("rename field") { focused("AXTextField", "Type file name", value: file.lastPathComponent) }
+    try key(7, [])
+    try check("rename preserves extension") { focused("AXTextField", "Type file name", value: "x.txt") }
+    try key(36, [])
+    let renamed = file.deletingLastPathComponent().appendingPathComponent("x.txt")
+    try check("Enter confirms rename on disk") {
+        !fm.fileExists(atPath: file.path) && (try? String(contentsOf: renamed, encoding: .utf8)) == original
+    }
+}
+
 // Launch one scratch file with an isolated user-data directory. Only the
 // bundled test probe is configured as a shell in this temporary profile.
-func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false, clicks: Bool = false) throws {
+func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false, clicks: Bool = false, focus: Bool = false) throws {
     let relative = codium ? "VSCodium.app/Contents/MacOS/VSCodium"
                           : "Visual Studio Code.app/Contents/MacOS/Code"
     let paths = [fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
@@ -1123,7 +1208,9 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false, clicks: Boo
     try fm.createDirectory(at: user, withIntermediateDirectories: true)
     try fm.copyItem(at: resources.appendingPathComponent(nano ? "nano.json" : "vscode-keybindings.json"),
                     to: user.appendingPathComponent("keybindings.json"))
-    let file = root.appendingPathComponent(id + (daily ? ".js" : ".txt"))
+    let folder = focus ? root.appendingPathComponent("project") : root
+    if focus { try fm.createDirectory(at: folder, withIntermediateDirectories: false) }
+    let file = folder.appendingPathComponent(id + (daily ? ".js" : ".txt"))
     let original = clicks ? "const exampleReferenceToAlpha = 1;\nexampleReferenceToAlpha" :
         daily ? "const alpha = 1;\nconst beta = alpha;" : "alpha beta gamma"
     try original.write(to: file, atomically: true, encoding: .utf8)
@@ -1162,7 +1249,8 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false, clicks: Boo
     p.arguments = ["--user-data-dir=" + profile.path, "--disable-extensions",
                    "--extensions-dir=" + root.appendingPathComponent("extensions").path,
                    "--skip-welcome", "--skip-release-notes", "--new-window", file.path]
-    if clicks { p.arguments?.append("--force-renderer-accessibility") }
+    if focus { p.arguments?.append(folder.path) }
+    if clicks || focus { p.arguments?.append("--force-renderer-accessibility") }
     p.standardOutput = FileHandle.nullDevice
     p.standardError = FileHandle.nullDevice
     try p.run()
@@ -1197,6 +1285,7 @@ func editor(_ codium: Bool, nano: Bool = false, daily: Bool = false, clicks: Boo
         try dailyEditor(target, file, original, save)
         return
     }
+    if focus { return try editorFocus(target, file, original) }
     func edit() throws {
         try target.key(id, 119, arrow)
         try target.key(id, 123, arrow.union(.maskCommand))
@@ -1280,7 +1369,7 @@ func run() throws {
                               "chrome-clicks", "chrome-beta-clicks", "brave-clicks",
                               "safari-tabs", "firefox-tabs", "finder", "finder-editing",
                               "chrome", "chrome-beta", "brave", "terminal", "terminal-linux",
-                              "code", "codium", "code-nano", "codium-nano", "code-daily", "codium-daily"]
+                              "code", "codium", "code-focus", "codium-focus", "code-nano", "codium-nano", "code-daily", "codium-daily"]
     let paste = args.count == 4 && args[3] == "--replace-clipboard" && pasteModes.contains(args[1])
     guard args.count == 3 || paste, modes.contains(args[1]), UUID(uuidString: args[2]) != nil
         else { throw Failure() }
@@ -1303,6 +1392,7 @@ func run() throws {
         try chromium(args[1])
     case "chrome-editing", "chrome-beta-editing", "brave-editing", "safari-editing", "firefox-editing": try browserEditing(args[1], paste: paste)
     case "code", "codium": try editor(args[1] == "codium")
+    case "code-focus", "codium-focus": try editor(args[1] == "codium-focus", focus: true)
     case "code-daily", "codium-daily": try editor(args[1] == "codium-daily", daily: true)
     case "code-nano", "codium-nano": try editor(args[1] == "codium-nano", nano: true)
     default: try terminal(args[2], linuxKeys: args[1] == "terminal-linux")

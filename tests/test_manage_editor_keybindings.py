@@ -25,9 +25,32 @@ SPEC.loader.exec_module(manager)
 
 
 class EditorReferenceTests(unittest.TestCase):
-    def test_line_and_document_shortcuts_depend_on_focus(self):
+    def setUp(self):
         path = ROOT / "config/vscode-keybindings.json"
-        bindings = manager.parse_bindings(path.read_text(encoding="utf-8"), path)
+        self.bindings = manager.parse_bindings(path.read_text(encoding="utf-8"), path)
+
+    def test_explorer_keys_leave_text_inputs_alone(self):
+        bindings = self.bindings
+        tree = "foldersViewVisible && filesExplorerFocus && listFocus && !inputFocus"
+        for key, command, scope in (
+            ("enter", "list.select", tree),
+            ("f2", "renameFile", tree + " && !explorerResourceIsRoot && !explorerResourceReadonly"),
+        ):
+            self.assertEqual([b for b in bindings if b["key"] == key],
+                             [{"key": key, "command": command, "when": scope}])
+
+    def test_explorer_conflicts(self):
+        for key in ("enter", "f2"):
+            for scope in ("filesExplorerFocus", "listFocus && !inputFocus", "explorerViewletFocus"):
+                custom = {"key": key, "command": "custom", "when": scope}
+                self.assertEqual(manager.conflict_keys([custom], self.bindings), [key])
+            for scope in ("editorTextFocus", "terminalFocus", "filesExplorerFocus && inputFocus",
+                          "listFocus && !filesExplorerFocus", "openEditorsFocus && listFocus"):
+                custom = {"key": key, "command": "custom", "when": scope}
+                self.assertEqual(manager.conflict_keys([custom], self.bindings), [])
+
+    def test_line_and_document_shortcuts_depend_on_focus(self):
+        bindings = self.bindings
 
         def lookup(key, scope):
             binding, = [b for b in bindings if b["key"] == key and b["when"] == scope]

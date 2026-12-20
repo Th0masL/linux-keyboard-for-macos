@@ -56,7 +56,7 @@ def write(before, after):
     path.write_bytes(plistlib.dumps(after))
 def active_rows():
     return {{"32": (1, 126, 0x840000), "240": (1, 123, 0x840000), "60": (1, 49, 0x040000)}}
-main.__globals__.update(read=read, write=write, active_rows=active_rows)
+main.__globals__.update(read=read, write=write, active_rows=active_rows, menu_shortcuts=lambda: {{"Global": ["@c"]}})
 sys.platform = "darwin"
 os.getuid = lambda: 501
 main()
@@ -98,5 +98,6 @@ main()
         for result in (self.install("\nn\nno\n"), self.install("y\ny\ny\n", "--preview"),
                        self.install("y\ny\ny\n", tty=False)):
             self.assertIn("Windows > Halves", result)
+        self.assertIn("App Shortcuts (Global) assigns Command+C", self.install("", "--preview", tty=False))
         self.assertEqual(self.settings.read_bytes(), self.original)
         self.assertFalse(self.backups.exists())

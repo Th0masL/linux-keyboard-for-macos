@@ -34,8 +34,8 @@ printf 'Testing %s %s\\nFinished\\n' "$6" "$7" > "$HOME/Library/Logs/LinuxKeyboa
         self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
         return self.args.read_text().splitlines() if self.args.exists() else []
 
-    def test_click_fixtures(self):
-        for mode in ("finder-clicks", "code-clicks", "codium-clicks",
+    def test_click_and_focus_fixtures(self):
+        for mode in ("code-focus", "codium-focus", "finder-clicks", "code-clicks", "codium-clicks",
                      "chrome-clicks", "chrome-beta-clicks", "brave-clicks"):
             self.assertEqual(self.launch(mode)[-3:], ["--args", mode, "token"])
             self.assertEqual(self.launch(mode, "--replace-clipboard", expected=2), [])

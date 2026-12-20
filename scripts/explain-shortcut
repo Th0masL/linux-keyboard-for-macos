@@ -128,7 +128,7 @@ def editor(event):
     if "key_code" not in event:
         return
     names = {"control": "ctrl", "command": "cmd", "option": "alt", "delete_or_backspace": "backspace",
-             "delete_forward": "delete", "spacebar": "space", "page_up": "pageup", "page_down": "pagedown"}
+             "delete_forward": "delete", "spacebar": "space", "return_or_enter": "enter", "page_up": "pageup", "page_down": "pagedown"}
     mods = {generic(m) for m in event.get("modifiers", [])}
     key = event["key_code"].replace("_arrow", "")
     if "fn" in mods and key in ("left", "right", "up", "down", "delete_or_backspace"):

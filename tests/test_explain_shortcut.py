@@ -45,6 +45,8 @@ class ShortcutTests(unittest.TestCase):
                 return subprocess.check_output([ROOT / "scripts/explain-shortcut", "--app", app, chord],
                                                env=dict(os.environ, HOME=home), text=True)
             self.assertIn("1b 4f 48", check("terminal", "Globe+Left"))
+            self.assertIn("!inputFocus -> list.select", check("vscode", "Enter"))
+            self.assertIn("!explorerResourceReadonly -> renameFile", check("codium", "F2"))
             editor = check("vscode", "Globe+Left")
             self.assertIn("cursorHome", editor)
             self.assertIn(r"\x1bOH", editor)

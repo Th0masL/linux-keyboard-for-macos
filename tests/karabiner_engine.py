@@ -145,7 +145,12 @@ def base_cases(passthrough):
     for key in ("p", "left_shift+p", "left_shift+d", "slash", "left_shift+f"):
         yield sublime, "left_control+" + key, "left_command+" + key
     for app in ("com.microsoft.VSCode", "com.vscodium"):
-        for key in ("p", "left_shift+p", "left_shift+f", "h", "left_shift+h", "d", "slash", "y"):
+        for key in ("return_or_enter", "escape"):
+            yield app, key, key
+        for direction in ("left_arrow", "right_arrow"):
+            for shift in ("", "left_shift+"):
+                yield app, "left_command+" + shift + direction, "left_option+" + shift + direction
+        for key in ("1", "left_shift+e", "p", "left_shift+p", "left_shift+f", "h", "left_shift+h", "d", "slash", "y"):
             yield app, "left_control+" + key, "left_command+" + key
         for key in ("up_arrow", "down_arrow", "left_shift+up_arrow", "left_shift+down_arrow"):
             yield app, "left_command+" + key, "left_option+" + key

@@ -294,7 +294,16 @@ and bottom when Karabiner reports page focus (`AXWebArea`). Ctrl+Home and
 Ctrl+End do the same there. Safari uses Command+Up/Down for page scrolling.
 Chrome, Chromium, Brave and Firefox use native Home/End. In text fields and when
 the focus role is unavailable, the table above applies. Shift selection
-shortcuts stay the same. In Notes, the paragraph shortcut applies only
+shortcuts stay the same.
+
+In a wrapped paragraph, Home and End target the visible line. Ctrl+Left
+and Ctrl+Right move by word. At a wrap between words, End can include
+the separating space while Ctrl+Right stops before it. Ctrl+Up and
+Ctrl+Down target paragraph boundaries. Linux browsers differ on those
+two shortcuts, so the profiles keep the same paragraph behavior across
+supported Mac browsers.
+
+In Notes, the paragraph shortcut applies only
 when the note body has focus (`AXTextArea`).
 
 The **Here** column uses Linux key names and behaviour, regardless of the Mac
@@ -393,9 +402,23 @@ Delete. The terminal determines the resulting bytes.
 |---|---|---|
 | Switch adjacent editor tabs | `Ctrl+PageUp/Down` | Left Control + Globe + Up/Down |
 | Switch recent editor tabs | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Left Control + Tab, add Shift for reverse |
+| Focus the first editor group | `Ctrl+1` | Left Control + 1 |
+| Show Explorer | `Ctrl+Shift+E` | Left Control + Shift + E |
+| Open selected file in Explorer | `Enter` | Return |
+| Rename in Explorer | `F2` | F2 (add Globe if needed) |
+| Search workspace or find in the active terminal | `Ctrl+Shift+F` | Left Control + Shift + F |
 | Toggle the integrated terminal | `Ctrl+Backtick` | Left Control + Backtick |
 | Create a new integrated terminal | `Ctrl+Shift+Backtick` | Left Control + Shift + Backtick |
 | Cycle editor windows | `Alt+Backtick` | Either Command + Backtick |
+
+In the Explorer file tree, F2 starts renaming a writable item. Type a
+name and press Return to confirm or Escape to cancel. The tree bindings
+leave text inputs alone, so Return still confirms a rename and F2 in a
+source file still renames a symbol.
+
+In the Search field, use **printed Command+Left/Right** to move by word.
+Add Shift to select. Printed Control+Left/Right goes to the line edges
+there. Ctrl+1 returns to the first editor group from Search or the terminal.
 
 Ctrl+Shift+V pastes plain text in writable editors. Markdown keeps its
 preview shortcut. In an integrated terminal, Ctrl+Shift+C copies selected
@@ -884,7 +907,8 @@ Close System Settings first. Use the same user account for both steps.
 ```
 
 The tool skips disabled and customized shortcuts, mismatched saved and live
-values, and targets occupied by another active symbolic shortcut. It backs up
+values, and destinations already assigned to another enabled system shortcut
+in the current session or saved preferences. It backs up
 only affected entries in `~/.config/linux-keyboard-for-macos/backups/`.
 Restore refuses to overwrite a later edit to an affected entry. Sign out and
 back in after applying or restoring and run `./verify-macos-setup.sh`.
@@ -1214,7 +1238,9 @@ freshness, shell syntax checks, and ShellCheck when it is installed. Local
 Vim and tmux checks run when available. SSH checks are opt-in. On
 macOS, a Carbon check reads the built-in U.S., ABC and U.S. International PC
 layout tables without changing your input source. With Swift, it also exercises native editing in an offscreen AppKit
-text view and a local WebKit text area. These tests use an isolated home
+text view and a local WebKit page. WebKit checks plain and rich text with
+and without line wrapping, including whether deleting a word preserves
+the other word's formatting. These tests use an isolated home
 directory and leave your installed bindings alone. The same
 command runs automatically in GitHub Actions on pushes and pull requests.
 
@@ -1279,6 +1305,8 @@ Use the engine and physical checks to test the input side.
 ./scripts/check-desktop firefox-tabs
 ./scripts/check-desktop code
 ./scripts/check-desktop codium
+./scripts/check-desktop code-focus
+./scripts/check-desktop codium-focus
 ./scripts/check-desktop code-daily
 ./scripts/check-desktop codium-daily
 # With Homebrew GNU nano and U.S. input
@@ -1302,11 +1330,13 @@ The checker verifies the active fixture title and the app under the pointer
 before clicking. Use a disposable session and leave the mouse and keyboard
 alone during the check.
 
-The browser editing checks verify the focus role, caret,
-selection and word deletion in single-line and multiline fields, paragraph
-movement and selection in multiline fields, then page scrolling.
-They also check movement, selection and word deletion in a local editable
-HTML block with bold text. Custom web editors may handle keys differently.
+Each browser editing check runs 86 editing cases and two page scroll
+checks. It verifies focus, caret movement, selection and word deletion
+in a single-line input, a text area and an editable HTML block containing
+bold and italic words. Both multiline editors also run with a paragraph
+wrapped across three lines. The checker compares exact caret and selection
+offsets at word, line, paragraph and document boundaries. Custom web
+editors may handle keys differently.
 Chrome, Chrome Beta and Brave use temporary profiles with
 the apps in `/Applications`. Safari and Firefox open a local test page in
 your browser, which may record it in history. Finish any first-run prompts
@@ -1333,6 +1363,12 @@ The TextEdit check opens a temporary text file. The Finder editing check
 uses a temporary folder in list view and cancels the rename. Both check
 caret position, selection, word deletion and undo. Install the AppKit
 bindings and relaunch the apps before testing.
+
+The `code-focus` and `codium-focus` checks use a temporary project and
+isolated profiles with extensions disabled. They distinguish workspace
+Search from terminal Find, check Ctrl+C after dismissing Find, and verify
+opening and renaming a scratch file in Explorer. Use U.S. input and
+English UI labels.
 
 The daily editor checks use U.S. input, English UI labels and the bundled
 JavaScript language support. They save and compare edits in a disposable
@@ -1390,6 +1426,22 @@ snippets in the current terminal environment. Each probe times out after
 eight seconds. The report lists expected actions for mismatches and omits
 shell startup output. Run it inside the terminal where you see a problem.
 Startup code that requires a real TTY can behave differently in the probe.
+
+The installer preview and verifier also compare common shortcuts against
+active macOS system shortcuts, saved assignments and custom menu shortcuts.
+For example, if macOS assigns Command+C to another action, the report flags
+Ctrl+C. **Active** means the assignment is in the running session.
+**Saved** means the enabled preference differs from the active assignment
+or has no live entry. Review it before signing out.
+
+For an **App Shortcuts** warning, open System Settings → Keyboard → Keyboard
+Shortcuts → App Shortcuts. Check All Applications or the app identified by
+its bundle ID. The audit shows the key combination and omits menu titles.
+Keep intentional assignments. The check covers common editing, terminal,
+tab and window shortcuts, using U.S. or ABC letter positions. It checks
+global menu shortcuts and selected app preferences, including Chrome Beta,
+VS Code and VSCodium. Third-party shortcut managers and shortcuts defined
+inside apps can still intercept keys.
 
 The editor audit identifies overlapping entries by their position in
 `keybindings.json` and the affected project focus condition. It recognizes
