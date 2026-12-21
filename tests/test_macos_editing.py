@@ -34,7 +34,7 @@ class MacEditingTests(unittest.TestCase):
             env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
             subprocess.run([ROOT / "scripts/manage-appkit-keybindings", "install"],
                            env=env, check=True, timeout=15)
-            subprocess.run([binary], env=env, check=True, timeout=30)
+            subprocess.run([binary], env=env, check=True, timeout=90 if name == "webkit_editing" else 30)
 
     def test_native_editing(self):
         self.run_view("appkit_editing")

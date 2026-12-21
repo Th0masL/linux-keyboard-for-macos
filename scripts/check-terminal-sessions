@@ -170,7 +170,11 @@ END_INIT"""
     cleanup = ""
     if tmux:
         server = f'{shlex.quote(tmux)} -u -S "$work/socket" -f /dev/null'
-        command = f'{server} new-session -c "$work" {shlex.quote(command)}'
+        # We send a whole test in one write. tmux 3.6 treats rapid input
+        # as paste and forwards raw SS3 Home/End instead of encoding keys
+        # for the pane. Disable paste detection only on this private server.
+        command = (f'{server} set-option -g assume-paste-time 0 \\; '
+                   f'new-session -c "$work" {shlex.quote(command)}')
         cleanup = f'if [ -S "$work/socket" ]; then {server} kill-server 2>/dev/null || :; fi'
 
     return f"""set -eu

@@ -1,8 +1,11 @@
 """Run the installer with disposable Karabiner and macOS preference stand-ins."""
+import errno
 import os
 from pathlib import Path
 import plistlib
 import pty
+import select
+import time
 import subprocess
 import tempfile
 import unittest
@@ -67,14 +70,46 @@ main()
         cmd = [self.home / "install", *args, "Linux"]
         if not tty:
             return subprocess.check_output(cmd, env=env, input=answers, text=True, timeout=15)
+        # Drain the PTY while the installer runs. Waiting for exit first
+        # can block the writer on a full terminal buffer on macOS.
         master, slave = pty.openpty()
         try:
-            os.write(master, answers.encode())
-            subprocess.run(cmd, env=env, stdin=slave, stdout=slave, stderr=slave, check=True, timeout=15)
-            return os.read(master, 16384).decode()
+            proc = subprocess.Popen(cmd, env=env, stdin=slave, stdout=slave, stderr=slave)
+        except OSError:
+            os.close(master)
+            raise
         finally:
             os.close(slave)
+        output = bytearray()
+        replies = iter(answers.splitlines())
+        answered = 0
+        deadline = time.monotonic() + 30
+        try:
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0 or not select.select([master], [], [], left)[0]:
+                    self.fail(f"Installer stalled after {answered} replies: {output[-1500:]!r}")
+                try:
+                    chunk = os.read(master, 8192)
+                except OSError as exc:
+                    if exc.errno == errno.EIO:  # Linux PTY closed
+                        break
+                    raise
+                if not chunk:  # macOS PTY closed
+                    break
+                output.extend(chunk)
+                if output.count(b"[y/N]") > answered:
+                    answer = next(replies, None)
+                    self.assertIsNotNone(answer, f"Unexpected prompt: {output[-1000:]!r}")
+                    os.write(master, (answer + "\n").encode())
+                    answered += 1
+            self.assertEqual(proc.wait(timeout=5), 0, output.decode(errors="replace"))
+            return output.decode()
+        finally:
             os.close(master)
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
 
     def test_selective_confirmation_and_rerun(self):
         result = self.install("y\nYES\nn\n")

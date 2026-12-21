@@ -34,13 +34,27 @@ func cases(wrapped: Bool) -> [Check] {
     return checks
 }
 
-func evaluate(_ script: String) -> String {
-    var result: String?
+// Pump one event at a time instead of sleeping for a fixed interval
+// after every WebKit callback. Keep failures visible on CI runners.
+func waitFor(_ step: String, until ready: () -> Bool) {
+    let deadline = ProcessInfo.processInfo.systemUptime + 15
+    while !ready() {
+        if ProcessInfo.processInfo.systemUptime >= deadline {
+            fputs("WebKit timeout during \(step)\n", stderr)
+            exit(1)
+        }
+        _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
+    }
+}
+
+@discardableResult
+func evaluate(_ script: String) -> [String] {
+    var result: [String]?
     web.evaluateJavaScript(script) { value, error in
         if let error = error { print(error); exit(1) }
-        result = value as? String ?? ""
+        result = value as? [String] ?? []
     }
-    while result == nil { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01)) }
+    waitFor(script) { result != nil }
     return result!
 }
 
@@ -84,13 +98,14 @@ web.loadHTMLString("""
     }
     </script>
     """, baseURL: nil)
-while web.isLoading { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01)) }
+waitFor("page load") { !web.isLoading }
 var failures = 0
 
 func exercise(rich: Bool, wrapped: Bool) {
     let context = (rich ? "rich" : "plain") + (wrapped ? " wrapped" : "")
+    fputs("Testing WebKit \(context)\n", stderr)
     for (name, code, shift, option, expected) in cases(wrapped: wrapped) {
-        _ = evaluate("reset(\(rich), \(wrapped))")
+        evaluate("reset(\(rich), \(wrapped))")
         let key = [51:"\u{7f}", 117:"\u{f728}", 123:"\u{f702}", 124:"\u{f703}", 125:"\u{f701}", 126:"\u{f700}"][Int(code)]!
         var flags: NSEvent.ModifierFlags = [option ? .option : .command, .function, .numericPad]
         if code == 51 { flags = [.option] }
@@ -101,11 +116,14 @@ func exercise(rich: Bool, wrapped: Bool) {
                                      characters: key, charactersIgnoringModifiers: key,
                                      isARepeat: false, keyCode: code)!
         web.keyDown(with: event)
-        let actual = evaluate("selection()")
+        // Read text, caret and formatting from the same DOM state.
+        let result = evaluate(rich
+            ? "[selection(), rich.innerText.replace(/\\u00a0/g, ' '), String(formattingIntact())]"
+            : "[selection(), plain.value, 'true']")
+        guard result.count == 3 else { fatalError("Missing WebKit result for \(context) \(name)") }
+        let (actual, value, intact) = (result[0], result[1], result[2] == "true")
         let line = code == 51 ? " beta" : (code == 117 ? "alpha" : "alpha beta")
-        let value = evaluate(rich ? "rich.innerText.replace(/\\u00a0/g, ' ')" : "plain.value")
         let middle = wrapped ? "first words \(line) last words" : line
-        let intact = !rich || evaluate("String(formattingIntact())") == "true"
         if !intact || actual != expected || value != "top\n\(middle)\nend" {
             failures += 1
             print("FAIL \(context) \(name) expected \(expected), received \(actual), text \(value.debugDescription), formatting intact \(intact)")
